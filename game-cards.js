@@ -1,0 +1,96 @@
+function chessReserve(state, side) {
+  return ["king", "rook"].map(kind => {
+    const spent = state.usedClones[side].includes(kind);
+    const lost = state.phase !== "draft" && !ChessRules.figures(state, side).some(p => p.original && p.kind === kind);
+    const status = spent ? "клон выставлен" : lost ? "исходная фигура погибла" : "в запасе";
+    const label = ChessRules.kinds[kind] + " · " + status;
+    return `<span class="reserve-piece${spent || lost ? " used" : ""}" title="${label}" aria-label="${label}">${kind === "king" ? "♚" : "♜"}</span>`;
+  }).join("");
+}
+
+const ChessCards = (() => {
+  const R = ChessRules;
+  const rows = [
+    ["Пешки", [
+      ["march", "Марш", "Полёт на 2 клетки", "Ваши свободные пешки летят на две клетки по прямой. При столкновении пешка останавливается."],
+      ["bridge", "Мост", "Земля под пешкой", "Положите землю под своей пешкой над пропастью. Нельзя замыкать квадрат земли 2×2, даже на стыке тайлов."],
+      ["turn", "Манёвр", "Поворот на 90°", "Поверните свои свободные пешки на тайлах со своими фигурами. Каждую — один раз на 90°, все в одну сторону. Можно повернуть пешку навстречу другой."]
+    ]],
+    ["Столкновения", [
+      ["split", "Разлёт", "Один игрок", "Разведите два объекта одного игрока на соседние клетки в противоположных направлениях. Пути двух пешек после разлёта не должны пересекаться."],
+      ["blast", "Взрыв", "От 3 объектов", "Уничтожьте все объекты на клетке столкновения и всех пешек в её ряду и столбце."],
+      ["resonance", "Размен", "Разные игроки", "Уберите с клетки оба объекта — свой и соперника. Это могут быть фигуры или пешки."]
+    ]],
+    ["Фигуры", [
+      ["move", "Движение", "2 или 3 шага", "Все свободные фигуры идут на 2 или все на 3 клетки. Сначала короли, затем ладьи. Поворачивать можно, возвращаться нельзя. Столкновение завершает движение. В пропасть можно идти только вынужденно."],
+      ["launch", "Запуск", "1 пешка с фигуры", "С каждой свободной фигуры запустите пешку по вертикали или горизонтали. Нельзя запускать её навстречу другой пешке, если между ними нет препятствий."],
+      ["clone", "Подкрепление", "Клон у цели", "Если исходная фигура закончила движение на старте соперника, поставьте клона на соседнюю свободную клетку земли по стороне. Лимит — один клон каждого типа."]
+    ]]
+  ];
+  const required = new Set(["march", "move", "launch"]);
+  const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
+  function mount(container, s) {
+    container.innerHTML = `<button type="button" class="deck-open" title="Настроить карты" aria-label="Настроить карты">⚙</button>`
+      + rows.map(([name, group], i) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
+        ${group.map(([id, title, caption], j) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
+          <strong>${title}</strong><span class="card-art" style="--col:${j * 50}%;--row:${i * 50}%"></span>
+          <small>${caption}</small></button>`).join("")}</div></section>`).join("")
+      + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
+    const details = container.querySelector(".card-details");
+    let pinned = null;
+    function show(button) {
+      for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
+      details.hidden = !button;
+      if (!button) return;
+      const [, title, , rule] = cards.get(button.dataset.id);
+      details.textContent = title + " · " + rule;
+      const box = container.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const top = bounds.top - box.top - details.offsetHeight - 6;
+      details.style.top = (bounds.top - details.offsetHeight > 8 ? top : bounds.bottom - box.top + 6) + "px";
+    }
+    for (const button of container.querySelectorAll(".rule-card")) {
+      button.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") show(button); });
+      button.addEventListener("pointerleave", () => show(pinned));
+      button.addEventListener("focus", () => show(button));
+      button.addEventListener("blur", () => { pinned = null; show(null); });
+      button.addEventListener("click", () => { pinned = pinned === button ? null : button; show(pinned); });
+      button.addEventListener("keydown", event => { if (event.key === "Escape") { pinned = null; show(null); } });
+    }
+  }
+
+  function render(container, s) {
+    if (!container.firstElementChild) mount(container, s);
+    const available = new Set();
+    if (R.buildTargets(s).length) available.add("bridge");
+    if (R.maneuverTargets(s).length) available.add("turn");
+    if (s.phase === "clashes") for (const clash of R.playableClashes(s)) {
+      if (clash.type !== "split" || R.splitOptions(clash).length) available.add(clash.type);
+    }
+    if (["choose", "move"].includes(s.phase)) available.add("move");
+    if (s.phase === "launch") available.add("launch");
+    if (s.phase === "reinforce") available.add("clone");
+    for (const button of container.querySelectorAll(".rule-card")) {
+      const id = button.dataset.id;
+      const active = available.has(id);
+      const [, title, caption] = cards.get(id);
+      button.classList.toggle("available", active);
+      button.classList.toggle("muted", !active && s.phase !== "draft");
+      const art = button.querySelector(".card-art");
+      const stock = s.stock[s.active];
+      const isBridge = id === "bridge";
+      if (isBridge || id === "clone") {
+        const tokens = isBridge ? '<i class="land-token"></i>'.repeat(stock) : chessReserve(s, s.active);
+        art.innerHTML = `<span class="card-tokens">${tokens}</span>`;
+      }
+      let summary = caption;
+      if (isBridge) summary = `Земля · ${stock}/2`;
+      if (id === "turn" && s.phase === "pawns" && s.maneuverDirection) summary = s.maneuverDirection < 0 ? "Только влево" : "Только вправо";
+      if (id === "march" && s.phase === "pawns") summary = "Выполнено";
+      if (id === "move" && s.move) summary = s.move.distance + " шага";
+      button.querySelector("small").textContent = summary;
+      button.setAttribute("aria-label", [title, summary, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].join(". "));
+    }
+  }
+  return { render, rows };
+})();
