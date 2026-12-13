@@ -1,0 +1,414 @@
+/* The model is independent of the canvas and browser controls. */
+const ChessRules = (() => {
+  const rows = ["AA..A..A", ".GGGG..G", ".G..GGGG", ".GGGG..G", "GG..GGGG", ".G..G..G",
+    ".GGGG..G", "GG..GGGG", ".GGG.G.G", "...GGGGG", ".GGG.G.G", "BB.BBBBB"];
+  const width = 8, height = 12;
+  const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const sides = ["Белые", "Чёрные"];
+  const kinds = { king: "король", rook: "ладья", pawn: "пешка" };
+  const letters = "ABCDEFGH";
+  const key = (x, y) => y * width + x;
+  const inside = (x, y) => x >= 0 && x < width && y >= 0 && y < height;
+  const coordinate = (x, y) => `${letters[x]}${y + 1}`;
+  const step = (x, y, dir) => [x + directions[dir][0], y + directions[dir][1]];
+  const other = side => 1 - side;
+  const home = side => side === 0 ? "B" : "A";
+  const boardAt = (s, x, y) => inside(x, y) ? s.board[y][x] : null;
+  const land = (s, x, y) => Boolean(boardAt(s, x, y) && boardAt(s, x, y) !== ".");
+  const at = (s, x, y, except) => s.pieces.filter(p => p.x === x && p.y === y && p.id !== except);
+  const piece = (s, id) => s.pieces.find(p => p.id === id);
+  const figures = (s, side) => s.pieces.filter(p => p.owner === side && p.kind !== "pawn");
+  const pawns = (s, side) => s.pieces.filter(p => p.owner === side && p.kind === "pawn");
+  const draftOrder = [0, 1, 1, 0];
+  const log = (s, message) => s.log.push(message);
+
+  const demo = ["bridge"];
+  const enabled = (s, id) => !s.disabled.includes(id);
+  function create(disabled = demo) {
+    const off = new Set(disabled);
+    off.delete("move");
+    if (off.has("launch") || off.has("march")) {
+      for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
+    }
+    return { disabled: [...off], board: rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+      phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
+      maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 1–2–1."] };
+  }
+
+  function add(s, owner, kind, x, y, extra = {}) {
+    const p = { id: s.nextId++, owner, kind, x, y, frozen: false, ...extra };
+    s.pieces.push(p);
+    return p;
+  }
+
+  function draftKinds(s) {
+    const placed = figures(s, other(s.active));
+    return ["king", "rook"].filter(kind => !placed.some(p => p.kind === kind));
+  }
+
+  function canPlace(s, x, y) {
+    if (s.phase !== "draft" || boardAt(s, x, y) !== home(other(s.active))) return false;
+    const targetTile = tile({ x, y });
+    return !s.pieces.some(p => tile(p) === targetTile);
+  }
+
+  function place(s, kind, x, y) {
+    if (!draftKinds(s).includes(kind) || !canPlace(s, x, y)) return false;
+    add(s, other(s.active), kind, x, y, { original: true, cloned: false });
+    log(s, `${sides[s.active]} ставят фигуру «${kinds[kind]}» соперника на ${coordinate(x, y)}.`);
+    s.draft++;
+    if (s.draft === draftOrder.length) {
+      s.active = 0;
+      s.phase = "choose";
+      log(s, `Ход 1. ${sides[s.active]}.`);
+    } else {
+      s.active = draftOrder[s.draft];
+    }
+    return true;
+  }
+
+  function remove(s, ids) {
+    const removed = new Set(ids);
+    s.pieces = s.pieces.filter(p => !removed.has(p.id));
+    for (const p of s.pieces) {
+      if (removed.has(p.carrier)) delete p.carrier;
+      if (p.frozen && !at(s, p.x, p.y, p.id).length) p.frozen = false;
+    }
+  }
+
+  function checkEnd(s) {
+    const kings = [0, 1].map(side => figures(s, side).some(p => p.kind === "king"));
+    if (kings.every(Boolean)) return;
+    s.winner = kings[0] ? 0 : kings[1] ? 1 : "draw";
+    s.phase = "end";
+    log(s, s.winner === "draw" ? "Ничья. Последние короли обеих сторон погибли." : `${sides[s.winner]} побеждают.`);
+  }
+
+  function enter(s, p, x, y) {
+    if (!inside(x, y) || (p.kind !== "pawn" && !land(s, x, y))) {
+      remove(s, [p.id]);
+      log(s, `${sides[p.owner]} · ${kinds[p.kind]} ${inside(x, y) ? "падает в пропасть" : "покидает поле"}.`);
+      return true;
+    }
+    delete p.carrier;
+    p.x = x;
+    p.y = y;
+    const occupants = at(s, x, y, p.id);
+    if (!occupants.length) return false;
+    for (const item of [p, ...occupants]) {
+      item.frozen = true;
+      delete item.carrier;
+    }
+    log(s, `Столкновение на ${coordinate(x, y)}.`);
+    return true;
+  }
+
+  function air(s) {
+    if (!enabled(s, "march") || s.phase !== "air") return false;
+    const sign = s.active === 0 ? 1 : -1;
+    const flight = pawns(s, s.active).sort((a, b) => sign * (a.y - b.y || a.x - b.x));
+    log(s, `${sides[s.active]} разыгрывают «Марш».`);
+    for (const p of flight) {
+      if (p.frozen || !piece(s, p.id)) continue;
+      for (let i = 0; i < 2; i++) {
+        if (enter(s, p, ...step(p.x, p.y, p.dir))) break;
+      }
+    }
+    s.phase = "pawns";
+    if (!buildTargets(s).length && !maneuverTargets(s).length) endPawns(s);
+    return true;
+  }
+
+  function buildTargets(s) {
+    if (s.phase !== "pawns" || !enabled(s, "bridge") || !s.stock[s.active]) return [];
+    return pawns(s, s.active).filter(p => {
+      if (land(s, p.x, p.y)) return false;
+      for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+        if (land(s, p.x + dx, p.y) && land(s, p.x, p.y + dy) && land(s, p.x + dx, p.y + dy)) return false;
+      }
+      return true;
+    });
+  }
+
+  function build(s, id) {
+    const p = buildTargets(s).find(candidate => candidate.id === id);
+    if (!p) return false;
+    s.board[p.y][p.x] = "G";
+    s.stock[s.active]--;
+    log(s, `Мост на ${coordinate(p.x, p.y)}.`);
+    return true;
+  }
+
+  const tile = p => `${Math.floor(p.x / 4)},${Math.floor(p.y / 4)}`;
+  function hasFigureOnTile(s, position) {
+    return figures(s, s.active).some(p => tile(p) === tile(position));
+  }
+
+  function maneuverTargets(s) {
+    if (s.phase !== "pawns" || !enabled(s, "turn")) return [];
+    return pawns(s, s.active).filter(p => !p.frozen && !s.turnedPawns.includes(p.id) && hasFigureOnTile(s, p));
+  }
+
+  function maneuverDirections(s) {
+    return s.maneuverDirection == null ? [-1, 1] : [s.maneuverDirection];
+  }
+
+  function maneuver(s, ids, rotation) {
+    const allowed = maneuverTargets(s).filter(p => ids.includes(p.id));
+    if (!maneuverDirections(s).includes(rotation) || !allowed.length || allowed.length !== ids.length || new Set(allowed.map(tile)).size !== 1) return false;
+    for (const p of allowed) p.dir = (p.dir + rotation + 4) % 4;
+    s.maneuverDirection = rotation;
+    s.turnedPawns.push(...ids);
+    log(s, `Манёвр ${rotation < 0 ? "влево" : "вправо"} · ${allowed.length} пеш.`);
+    return true;
+  }
+
+  function clashes(s) {
+    const cells = new Map();
+    for (const p of s.pieces.filter(p => p.frozen)) {
+      const position = key(p.x, p.y);
+      if (!cells.has(position)) cells.set(position, []);
+      cells.get(position).push(p);
+    }
+    return [...cells.values()].filter(group => group.length > 1).map(group => ({
+      x: group[0].x, y: group[0].y, group,
+      type: group.length >= 3 ? "blast" : group[0].owner === group[1].owner ? "split" : "resonance"
+    }));
+  }
+
+  function playableClashes(s) {
+    return clashes(s).filter(c => enabled(s, c.type) &&
+      (c.type !== "split" || splitOptions(s, c).length > 0));
+  }
+
+  function raysMeet(a, b, pointA, pointB) {
+    if (a.kind !== "pawn" || b.kind !== "pawn") return false;
+    const ray = new Set();
+    let position = pointA;
+    while (inside(...position)) {
+      ray.add(key(...position));
+      position = step(...position, a.dir);
+    }
+    position = pointB;
+    while (inside(...position)) {
+      if (ray.has(key(...position))) return true;
+      position = step(...position, b.dir);
+    }
+    return false;
+  }
+
+  function splitOptions(s, clash) {
+    if (!clash || clash.type !== "split" || !enabled(s, "split") || !hasFigureOnTile(s, clash)) return [];
+    const { x, y, group } = clash;
+    return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
+      .filter(option => inside(...option.a) && inside(...option.b) && !raysMeet(...group, option.a, option.b));
+  }
+
+  function resolve(s, x, y, dir) {
+    if (s.phase !== "clashes") return false;
+    const clash = playableClashes(s).find(item => item.x === x && item.y === y);
+    if (!clash) return false;
+    if (clash.type === "split") {
+      const option = splitOptions(s, clash).find(candidate => candidate.dir === dir);
+      if (!option) return false;
+      const [a, b] = clash.group;
+      a.frozen = b.frozen = false;
+      log(s, `Разлёт на ${coordinate(x, y)}.`);
+      enter(s, a, ...option.a);
+      enter(s, b, ...option.b);
+    } else {
+      const bomb = clash.type === "blast";
+      const dead = bomb ? s.pieces.filter(p => (p.x === x && p.y === y) || (p.kind === "pawn" && (p.x === x || p.y === y))) : clash.group;
+      remove(s, dead.map(p => p.id));
+      log(s, `${bomb ? "Взрыв" : "Размен"} на ${coordinate(x, y)} · уничтожено ${dead.length}.`);
+    }
+    checkEnd(s);
+    if (s.phase === "clashes" && !playableClashes(s).length) s.phase = "choose";
+    return true;
+  }
+
+  function endPawns(s) {
+    if (s.phase !== "pawns") return false;
+    s.phase = playableClashes(s).length ? "clashes" : "choose";
+    return true;
+  }
+
+  function endClashes(s) {
+    if (s.phase !== "clashes") return false;
+    s.phase = "choose";
+    return true;
+  }
+
+  function startsMove(s, distance) {
+    if (s.phase !== "choose" || ![2, 3].includes(distance)) return false;
+    s.move = { distance, id: null, visited: [], done: [] };
+    s.phase = "move";
+    log(s, `${sides[s.active]} выбирают движение на ${distance} клетки.`);
+    checkMoveDone(s);
+    return true;
+  }
+
+  function movingFigure(s) {
+    if (s.phase !== "move") return null;
+    const remaining = figures(s, s.active).filter(p => !p.frozen && !s.move.done.includes(p.id));
+    if (s.move.id != null) return remaining.find(p => p.id === s.move.id);
+    return remaining.find(p => p.kind === "king") ?? remaining[0];
+  }
+
+  function checkMoveDone(s) {
+    if (s.phase === "move" && !movingFigure(s)) {
+      s.phase = "launch";
+      advanceLaunch(s);
+    }
+  }
+
+  function moveTargets(s, id) {
+    const p = movingFigure(s);
+    if (!p || p.id !== id) return [];
+    // A collision on land completes a move, even before the last step.
+    function candidates(x, y, visited) {
+      return directions.map((_, dir) => step(x, y, dir))
+        .filter(([a, b]) => inside(a, b) && !visited.includes(key(a, b)));
+    }
+    function canFinish(x, y, visited) {
+      if (!land(s, x, y)) return false;
+      if (visited.length === s.move.distance || at(s, x, y, id).length) return true;
+      const seen = [...visited, key(x, y)];
+      return candidates(x, y, seen).some(([a, b]) => canFinish(a, b, seen));
+    }
+    const seen = [...s.move.visited, key(p.x, p.y)];
+    const options = candidates(p.x, p.y, seen);
+    const safe = options.filter(([x, y]) => canFinish(x, y, seen));
+    if (safe.length) return safe;
+    const ground = options.filter(([x, y]) => land(s, x, y));
+    return ground.length ? ground : options;
+  }
+
+  function moveFigure(s, id, x, y) {
+    if (!moveTargets(s, id).some(([tx, ty]) => tx === x && ty === y)) return false;
+    const p = piece(s, id);
+    s.move.id = id;
+    s.move.visited.push(key(p.x, p.y));
+    const stop = enter(s, p, x, y);
+    checkEnd(s);
+    if (s.phase === "end") return true;
+    if (stop || s.move.visited.length === s.move.distance) {
+      const canClone = enabled(s, "clone") && p.original && !p.cloned && piece(s, id) && !p.frozen && boardAt(s, x, y) === home(other(p.owner));
+      if (canClone) s.clones.push(p.id);
+      s.move.done.push(id);
+      s.move.id = null;
+      s.move.visited = [];
+      log(s, `${kinds[p.kind]} · ${coordinate(x, y)}.`);
+      checkMoveDone(s);
+    }
+    return true;
+  }
+
+  // Explore legal single steps on copies so previews use the same stopping rules as play.
+  function moveRoutes(s, id) {
+    const routes = new Map();
+    function visit(position, path) {
+      for (const [x, y] of moveTargets(position, id)) {
+        const next = structuredClone({ ...position, log: [] });
+        moveFigure(next, id, x, y);
+        const steps = [...path, [x, y]];
+        if (movingFigure(next)?.id === id) {
+          visit(next, steps);
+          continue;
+        }
+        const previous = routes.get(key(x, y));
+        if (!previous || steps.length < previous.length) routes.set(key(x, y), steps);
+      }
+    }
+    visit(s, []);
+    return routes;
+  }
+
+  function moveTo(s, id, x, y) {
+    if (!inside(x, y)) return false;
+    const steps = moveRoutes(s, id).get(key(x, y));
+    return !!steps && steps.every(([tx, ty]) => moveFigure(s, id, tx, ty));
+  }
+
+  function cloneTargets(s, id) {
+    const p = piece(s, id);
+    if (s.phase !== "reinforce" || !enabled(s, "clone") || !s.clones.includes(id) || !p || p.cloned || p.frozen) return [];
+    return directions.map((_, dir) => step(p.x, p.y, dir)).filter(([x, y]) => land(s, x, y) && !at(s, x, y).length);
+  }
+
+  function clone(s, id, x, y) {
+    if (!cloneTargets(s, id).some(([tx, ty]) => tx === x && ty === y)) return false;
+    const p = piece(s, id);
+    p.cloned = true;
+    s.usedClones[p.owner].push(p.kind);
+    add(s, p.owner, p.kind, x, y, { original: false });
+    log(s, `Подкрепление · ${kinds[p.kind]} на ${coordinate(x, y)}.`);
+    if (!s.clones.some(source => cloneTargets(s, source).length)) endTurn(s);
+    return true;
+  }
+
+  function launchOptions(s, id) {
+    const p = piece(s, id);
+    if (!enabled(s, "launch") || s.phase !== "launch" || !p || p.owner !== s.active || p.kind === "pawn" || p.frozen || s.launchDone.includes(id) || at(s, p.x, p.y, id).length) return [];
+    return directions.map((_, dir) => dir).filter(dir => {
+      let point = step(p.x, p.y, dir);
+      while (inside(...point)) {
+        const occupants = at(s, ...point);
+        if (occupants.length) return !occupants.some(q => q.kind === "pawn" && !q.frozen && q.dir === (dir + 2) % 4);
+        point = step(...point, dir);
+      }
+      return true;
+    });
+  }
+
+  function placePawn(s, id, dir) {
+    const p = piece(s, id);
+    add(s, s.active, "pawn", p.x, p.y, { dir, carrier: p.id });
+    s.launchDone.push(id);
+    log(s, `Запуск с ${coordinate(p.x, p.y)} · ${["север", "восток", "юг", "запад"][dir]}.`);
+  }
+
+  function launch(s, id, dir) {
+    if (!launchOptions(s, id).includes(dir)) return false;
+    placePawn(s, id, dir);
+    advanceLaunch(s);
+    return true;
+  }
+
+  function advanceLaunch(s) {
+    // Each launch can block a head-on launch from another figure.
+    while (s.phase === "launch") {
+      const options = figures(s, s.active).map(p => ({ id: p.id, dirs: launchOptions(s, p.id) }));
+      const forced = options.find(item => item.dirs.length === 1);
+      if (forced) {
+        placePawn(s, forced.id, forced.dirs[0]);
+        continue;
+      }
+      if (options.some(item => item.dirs.length)) return;
+      s.phase = "reinforce";
+      if (!s.clones.some(id => cloneTargets(s, id).length)) endTurn(s);
+    }
+  }
+
+  function endTurn(s) {
+    if (s.phase !== "reinforce") return false;
+    s.active = other(s.active);
+    s.turn++;
+    s.launchDone = [];
+    s.clones = [];
+    s.move = null;
+    s.maneuverDirection = null;
+    s.turnedPawns = [];
+    s.phase = pawns(s, s.active).length ? "air" : playableClashes(s).length ? "clashes" : "choose";
+    log(s, `Ход ${s.turn}. ${sides[s.active]}.`);
+    if (s.phase === "air") air(s);
+    return true;
+  }
+
+  return { width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
+    create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
+    splitOptions, resolve, endPawns, endClashes, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
+    clone, launchOptions, launch, endTurn };
+})();
+
+if (typeof module !== "undefined") module.exports = ChessRules;

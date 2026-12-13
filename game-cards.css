@@ -1,0 +1,145 @@
+.deck-open {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  color: #b7cbd7;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+}
+.deck-open:hover { color: #ffd78c; }
+.deck-presets { display: flex; gap: 8px; margin: 14px 0; }
+.deck-presets button { flex: 1; }
+.deck-group { margin: 8px 0; padding: 4px 10px 8px; border: 1px solid #405463; border-radius: 8px; }
+.deck-group legend { padding: 0 6px; color: #efc281; }
+.deck-group label { display: flex; align-items: center; gap: 8px; padding: 5px 0; cursor: pointer; }
+.deck-group input { width: 18px; height: 18px; accent-color: #80d5de; }
+.deck-group label:has(:disabled) { opacity: .6; cursor: default; }
+.deck-group small { margin-left: auto; color: #c4d2da; text-align: right; }
+.deck-note { font-size: 14px; }
+#freeze { color: #ffba97; }
+@media(max-width: 430px) { .deck-group small { display:none; } }
+.action-cards {
+  position: relative;
+  padding: 12px 14px 15px;
+  background: #14212d;
+  border-top: 1px solid var(--edge);
+}
+.cards-phase h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 11px 0 7px;
+  color: #e1eaf0;
+  font: 600 17px/22px system-ui, sans-serif;
+}
+.cards-phase h3::before, .cards-phase h3::after {
+  content: "";
+  height: 1px;
+  background: #354754;
+  flex: 1;
+}
+.cards-phase:first-of-type h3 { margin-top: 0; padding-inline: 32px; }
+.rule-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.rule-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: 24px auto 25px;
+  border: 1px solid #405463;
+  background: #1d2e3b;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 7px;
+  color: #f0f3f4;
+  text-align: center;
+  box-shadow: 0 2px 6px #07111b55;
+}
+.rule-card strong, .rule-card small { display: grid; align-content: center; }
+.rule-card strong {
+  background: linear-gradient(110deg,#285677,#336d82);
+  border-top: 2px solid #7cc5db;
+  font-size: 14px;
+  letter-spacing: -.025em;
+  line-height: 1.1;
+}
+.rule-card.mandatory strong { background: linear-gradient(110deg,#74373a,#994a43); border-color: #ec9b85; }
+.rule-card small { color: #d3dee2; font-size: 12px; line-height: 1.12; }
+.card-art {
+  width: 100%;
+  aspect-ratio: 1.55;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #163549;
+  box-shadow: inset 0 -7px 10px #0e1e2b55;
+}
+.card-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -1%;
+  width: 102%;
+  height: 102%;
+  top: 50%;
+  transform: translateY(-50%);
+  background: url("cards.png") var(--col) var(--row) / 300% 300% no-repeat;
+}
+.rule-card[data-id="march"] .card-art::before {
+  background: url("march.png") 78% center / cover no-repeat;
+}
+.rule-card.muted:not(:hover,:focus) .card-art { filter: saturate(.57) brightness(.77); }
+.rule-card.available { border-color: #f4c578; box-shadow: 0 0 0 1px #e6b968, 0 0 12px #ddb57233; }
+.rule-card:hover, .rule-card:focus-visible { border-color: #ffe1a0; filter: brightness(1.1); }
+.card-tokens { position: absolute; right: 4px; bottom: 3px; display: flex; align-items: center; gap: 4px; }
+.land-token { width: 17px; height: 17px; border-radius: 3px; border: 1px solid #e3eda7; background: linear-gradient(140deg,#b6d681,#668858); box-shadow: inset 0 -3px #495b3f, 0 1px 3px #111; }
+.card-tokens .reserve-piece { background: #152430ed; color: #ffe5ae; font-size: 18px; min-width: 20px; }
+.card-tokens .used { opacity: .65; color: #9eb4c3; }
+.card-details { position: absolute; z-index: 3; left: 10px; right: 10px; pointer-events: none; font-size: 14px; padding: 12px; background: #233848; color: #f6f7ed; border: 1px solid #6a8796; box-shadow: 0 6px 18px #09111bbd; border-radius: 8px; }
+.sidebar { overflow: visible; }
+.controls[data-phase="choose"] .actions, .controls[data-phase="launch"] .actions, .controls[data-phase="draft"] .actions, .controls[data-phase="pawns"] .actions { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.controls .choice-grid { grid-column: 1/-1; }
+.controls[data-phase="choose"] .choice { background: #693e3b; border-color: #bf7565; font-weight: 600; }
+.controls .instruction { margin: 2px 0 9px; }
+.controls h2 { margin: 0; font-size: 24px; }
+.controls .primary { margin-top: 8px; }
+.controls .action { padding: 6px 8px; gap: 6px; }
+.controls .actions:empty { display: none; }
+.history { border-radius: 0 0 9px 9px; }
+@media (min-width: 761px) {
+  .game-shell { grid-template-columns: minmax(0, 1fr) clamp(375px, 33vw, 460px); }
+  .controls { padding: 10px 14px; }
+}
+@media (max-width: 1100px) {
+  .rule-card strong { font-size: 13px; }
+  .rule-card small { font-size: 12px; }
+}
+@media (max-width: 430px) {
+  .action-cards { padding-inline: 7px; }
+  .rule-cards { gap: 4px; }
+  .rule-card strong { font-size: clamp(11px,3.2vw,13px); }
+  .rule-card small { font-size: 12px; }
+  .controls .action { grid-template-columns: 1fr; }
+  .controls .action-icon { display: none; }
+  .topbar { padding-inline: 8px; }
+  .brand { gap: 4px; font-size: 16px; }
+  .brand-icon { display: none; }
+}
+
+@media (min-width: 761px) and (max-height: 820px) {
+  .game-shell { padding-top: 12px; }
+  .topbar { height: 54px; }
+  .controls { padding-block: 7px; }
+  .controls h2 { font-size: 21px; }
+  .controls .instruction { font-size: 15px; margin-bottom: 6px; }
+  .controls .primary { padding-block: 6px; }
+  .controls .action { padding-block: 4px; }
+  .action-cards { padding-block: 9px; }
+  .cards-phase h3 { margin: 7px 0 5px; }
+  .deck-open { top: 5px; }
+  .rule-card { grid-template-rows: 23px auto 23px; }
+}
