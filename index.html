@@ -30,7 +30,13 @@
       <div class="arena">
         <canvas id="board" tabindex="0" aria-label="Поле. Стрелки выбирают клетку, Enter выполняет действие."></canvas>
         <div id="launch-arrows" class="launch-arrows" aria-label="Направления запуска" hidden></div>
+        <div class="forecast" role="group" aria-label="Прогноз движения пешек">
+          <button type="button" data-turns="1" aria-pressed="false" title="Пешки через 1 ход">1 ход</button>
+          <button type="button" data-turns="2" aria-pressed="false" title="Пешки через 2 хода">2 хода</button>
+          <button type="button" data-turns="3" aria-pressed="false" title="Пешки через 3 хода">3 хода</button>
+        </div>
         <span id="tile-key" hidden></span>
+        <output id="forecast-status" hidden></output>
         <div class="camera" aria-label="Поворот поля">
           <button id="rotate-left" type="button" title="Повернуть поле влево" aria-label="Повернуть поле влево">↶</button>
           <button id="rotate-right" type="button" title="Повернуть поле вправо" aria-label="Повернуть поле вправо">↷</button>

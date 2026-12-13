@@ -374,6 +374,11 @@ function createChessBoard(canvas, onCell, onLaunch) {
       if (!view.routes || R.land(state, x, y)) tint(x, y, "#ff795f85", "#ff957d", 2.5);
     }
     for (const [x, y] of view.marked || []) tint(x, y, "#b3f1ed88", "#e4fffa");
+    if (view.forecast) {
+      for (const p of state.pieces) {
+        if (p.kind === "pawn" && !p.frozen) tint(p.x, p.y, "#ffd16640", "#ffd166", 2);
+      }
+    }
     const collisions = R.clashes(state);
     for (const item of collisions) tint(item.x, item.y, "#ff795f85", "#ff957d", 2.5);
     const cursor = hover || keyboard;
