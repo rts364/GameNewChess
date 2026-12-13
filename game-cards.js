@@ -14,10 +14,10 @@ const ChessCards = (() => {
     ["Пешки", [
       ["march", "Марш", "Полёт на 2 клетки", "Ваши свободные пешки летят на две клетки по прямой. При столкновении пешка останавливается."],
       ["bridge", "Мост", "Земля под пешкой", "Положите землю под своей пешкой над пропастью. Нельзя замыкать квадрат земли 2×2, даже на стыке тайлов."],
-      ["turn", "Манёвр", "Поворот на 90°", "Поверните свои свободные пешки на тайлах со своими фигурами. Каждую — один раз на 90°, все в одну сторону. Можно повернуть пешку навстречу другой."]
+      ["turn", "Манёвр", "Поворот на 90°", "Поверните свои свободные пешки на тайлах с вашим королём или ладьёй. Каждую — один раз на 90°, все в одну сторону. Можно повернуть пешку навстречу другой."]
     ]],
     ["Столкновения", [
-      ["split", "Разлёт", "Один игрок", "Разведите два объекта одного игрока на соседние клетки в противоположных направлениях. Пути двух пешек после разлёта не должны пересекаться."],
+      ["split", "Разлёт", "На своём тайле", "На тайле с вашим королём или ладьёй разведите два объекта одного цвета (даже чужие) на соседние клетки в противоположных направлениях. Пути двух пешек после разлёта не должны пересекаться."],
       ["blast", "Взрыв", "От 3 объектов", "Уничтожьте все объекты на клетке столкновения и всех пешек в её ряду и столбце."],
       ["resonance", "Размен", "Разные игроки", "Уберите с клетки оба объекта — свой и соперника. Это могут быть фигуры или пешки."]
     ]],
@@ -41,6 +41,7 @@ const ChessCards = (() => {
     function show(button) {
       for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
       details.hidden = !button;
+      container.dispatchEvent(new CustomEvent("cardpreview", { detail: button?.dataset.id }));
       if (!button) return;
       const [, title, , rule] = cards.get(button.dataset.id);
       details.textContent = title + " · " + rule;
@@ -65,7 +66,7 @@ const ChessCards = (() => {
     if (R.buildTargets(s).length) available.add("bridge");
     if (R.maneuverTargets(s).length) available.add("turn");
     if (s.phase === "clashes") for (const clash of R.playableClashes(s)) {
-      if (clash.type !== "split" || R.splitOptions(clash).length) available.add(clash.type);
+      available.add(clash.type);
     }
     if (["choose", "move"].includes(s.phase)) available.add("move");
     if (s.phase === "launch") available.add("launch");

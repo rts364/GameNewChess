@@ -275,6 +275,76 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.restore();
   }
 
+  function drawTiles() {
+    for (let x = 0; x < R.width; x += 4) for (let y = 0; y < R.height; y += 4) {
+      const corners = [[x, y], [x + 4, y], [x + 4, y + 4], [x, y + 4]].map(c => project(...c));
+      if (!R.hasFigureOnTile(state, { x, y })) {
+        polygon(corners, "#08152950");
+        continue;
+      }
+      const [cx, cy] = project(x + 2, y + 2);
+      const inset = corners.map(([u, v]) => [u + Math.sign(cx - u) * 3, v + Math.sign(cy - v) * 3]);
+      polygon(inset, "#58ffda12", "#103e44", 4);
+      polygon(inset, null, "#68ffe0", 2);
+    }
+  }
+
+  function drawSplit({ item, options, option }) {
+    const center = ([x, y]) => project(x + .5, y + .5);
+    const [cx, cy] = center([item.x, item.y]);
+    const size = Math.min(layout.unit * .36, layout.rowHeight * .42);
+    const colors = ["#ffda88", "#9edbff"];
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const o of options) {
+      if (o === option) continue;
+      const [x, y] = center(o.a);
+      circle(x, y, size * .72, size * .72, "#132637ed", colors[0]);
+      ctx.fillStyle = colors[0];
+      ctx.font = `bold ${size}px system-ui`;
+      ctx.fillText("↑→↓←"[(o.dir + rotation) % 4], x, y);
+    }
+    [option.a, option.b].forEach((cell, i) => {
+      const p = item.group[i];
+      const [x, y] = center(cell);
+      const color = colors[i];
+      const falls = p.kind !== "pawn" && !R.land(state, ...cell);
+      tint(...cell, falls ? "#b11c3880" : color + "40", falls ? "#ff725e" : color, 2);
+      // The short arrow connects the source and the destination, even after camera rotation.
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.atan2(y - cy, x - cx));
+      const d = Math.hypot(x - cx, y - cy);
+      const tip = d - size, w = size * .32;
+      line([d * .22, 0], [tip, 0], "#102336", 5);
+      line([d * .22, 0], [tip, 0], color, 3);
+      polygon([[tip, 0], [tip - w, w], [tip - w, -w]], color);
+      ctx.restore();
+      circle(x, y, size * .92, size * .92, "#102336", color);
+      ctx.fillStyle = color;
+      ctx.font = `bold ${Math.max(11, size * 1.26)}px system-ui`;
+      if (p.kind !== "pawn") {
+        ctx.fillText(p.kind === "king" ? "♚" : "♜", x, y);
+        return;
+      }
+      // Draw the pawn and flight direction as paths to avoid platform emoji glyphs.
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      circle(0, -.33, .28, .28, color);
+      polygon([[-.16, -.15], [.16, -.15], [.38, .44], [-.38, .44]], color);
+      line([-.46, .52], [.46, .52], color, .14);
+      ctx.translate(.75, -.52);
+      ctx.rotate((p.dir + rotation) * Math.PI / 2);
+      circle(0, 0, .52, .52, "#102336");
+      line([0, .35], [0, -.21], color, .15);
+      polygon([[0, -.41], [.31, -.05], [-.31, -.05]], color);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
   function draw() {
     if (!state || !layout) return;
     const { unit: u } = layout;
@@ -293,6 +363,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     };
     for (const x of [0, 4, 8]) drawBoundary(project(x, 0), project(x, 12));
     for (const y of [0, 4, 8, 12]) drawBoundary(project(0, y), project(8, y));
+    if (view.showTiles) drawTiles();
     for (const [x, y] of view.targets || []) {
       if (!view.routes || R.land(state, x, y)) {
         tint(x, y, "#ffd16640", "#392b18", 3.6);
@@ -353,6 +424,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    if (view.split) drawSplit(view.split);
     ctx.font = `700 ${Math.max(9, u * .21)}px system-ui`;
     ctx.fillStyle = "#dce9f3de";
     const label = ([x, y], numeric) => numeric ? String(y + 1) : "ABCDEFGH"[x];
@@ -443,6 +515,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const x = (px - layout.x) / layout.unit;
     const y = (py - layout.y) / layout.rowHeight;
     const position = toBoard(x, y).map(Math.floor);
+    if (view.split && R.inside(...position)) return position;
     const center = project(position[0] + .5, position[1] + .5);
     if (R.inside(...position) && Math.hypot(center[0] - px, center[1] - py) < layout.unit * .17) return position;
     const figureHit = pieceHits.findLast(piece => Math.abs(px - piece.px) <= piece.radius && py <= piece.py && py >= piece.py - piece.height);

@@ -140,10 +140,13 @@ const ChessRules = (() => {
   }
 
   const tile = p => `${Math.floor(p.x / 4)},${Math.floor(p.y / 4)}`;
+  function hasFigureOnTile(s, position) {
+    return figures(s, s.active).some(p => tile(p) === tile(position));
+  }
+
   function maneuverTargets(s) {
     if (s.phase !== "pawns" || !enabled(s, "turn")) return [];
-    const occupiedTiles = new Set(figures(s, s.active).map(tile));
-    return pawns(s, s.active).filter(p => !p.frozen && !s.turnedPawns.includes(p.id) && occupiedTiles.has(tile(p)));
+    return pawns(s, s.active).filter(p => !p.frozen && !s.turnedPawns.includes(p.id) && hasFigureOnTile(s, p));
   }
 
   function maneuverDirections(s) {
@@ -174,7 +177,8 @@ const ChessRules = (() => {
   }
 
   function playableClashes(s) {
-    return clashes(s).filter(c => enabled(s, c.type));
+    return clashes(s).filter(c => enabled(s, c.type) &&
+      (c.type !== "split" || splitOptions(s, c).length > 0));
   }
 
   function raysMeet(a, b, pointA, pointB) {
@@ -193,8 +197,8 @@ const ChessRules = (() => {
     return false;
   }
 
-  function splitOptions(clash) {
-    if (!clash || clash.type !== "split") return [];
+  function splitOptions(s, clash) {
+    if (!clash || clash.type !== "split" || !enabled(s, "split") || !hasFigureOnTile(s, clash)) return [];
     const { x, y, group } = clash;
     return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
       .filter(option => inside(...option.a) && inside(...option.b) && !raysMeet(...group, option.a, option.b));
@@ -205,7 +209,7 @@ const ChessRules = (() => {
     const clash = playableClashes(s).find(item => item.x === x && item.y === y);
     if (!clash) return false;
     if (clash.type === "split") {
-      const option = splitOptions(clash).find(candidate => candidate.dir === dir);
+      const option = splitOptions(s, clash).find(candidate => candidate.dir === dir);
       if (!option) return false;
       const [a, b] = clash.group;
       a.frozen = b.frozen = false;
@@ -402,7 +406,7 @@ const ChessRules = (() => {
   }
 
   return { width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
-    create, demo, enabled, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
+    create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
     splitOptions, resolve, endPawns, endClashes, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
     clone, launchOptions, launch, endTurn };
 })();

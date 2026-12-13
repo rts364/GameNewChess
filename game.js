@@ -18,7 +18,11 @@
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverIds, message;
 
+  let splitDir = null;
+  let previewCard = null;
+
   function clearSelection() {
+    splitDir = null;
     selected = null;
     draftKind = null;
     mode = R.maneuverTargets(state).length ? "maneuver" : null;
@@ -63,6 +67,28 @@
     return clash && R.playableClashes(state).find(item => item.x === clash[0] && item.y === clash[1]);
   }
 
+  function splitOutcome(p, cell) {
+    if (p.kind !== "pawn" && !R.land(state, ...cell)) return "падение";
+    return R.at(state, ...cell).length ? "столкновение" : "";
+  }
+
+  function splitPreview() {
+    const item = activeClash();
+    if (item?.type !== "split") return null;
+    const options = R.splitOptions(state, item);
+    const [a, b] = item.group;
+    const option = options.find(o => o.dir === splitDir)
+      || options.find(o => !splitOutcome(a, o.a) && !splitOutcome(b, o.b))
+      || options[0];
+    return { item, options, option };
+  }
+
+  function previewDirection(dir) {
+    splitDir = dir;
+    message = "";
+    render();
+  }
+
   function targets(routes) {
     const s = state;
     if (mode === "clone") return R.cloneTargets(s, selected);
@@ -74,6 +100,8 @@
         }
         return cells;
       }
+      case "clashes":
+        return R.playableClashes(s).map(c => [c.x, c.y]);
       case "move":
         return routes ? [...routes.values()].map(path => path.at(-1)) : R.moveTargets(s, selected);
       case "pawns":
@@ -111,7 +139,14 @@
         return render();
       }
       case "clashes":
-        if (!R.playableClashes(s).some(item => item.x === x && item.y === y)) return fail("Выберите клетку со столкновением.");
+        const direction = splitPreview()?.options.find(o => o.a[0] === x && o.a[1] === y);
+        if (direction) return previewDirection(direction.dir);
+        if (!R.playableClashes(s).some(item => item.x === x && item.y === y)) {
+          const blocked = R.clashes(s).find(c => c.x === x && c.y === y && c.type === "split");
+          if (blocked && !R.hasFigureOnTile(s, blocked)) return fail("Для разлёта на этом тайле нужен ваш король или ладья.");
+          return fail("Выберите доступное столкновение.");
+        }
+        splitDir = null;
         clash = [x, y];
         message = "";
         return render();
@@ -194,14 +229,26 @@
     const next = primary("К движению фигур", () => commit(R.endClashes));
     if (!item) return {
       title: "Столкновения", hint: cells.length ? "Выберите клетку и решите, разыгрывать ли столкновение." : "На поле нет столкновений.",
-      actions: cells.map(c => action(`${cardNames[c.type]} · ${R.coordinate(c.x, c.y)}`, `${c.group.length} объекта на клетке`, "✦", () => { clash = [c.x, c.y]; render(); })).join(""), next
+      actions: cells.map(c => action(`${cardNames[c.type]} · ${R.coordinate(c.x, c.y)}`, `${c.group.length} объекта на клетке`, "✦", () => onCell(c.x, c.y))).join(""), next
     };
     const group = item.group.map(p => `${R.kinds[p.kind]} · ${R.sides[p.owner].toLowerCase()}`).join(", ");
-    const back = choice("Другие клетки", () => { clash = null; render(); });
+    const back = choice("Другие клетки", () => { clash = null; splitDir = null; message = ""; render(); });
     if (item.type === "split") {
-      const options = R.splitOptions(item);
-      return { title: `Разлёт · ${R.coordinate(item.x, item.y)}`, hint: `${group}. ${options.length ? "Выберите, куда уйдёт первый объект." : "Доступных направлений для разлёта нет."}`,
-        actions: options.map(o => choice(`${R.kinds[item.group[0].kind]} ${R.coordinate(...o.a)} · ${R.kinds[item.group[1].kind]} ${R.coordinate(...o.b)}`, () => commit(R.resolve, item.x, item.y, o.dir))).join("") + back, next };
+      const { options, option } = splitPreview();
+      const [a, b] = item.group;
+      const name = p => R.kinds[p.kind] + (p.kind === "pawn" ? " " + "↑→↓←"[p.dir] : "");
+      const label = (p, cell) => {
+        const warning = splitOutcome(p, cell);
+        return name(p) + " " + R.coordinate(...cell) + (warning ? " · " + warning : "");
+      };
+      return {
+        title: `Разлёт · ${R.coordinate(item.x, item.y)} · ${R.sides[a.owner]}`,
+        hint: `Выберите на поле клетку для первого объекта (${name(a)}) или пару в списке. Проверьте обе клетки и подтвердите разлёт.`,
+        actions: options.map(o => choice(
+          `<span class="split-pair"><span>${label(a, o.a)}</span><span>${label(b, o.b)}</span></span>`,
+          () => previewDirection(o.dir), { chosen: option === o })).join("") + back,
+        next: primary("Разыграть разлёт", () => commit(R.resolve, item.x, item.y, option.dir))
+      };
     }
     return { title: `${cardNames[item.type]} · ${R.coordinate(item.x, item.y)}`, hint: group,
       actions: action(cardNames[item.type], item.type === "blast" ? "Уничтожить объекты на клетке и пешки в её ряду и столбце" : "Уничтожить оба объекта", "✦", () => commit(R.resolve, item.x, item.y)) + back, next };
@@ -287,13 +334,23 @@
       return item;
     }));
     $("undo").disabled = !undo.length;
+    renderBoard();
+  }
+
+  function renderBoard() {
+    const s = state;
+    const zone = previewCard || (s.phase === "pawns" && mode !== "build" && R.enabled(s, "turn") ? "turn"
+      : s.phase === "clashes" && R.enabled(s, "split") && R.clashes(s).some(c => c.type === "split") ? "split" : null);
+    const key = $("tile-key");
+    key.hidden = !zone || ["draft", "end"].includes(s.phase);
+    key.textContent = zone ? (zone === "turn" ? "Манёвр" : "Разлёт") + " · свой король или ладья" : "";
     const routes = s.phase === "move" && mode !== "step" ? R.moveRoutes(s, selected) : null;
     const cells = targets(routes);
     const danger = s.phase === "move" && selected != null && mode !== "clone"
       ? cells.filter(([x, y]) => !R.land(s, x, y) || R.at(s, x, y).length) : [];
     const launchOptions = mode !== "clone" ? R.launchOptions(s, selected) : [];
     const currentPiece = R.piece(s, selected);
-    drawBoard(s, { selected: currentPiece, targets: cells, danger, routes,
+    drawBoard(s, { showTiles: !key.hidden, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes,
       launch: launchOptions.length ? { piece: currentPiece, options: launchOptions } : null,
       maneuver: mode === "maneuver" ? {
         pieces: R.maneuverTargets(s), directions: R.maneuverDirections(s),
@@ -346,6 +403,7 @@
 
   function reset(disabled) {
     if (dialog.open) dialog.close();
+    previewCard = null;
     state = R.create(disabled); undo = [];
     try { localStorage.setItem("chess.disabled", JSON.stringify(state.disabled)); } catch {}
     $("action-cards").replaceChildren();
@@ -358,6 +416,12 @@
   });
   $("undo").addEventListener("click", stepBack);
   $("restart").addEventListener("click", setup);
+  $("action-cards").addEventListener("cardpreview", event => {
+    const card = ["turn", "split"].includes(event.detail) ? event.detail : null;
+    if (previewCard === card) return;
+    previewCard = card;
+    renderBoard();
+  });
   $("action-cards").addEventListener("click", event => {
     if (event.target.closest(".deck-open")) setup();
   });
@@ -367,6 +431,7 @@
       <p><strong>Расстановка.</strong> Ставьте фигуры друг другу на стартовые клетки земли. Король и ладья одного цвета должны начать на разных тайлах 4×4. Белые ставят одну чёрную фигуру, затем чёрные ставят обе белые. Белые ставят последнюю чёрную фигуру и ходят первыми.</p>
       <p>Красные действия обязательны и выполняются по порядку. Синие можно пропустить. Наведите курсор на карточку или нажмите её, чтобы прочитать правило.</p>
       ${R.enabled(state,"march") ? '<p><strong>Пешки.</strong> Ваши свободные пешки летят на две клетки в сторону круглой головки.' + (R.enabled(state,"bridge") ? ' Над пропастью можно построить мост.' : '') + (R.enabled(state,"turn") ? ' Пешку можно повернуть навстречу другой. Запрет на встречный полёт по свободной линии действует только при запуске.' : '') + '</p>' : ''}
+      <p><strong>Бирюзовая рамка</strong> отмечает тайлы 4×4 с вашим королём или ладьёй. Только там работают «Манёвр» и «Разлёт». Для проверки наведите курсор на карту. Разделить можно и чужую пару. Выберите столкновение, затем клетку для первого объекта и подтвердите разлёт. Фигура над пропастью погибнет.</p>
       <p><strong>Столкновения.</strong> Объекты на одной клетке замораживаются. Разыграть столкновение можно только при наличии соответствующей карты в наборе.</p>
       <p><strong>Фигуры.</strong> Выберите два или три шага. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.${R.enabled(state,"launch") ? " После движения запустите пешку с каждой доступной фигуры." : ""}</p>
       ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> После запусков исходная фигура, закончившая движение на чужой стартовой клетке, может один раз поставить своего клона рядом.</p>" : ""}`;

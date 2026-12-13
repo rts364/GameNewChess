@@ -132,3 +132,18 @@ dialog p { margin-top: 8px; color: #c4d0d5; }
   .brand { gap: 4px; font-size: 16px; }
   .brand-icon { width: 25px; height: 25px; font-size: 16px; }
 }
+
+#tile-key {
+  position: absolute; top: 10px; left: 10px; padding: 5px 8px; border-radius: 6px;
+  pointer-events: none; background: #102636ed; color: #83ffe5; font-size: 13px;
+  font-weight: 700; border: 2px solid #68ffe0;
+}
+
+.split-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.split-pair span:first-child { color: #ffda88; }
+.split-pair span:last-child { color: #9edbff; }
+.choice.chosen:has(.split-pair) { background: #374548; box-shadow: inset 0 0 0 1px #ffda88; }
+@media (max-width: 430px) {
+  #tile-key { left: 5px; font-size: 11px; padding-inline: 4px; }
+  .arena:has(#tile-key:not([hidden])) { min-height: 410px; }
+}
