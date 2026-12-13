@@ -405,7 +405,17 @@ const ChessRules = (() => {
     return true;
   }
 
-  return { width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
+  // Skip player choices. Each turn starts with the next side's automatic march.
+  function forecastPawns(s, turns) {
+    const future = structuredClone(s);
+    for (let i = 0; i < turns; i++) {
+      future.phase = "reinforce";
+      endTurn(future);
+    }
+    return future;
+  }
+
+  return { forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
     splitOptions, resolve, endPawns, endClashes, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
     clone, launchOptions, launch, endTurn };

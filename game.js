@@ -20,8 +20,27 @@
 
   let splitDir = null;
   let previewCard = null;
+  let forecastTurns = 0;
+  const forecastButtons = document.querySelectorAll(".forecast button");
+  for (const button of forecastButtons) {
+    button.addEventListener("click", () => {
+      const turns = Number(button.dataset.turns);
+      forecastTurns = forecastTurns === turns ? 0 : turns;
+      renderBoard();
+    });
+  }
+
+  function closeForecast() {
+    forecastTurns = 0;
+    renderBoard();
+  }
+
+  document.addEventListener("keydown", event => {
+    if (forecastTurns && event.key === "Escape" && !dialog.open) closeForecast();
+  });
 
   function clearSelection() {
+    forecastTurns = 0;
     splitDir = null;
     selected = null;
     draftKind = null;
@@ -119,6 +138,7 @@
   }
 
   function onCell(x, y) {
+    if (forecastTurns) return closeForecast();
     const s = state;
     const pieces = R.at(s, x, y);
     if (mode === "clone") return commit(R.clone, selected, x, y);
@@ -342,6 +362,20 @@
     const zone = previewCard || (s.phase === "pawns" && mode !== "build" && R.enabled(s, "turn") ? "turn"
       : s.phase === "clashes" && R.enabled(s, "split") && R.clashes(s).some(c => c.type === "split") ? "split" : null);
     const key = $("tile-key");
+    const status = $("forecast-status");
+    const available = s.phase !== "end" && s.pieces.some(p => p.kind === "pawn");
+    for (const button of forecastButtons) {
+      button.disabled = !available;
+      button.setAttribute("aria-pressed", Number(button.dataset.turns) === forecastTurns);
+    }
+    status.hidden = !forecastTurns;
+    if (forecastTurns) {
+      const future = R.forecastPawns(s, forecastTurns);
+      key.hidden = true;
+      status.textContent = `Ход ${future.turn} · Только «Марш» · ${R.sides[future.active]}`;
+      drawBoard(future, { forecast: true });
+      return;
+    }
     key.hidden = !zone || ["draft", "end"].includes(s.phase);
     key.textContent = zone ? (zone === "turn" ? "Манёвр" : "Разлёт") + " · свой король или ладья" : "";
     const routes = s.phase === "move" && mode !== "step" ? R.moveRoutes(s, selected) : null;
@@ -412,7 +446,10 @@
 
   controls.addEventListener("click", event => {
     const button = event.target.closest("button[data-action]");
-    if (button && !button.disabled) bindings.get(Number(button.dataset.action))();
+    if (button && !button.disabled) {
+      if (forecastTurns) return closeForecast();
+      bindings.get(Number(button.dataset.action))();
+    }
   });
   $("undo").addEventListener("click", stepBack);
   $("restart").addEventListener("click", setup);

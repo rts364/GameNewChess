@@ -46,6 +46,23 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(2rem, 3.2vw
 }
 .arena { min-height: 330px; height: clamp(400px, calc(100dvh - 258px), 790px); position: relative; overflow: hidden; border: 1px solid #39516b; isolation: isolate; background: #172944; }
 #board { display: block; width: 100%; height: 100%; outline-offset: -4px; }
+.forecast { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; }
+.forecast button {
+  height: 40px; padding: 0 10px; font-size: 13px; font-weight: 650;
+  color: #e6f0ed; border: 1px solid #698083; background: #172a37ed;
+}
+.forecast button:disabled { opacity: .7; }
+.forecast button:enabled:hover { border-color: var(--gold); }
+.forecast button[aria-pressed="true"] { color: var(--page); background: var(--gold); }
+#forecast-status {
+  position: absolute; bottom: 10px; left: 10px; padding: 5px 8px; border-radius: 5px;
+  color: var(--gold); background: #111d28ed; font-size: 12px; pointer-events: none;
+}
+.arena:has(#tile-key:not([hidden]), #forecast-status:not([hidden])) .board-key { display: none; }
+.arena:has(#forecast-status:not([hidden])) .coordinate { display: none; }
+@media (max-width: 520px) {
+  .forecast button { height: 36px; font-size: 12px; padding: 0 5px; }
+}
 .camera { position: absolute; top: 10px; right: 10px; display: flex; gap: 5px; }
 .camera button, .launch-arrow { display: grid; place-items: center; padding: 0; width: 40px; height: 40px; font-size: 24px; color: #e6f0ed; border: 1px solid #698083; background: #172a37ed; }
 .camera button:hover { background: #334d59; }
@@ -134,7 +151,7 @@ dialog p { margin-top: 8px; color: #c4d0d5; }
 }
 
 #tile-key {
-  position: absolute; top: 10px; left: 10px; padding: 5px 8px; border-radius: 6px;
+  position: absolute; bottom: 10px; left: 10px; padding: 5px 8px; border-radius: 6px;
   pointer-events: none; background: #102636ed; color: #83ffe5; font-size: 13px;
   font-weight: 700; border: 2px solid #68ffe0;
 }
