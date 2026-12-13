@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a27">
   <title>ChessGame · Ознакомительная партия</title>
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=board-tools">
   <link rel="stylesheet" href="game-cards.css">
   <script src="game-rules.js" defer></script>
   <script src="game-board.js" defer></script>
@@ -25,23 +25,25 @@
     <section class="table" aria-label="Игровое поле">
       <header class="table-header">
         <div><p id="turn" class="eyebrow"></p><h1>Партия в небе</h1></div>
+        <div class="board-tools">
+          <div class="forecast" role="group" aria-label="Прогноз движения пешек">
+            <button type="button" data-turns="1" aria-pressed="false" title="Пешки через 1 ход">1 ход</button>
+            <button type="button" data-turns="2" aria-pressed="false" title="Пешки через 2 хода">2 хода</button>
+            <button type="button" data-turns="3" aria-pressed="false" title="Пешки через 3 хода">3 хода</button>
+          </div>
+          <div class="camera" aria-label="Поворот поля">
+            <button id="rotate-left" type="button" title="Повернуть поле влево" aria-label="Повернуть поле влево">↶</button>
+            <button id="rotate-right" type="button" title="Повернуть поле вправо" aria-label="Повернуть поле вправо">↷</button>
+          </div>
+        </div>
         <strong id="active-side" class="turn" role="status"></strong>
       </header>
       <div class="arena">
         <canvas id="board" tabindex="0" aria-label="Поле. Стрелки выбирают клетку, Enter выполняет действие."></canvas>
         <div id="launch-arrows" class="launch-arrows" aria-label="Направления запуска" hidden></div>
-        <div class="forecast" role="group" aria-label="Прогноз движения пешек">
-          <button type="button" data-turns="1" aria-pressed="false" title="Пешки через 1 ход">1 ход</button>
-          <button type="button" data-turns="2" aria-pressed="false" title="Пешки через 2 хода">2 хода</button>
-          <button type="button" data-turns="3" aria-pressed="false" title="Пешки через 3 хода">3 хода</button>
-        </div>
-        <span id="tile-key" hidden></span>
+       <span id="tile-key" hidden></span>
         <output id="forecast-status" hidden></output>
-        <div class="camera" aria-label="Поворот поля">
-          <button id="rotate-left" type="button" title="Повернуть поле влево" aria-label="Повернуть поле влево">↶</button>
-          <button id="rotate-right" type="button" title="Повернуть поле вправо" aria-label="Повернуть поле вправо">↷</button>
-        </div>
-        <output id="coordinate" class="coordinate" aria-hidden="true"></output>
+       <output id="coordinate" class="coordinate" aria-hidden="true"></output>
         <div class="board-key" aria-label="Обозначения поля"><span><i class="key-land"></i>Земля</span><span><i class="key-gap"></i>Пропасть</span><span><i class="key-clash"></i>Столкновение</span></div>
       </div>
       <div id="players" class="players" aria-label="Игроки и резерв фигур"></div>

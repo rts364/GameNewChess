@@ -25,7 +25,8 @@ button, .sidebar, .arena, .player { border-radius: 9px; }
 .quiet:not(:disabled):hover, .outline:hover { background: #273642; color: #fff; }
 .game-shell { max-width: 1540px; margin: auto; padding: 22px 34px 26px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 @media (min-width: 761px) and (min-height: 700px) { .table { position: sticky; top: 12px; } }
-.table-header { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin: 0 0 14px; }
+.table { container-type: inline-size; }
+.table-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px; }
 .eyebrow { margin: 0 0 3px; color: #b6c4c6; letter-spacing: .14em; font-size: .73rem; font-weight: 650; }
 h1, h2, p { margin: 0; }
 h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(2rem, 3.2vw, 3rem); line-height: 1.05; letter-spacing: -.035em; }
@@ -40,13 +41,16 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(2rem, 3.2vw
 }
 .turn[data-side="0"] { background: #f7f6f0; color: #14171b; }
 .turn[data-side="1"] { background: #090b0f; color: white; box-shadow: inset 0 0 0 1px #8f99a5; }
-.table-header { flex-wrap: wrap; }
+.board-tools { display: flex; align-items: center; gap: 16px; }
+@container (max-width: 805px) {
+  .board-tools { order: 1; width: 100%; justify-content: space-between; gap: 6px; }
+}
 @media (max-width: 520px), (min-width: 761px) and (max-width: 930px) {
   .turn { width: 100%; text-align: center; padding: 6px; }
 }
 .arena { min-height: 330px; height: clamp(400px, calc(100dvh - 258px), 790px); position: relative; overflow: hidden; border: 1px solid #39516b; isolation: isolate; background: #172944; }
 #board { display: block; width: 100%; height: 100%; outline-offset: -4px; }
-.forecast { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; }
+.forecast { display: flex; gap: 4px; }
 .forecast button {
   height: 40px; padding: 0 10px; font-size: 13px; font-weight: 650;
   color: #e6f0ed; border: 1px solid #698083; background: #172a37ed;
@@ -63,7 +67,7 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(2rem, 3.2vw
 @media (max-width: 520px) {
   .forecast button { height: 36px; font-size: 12px; padding: 0 5px; }
 }
-.camera { position: absolute; top: 10px; right: 10px; display: flex; gap: 5px; }
+.camera { display: flex; gap: 5px; }
 .camera button, .launch-arrow { display: grid; place-items: center; padding: 0; width: 40px; height: 40px; font-size: 24px; color: #e6f0ed; border: 1px solid #698083; background: #172a37ed; }
 .camera button:hover { background: #334d59; }
 .launch-arrows { position: absolute; inset: 0; pointer-events: none; }
