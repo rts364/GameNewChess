@@ -373,8 +373,7 @@
     bindings = new Map();
     const current = panel();
     controls.dataset.phase = s.phase;
-    controls.innerHTML = `${s.phase === "end" ? "" : `<p class="side-label${s.active === 1 ? " black" : ""}">${s.phase === "draft" ? "Ставят" : "Ходят"} ${R.sides[s.active]}</p>`}`
-      + `<h2>${current.title}</h2><p class="instruction">${current.hint}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
+    controls.innerHTML = `<h2>${current.title}</h2><p class="instruction">${current.hint}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
     ChessCards.render($("action-cards"), s);
     if (message) {
       const notice = document.createElement("p");
