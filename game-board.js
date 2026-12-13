@@ -238,7 +238,22 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const radius = Math.max(3, layout.rowHeight * .13);
     for (const [x, y] of view.targets) {
       const [px, py] = project(x + .5, y + .5);
-      if (!R.land(state, x, y)) {
+      if (view.opening) {
+        const options = view.opening.get(R.key(x, y));
+        const occupied = R.at(state, x, y).length > 0;
+        const r = Math.max(7, Math.min(13, layout.rowHeight * .32));
+        const cx = occupied ? px - layout.unit * .24 : px;
+        const cy = occupied ? py + layout.rowHeight * .15 : py;
+        const label = [...options.keys()].join("/");
+        ctx.save();
+        circle(cx, cy, options.size > 1 ? r * 1.35 : r, r, occupied || !R.land(state, x, y) ? "#ff957d" : "#ffd166", "#362917");
+        ctx.fillStyle = "#182532";
+        ctx.font = `bold ${Math.round(r * (options.size > 1 ? 1 : 1.35))}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, cx, cy);
+        ctx.restore();
+      } else if (!R.land(state, x, y)) {
         ctx.save();
         ctx.fillStyle = "#ffb08d";
         ctx.font = `bold ${Math.max(14, radius * 4)}px system-ui`;
@@ -520,7 +535,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const x = (px - layout.x) / layout.unit;
     const y = (py - layout.y) / layout.rowHeight;
     const position = toBoard(x, y).map(Math.floor);
-    if (view.split && R.inside(...position)) return position;
+    if ((view.split || view.opening?.has(R.key(...position))) && R.inside(...position)) return position;
     const center = project(position[0] + .5, position[1] + .5);
     if (R.inside(...position) && Math.hypot(center[0] - px, center[1] - py) < layout.unit * .17) return position;
     const figureHit = pieceHits.findLast(piece => Math.abs(px - piece.px) <= piece.radius && py <= piece.py && py >= piece.py - piece.height);

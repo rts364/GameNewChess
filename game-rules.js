@@ -239,8 +239,9 @@ const ChessRules = (() => {
     return true;
   }
 
+  const distances = [2, 3];
   function startsMove(s, distance) {
-    if (s.phase !== "choose" || ![2, 3].includes(distance)) return false;
+    if (s.phase !== "choose" || !distances.includes(distance)) return false;
     s.move = { distance, id: null, visited: [], done: [] };
     s.phase = "move";
     log(s, `${sides[s.active]} выбирают движение на ${distance} клетки.`);
@@ -249,9 +250,10 @@ const ChessRules = (() => {
   }
 
   function movingFigure(s) {
-    if (s.phase !== "move") return null;
-    const remaining = figures(s, s.active).filter(p => !p.frozen && !s.move.done.includes(p.id));
-    if (s.move.id != null) return remaining.find(p => p.id === s.move.id);
+    if (s.phase !== "choose" && s.phase !== "move") return null;
+    const move = s.phase === "move" ? s.move : null;
+    const remaining = figures(s, s.active).filter(p => !p.frozen && !move?.done.includes(p.id));
+    if (move?.id != null) return remaining.find(p => p.id === move.id);
     return remaining.find(p => p.kind === "king") ?? remaining[0];
   }
 
@@ -263,6 +265,7 @@ const ChessRules = (() => {
   }
 
   function moveTargets(s, id) {
+    if (s.phase !== "move") return [];
     const p = movingFigure(s);
     if (!p || p.id !== id) return [];
     // A collision on land completes a move, even before the last step.
@@ -328,6 +331,32 @@ const ChessRules = (() => {
     if (!inside(x, y)) return false;
     const steps = moveRoutes(s, id).get(key(x, y));
     return !!steps && steps.every(([tx, ty]) => moveFigure(s, id, tx, ty));
+  }
+
+  // Early stops can produce the same destination for both cards.
+  function openingRoutes(s) {
+    const choices = new Map();
+    const first = movingFigure(s);
+    if (s.phase !== "choose" || !first) return choices;
+    for (const distance of distances) {
+      const preview = { ...s, log: [] };
+      startsMove(preview, distance);
+      for (const [cell, path] of moveRoutes(preview, first.id)) {
+        if (!choices.has(cell)) choices.set(cell, new Map());
+        choices.get(cell).set(distance, path);
+      }
+    }
+    return choices;
+  }
+
+  function startAt(s, x, y, distance) {
+    if (!inside(x, y)) return false;
+    const options = openingRoutes(s).get(key(x, y));
+    if (!options) return false;
+    if (options.size === 1) distance ??= options.keys().next().value;
+    if (!options.has(distance)) return false;
+    const id = movingFigure(s).id;
+    return startsMove(s, distance) && moveTo(s, id, x, y);
   }
 
   function cloneTargets(s, id) {
@@ -417,7 +446,7 @@ const ChessRules = (() => {
 
   return { forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
-    splitOptions, resolve, endPawns, endClashes, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
+    splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
     clone, launchOptions, launch, endTurn };
 })();
 

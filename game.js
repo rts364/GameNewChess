@@ -20,6 +20,8 @@
 
   let splitDir = null;
   let previewCard = null;
+  let destination = null;
+  let opening = null;
   let forecastTurns = 0;
   const forecastButtons = document.querySelectorAll(".forecast button");
   for (const button of forecastButtons) {
@@ -41,6 +43,7 @@
 
   function clearSelection() {
     forecastTurns = 0;
+    destination = null;
     splitDir = null;
     selected = null;
     draftKind = null;
@@ -121,6 +124,7 @@
       }
       case "clashes":
         return R.playableClashes(s).map(c => [c.x, c.y]);
+      case "choose":
       case "move":
         return routes ? [...routes.values()].map(path => path.at(-1)) : R.moveTargets(s, selected);
       case "pawns":
@@ -170,6 +174,13 @@
         clash = [x, y];
         message = "";
         return render();
+      case "choose": {
+        const options = opening.get(R.key(x, y));
+        if (!options) return fail("Выберите подсвеченную конечную клетку.");
+        if (options.size === 1) return commit(R.startAt, x, y);
+        destination = [x, y];
+        return select("distance", selected);
+      }
       case "move": {
         if (mode !== "step") return commit(R.moveTo, selected, x, y);
         if (R.moveTargets(s, selected).some(([tx, ty]) => tx === x && ty === y)) return commit(R.moveFigure, selected, x, y);
@@ -275,9 +286,30 @@
   }
 
   function figureControls() {
-    if (state.phase === "choose") return { title: "Движение", hint: "Выберите дистанцию для всех фигур.", actions:
-      choice("2 шага", () => commit(R.startsMove, 2))
-      + choice("3 шага", () => commit(R.startsMove, 3)) };
+    if (state.phase === "choose") {
+      const title = "Движение";
+      const p = R.movingFigure(state);
+      if (!p) return { title, hint: "Нет свободных фигур.", actions: "",
+        next: primary("Продолжить", () => commit(R.startsMove, R.distances[0])) };
+      if (mode === "distance" || mode === "manual") {
+        const manual = mode === "manual";
+        return { title,
+          hint: manual ? "Выберите дистанцию для пошагового движения."
+            : `На ${R.coordinate(...destination)} движение прервётся. Сколько шагов дать остальным фигурам?`,
+          actions: R.distances.map(d => choice(d + " шага", () => {
+            if (!manual) return commit(R.startAt, ...destination, d);
+            commit(R.startsMove, d);
+            select("step", p.id);
+          })).join("") + choice("Назад", () => select(null))
+        };
+      }
+      const fall = [...opening.values()].some(options => !R.land(state, ...options.values().next().value.at(-1)));
+      return { title,
+        hint: `Ходит ${R.kinds[p.kind]} с ${R.coordinate(p.x, p.y)}. Выберите клетку на 2 или 3 шага. Остальные фигуры пройдут ту же дистанцию.`
+          + (fall ? " На клетке пропасти фигура погибнет." : ""),
+        actions: choice("Идти по шагам", () => select("manual"))
+      };
+    }
     if (state.phase === "move") {
       const p = R.piece(state, selected);
       const left = state.move.distance - state.move.visited.length;
@@ -319,6 +351,8 @@
 
   function render() {
     const s = state;
+    opening = s.phase === "choose" ? R.openingRoutes(s) : null;
+    if (opening) selected = R.movingFigure(s)?.id;
     if (s.phase === "move" && mode !== "clone") selected = R.movingFigure(s).id;
     if (s.phase === "launch" && mode !== "clone" && !R.launchOptions(s, selected).length) {
       selected = R.figures(s, s.active).find(p => R.launchOptions(s, p.id).length)?.id ?? null;
@@ -378,13 +412,14 @@
     }
     key.hidden = !zone || ["draft", "end"].includes(s.phase);
     key.textContent = zone ? (zone === "turn" ? "Манёвр" : "Разлёт") + " · свой король или ладья" : "";
-    const routes = s.phase === "move" && mode !== "step" ? R.moveRoutes(s, selected) : null;
+    const routes = opening ? new Map([...opening].map(([cell, options]) => [cell, options.values().next().value]))
+      : s.phase === "move" && mode !== "step" ? R.moveRoutes(s, selected) : null;
     const cells = targets(routes);
-    const danger = s.phase === "move" && selected != null && mode !== "clone"
+    const danger = (opening || s.phase === "move") && selected != null && mode !== "clone"
       ? cells.filter(([x, y]) => !R.land(s, x, y) || R.at(s, x, y).length) : [];
     const launchOptions = mode !== "clone" ? R.launchOptions(s, selected) : [];
     const currentPiece = R.piece(s, selected);
-    drawBoard(s, { showTiles: !key.hidden, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes,
+    drawBoard(s, { showTiles: !key.hidden, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? { piece: currentPiece, options: launchOptions } : null,
       maneuver: mode === "maneuver" ? {
         pieces: R.maneuverTargets(s), directions: R.maneuverDirections(s),
@@ -470,7 +505,7 @@
       ${R.enabled(state,"march") ? '<p><strong>Пешки.</strong> Ваши свободные пешки летят на две клетки в сторону круглой головки.' + (R.enabled(state,"bridge") ? ' Над пропастью можно построить мост.' : '') + (R.enabled(state,"turn") ? ' Пешку можно повернуть навстречу другой. Запрет на встречный полёт по свободной линии действует только при запуске.' : '') + '</p>' : ''}
       <p><strong>Бирюзовая рамка</strong> со знаками ♚♜ на карте означает, что на тайле нужна ваша фигура. На поле рамка отмечает тайлы 4×4 с вашим королём или ладьёй. Только там работают «Манёвр» и «Разлёт». Для проверки наведите курсор на карту. Разделить можно и чужую пару. Выберите столкновение, затем клетку для первого объекта и подтвердите разлёт. Фигура над пропастью погибнет.</p>
       <p><strong>Столкновения.</strong> Объекты на одной клетке замораживаются. Разыграть столкновение можно только при наличии соответствующей карты в наборе.</p>
-      <p><strong>Фигуры.</strong> Выберите два или три шага. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.${R.enabled(state,"launch") ? " После движения запустите пешку с каждой доступной фигуры." : ""}</p>
+      <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. При досрочной остановке на одной и той же клетке для обеих дистанций укажите дистанцию отдельно. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.${R.enabled(state,"launch") ? " После движения запустите пешку с каждой доступной фигуры." : ""}</p>
       ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> После запусков исходная фигура, закончившая движение на чужой стартовой клетке, может один раз поставить своего клона рядом.</p>" : ""}`;
     dialog.showModal();
   });
