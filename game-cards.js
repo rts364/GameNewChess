@@ -27,13 +27,16 @@ const ChessCards = (() => {
       ["clone", "Подкрепление", "Клон у цели", "Если исходная фигура закончила движение на старте соперника, поставьте клона на соседнюю свободную клетку земли по стороне. Лимит — один клон каждого типа."]
     ]]
   ];
+  const needsFigure = id => id === "turn" || id === "split";
+  const tileRule = "Только на тайле со своим королём или ладьёй";
+  const tileBadge = '<span class="tile-badge" aria-hidden="true">♚♜</span>';
   const required = new Set(["march", "move", "launch"]);
   const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
   function mount(container, s) {
     container.innerHTML = `<button type="button" class="deck-open" title="Настроить карты" aria-label="Настроить карты">⚙</button>`
       + rows.map(([name, group], i) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
         ${group.map(([id, title, caption], j) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
-          <strong>${title}</strong><span class="card-art" style="--col:${j * 50}%;--row:${i * 50}%"></span>
+          <strong>${title}</strong><span class="card-art" style="--col:${j * 50}%;--row:${i * 50}%">${needsFigure(id) ? tileBadge : ""}</span>
           <small>${caption}</small></button>`).join("")}</div></section>`).join("")
       + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
     const details = container.querySelector(".card-details");
@@ -41,7 +44,7 @@ const ChessCards = (() => {
     function show(button) {
       for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
       details.hidden = !button;
-      container.dispatchEvent(new CustomEvent("cardpreview", { detail: button?.dataset.id }));
+      container.dispatchEvent(new CustomEvent("cardpreview", { detail: needsFigure(button?.dataset.id) ? button.dataset.id : null }));
       if (!button) return;
       const [, title, , rule] = cards.get(button.dataset.id);
       details.textContent = title + " · " + rule;
@@ -90,7 +93,7 @@ const ChessCards = (() => {
       if (id === "march" && s.phase === "pawns") summary = "Выполнено";
       if (id === "move" && s.move) summary = s.move.distance + " шага";
       button.querySelector("small").textContent = summary;
-      button.setAttribute("aria-label", [title, summary, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].join(". "));
+      button.setAttribute("aria-label", [title, summary, required.has(id) ? "Обязательно" : "По желанию", needsFigure(id) ? tileRule : "", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
   return { render, rows };
