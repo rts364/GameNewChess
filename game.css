@@ -98,15 +98,14 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(2rem, 3.2vw
 .player.active { border-color: #edece7; background: #303842; }
 .player.black.active { background: #0a0c10; border-color: #a4acb5; }
 .identity { display: flex; align-items: center; gap: 7px; color: #f7f6f0; font-weight: 650; }
-.identity .mark, .side-label::before { content: ""; width: .75rem; height: .75rem; background: #faf9f4; border: 1px solid #fff; border-radius: 50%; }
-.black .mark, .side-label.black::before { background: #08090c; }
+.identity .mark { width: .75rem; height: .75rem; background: #faf9f4; border: 1px solid #fff; border-radius: 50%; }
+.black .mark { background: #08090c; }
 .reserve { display: flex; gap: 4px; align-items: center; color: #bbcad0; font-size: 13px; }
 .reserve-piece { min-width: 23px; text-align: center; border-radius: 4px; background: #263746; font-size: 19px; line-height: 1.15; }
 .reserve-piece.used { color: #6d8491; text-decoration: line-through; }
 .sidebar { margin-top: 0; border: 1px solid var(--edge); background: var(--panel); min-height: 480px; overflow: hidden; }
 .controls { padding: 15px 16px; }
 .controls h2 { font-family: Georgia, serif; font-size: 27px; font-weight: 500; letter-spacing: -.025em; margin: 4px 0; }
-.side-label { display: flex; align-items: center; gap: 7px; color: #f7f6f0; font-size: 14px; font-weight: 650; }
 .instruction { color: #bccbd2; margin: 0 0 14px; }
 .actions { display: grid; gap: 7px; }
 .action { min-width: 0; text-align: left; width: 100%; padding: 9px 10px; display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 9px; background: #213340; border: 1px solid #3c5361; }
