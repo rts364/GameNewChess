@@ -91,7 +91,7 @@ const ChessCards = (() => {
       if (isBridge) summary = `Земля · ${stock}/2`;
       if (id === "turn" && s.phase === "pawns" && s.maneuverDirection) summary = s.maneuverDirection < 0 ? "Только влево" : "Только вправо";
       if (id === "march" && s.phase === "pawns") summary = "Выполнено";
-      if (id === "move" && s.move) summary = s.move.distance + " шага";
+      if (id === "move" && s.move?.distance) summary = s.move.distance + " шага";
       button.querySelector("small").textContent = summary;
       button.setAttribute("aria-label", [title, summary, required.has(id) ? "Обязательно" : "По желанию", needsFigure(id) ? tileRule : "", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }

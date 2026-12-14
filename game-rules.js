@@ -242,16 +242,20 @@ const ChessRules = (() => {
   const distances = [2, 3];
   function startsMove(s, distance) {
     if (s.phase !== "choose" || !distances.includes(distance)) return false;
-    s.move = { distance, id: null, visited: [], done: [] };
+    return beginMove(s, distance, false);
+  }
+
+  function beginMove(s, distance, deferred) {
+    s.move = { distance, id: null, visited: [], done: [...(s.move?.done ?? [])] };
     s.phase = "move";
-    log(s, `${sides[s.active]} выбирают движение на ${distance} клетки.`);
+    if (!deferred) log(s, `${sides[s.active]} выбирают движение на ${distance} клетки.`);
     checkMoveDone(s);
     return true;
   }
 
   function movingFigure(s) {
     if (s.phase !== "choose" && s.phase !== "move") return null;
-    const move = s.phase === "move" ? s.move : null;
+    const move = s.move;
     const remaining = figures(s, s.active).filter(p => !p.frozen && !move?.done.includes(p.id));
     if (move?.id != null) return remaining.find(p => p.id === move.id);
     return remaining.find(p => p.kind === "king") ?? remaining[0];
@@ -353,10 +357,23 @@ const ChessRules = (() => {
     if (!inside(x, y)) return false;
     const options = openingRoutes(s).get(key(x, y));
     if (!options) return false;
-    if (options.size === 1) distance ??= options.keys().next().value;
-    if (!options.has(distance)) return false;
+    // A shared endpoint leaves the card undecided. Use one legal route
+    // for the interrupted figure and keep its completed move for this turn.
+    const deferred = distance == null && options.size > 1;
+    distance ??= options.keys().next().value;
+    const path = options.get(distance);
+    if (!path) return false;
     const id = movingFigure(s).id;
-    return startsMove(s, distance) && moveTo(s, id, x, y);
+    beginMove(s, distance, deferred);
+    const move = s.move;
+    for (const [tx, ty] of path) {
+      if (!moveFigure(s, id, tx, ty)) return false;
+    }
+    if (deferred && s.move === move) {
+      move.distance = null;
+      if (s.phase === "move") s.phase = "choose";
+    }
+    return true;
   }
 
   function cloneTargets(s, id) {

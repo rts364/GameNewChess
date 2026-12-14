@@ -41,10 +41,28 @@ test("Раннее столкновение позволяет сохранит�
   s.pieces.push({ id: 8, kind: "pawn", owner: 1, x: 1, y: 10, dir: 2 });
   const before = structuredClone(s);
   assert.deepEqual([...R.openingRoutes(s).get(R.key(1,10)).keys()], [2,3]);
-  assert.equal(R.startAt(s, 1, 10), false);
+  assert.equal(R.startAt(s, 1, 10, 4), false);
   assert.equal(R.startAt(s, 1, 11), false);
   assert.deepEqual(s, before);
   assert.ok(R.startAt(s, 1, 10, 3));
   assert.equal(s.move.distance, 3);
   assert.equal(R.movingFigure(s).kind, "rook");
 });
+
+for (const distance of R.distances) {
+  test(`После клетки 2/3 ладья может выбрать ${distance} шага без уточнения`, () => {
+    const s = draft();
+    s.pieces.push({ id: 8, kind: "pawn", owner: 1, x: 1, y: 10, dir: 2 });
+    assert.ok(R.startAt(s, 1, 10));
+    assert.equal(s.phase, "choose");
+    assert.equal(s.move.distance, null);
+    assert.equal(R.movingFigure(s).kind, "rook");
+    assert.ok(!s.log.some(line => line.includes("выбирают движение")));
+    const routes = [...R.openingRoutes(s).values()];
+    const path = routes.find(options => options.has(distance)).get(distance);
+    assert.ok(R.startAt(s, ...path.at(-1)));
+    assert.equal(s.move.distance, distance);
+    assert.equal(s.move.done.length, 2);
+    assert.equal(s.phase, "launch");
+  });
+}
