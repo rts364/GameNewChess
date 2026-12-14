@@ -304,59 +304,61 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
   }
 
-  function drawSplit({ item, options, option }) {
-    const center = ([x, y]) => project(x + .5, y + .5);
-    const [cx, cy] = center([item.x, item.y]);
-    const size = Math.min(layout.unit * .36, layout.rowHeight * .42);
-    const colors = ["#ffda88", "#9edbff"];
+  // Each destination can belong to two opposite assignments. Use the same
+  // screen-space slots for drawing and clicks, including after camera rotation.
+  function splitSlots({ item, options }) {
+    const cells = new Map();
+    for (const option of options) {
+      [option.a, option.b].forEach((cell, i) => {
+        const key = R.key(...cell);
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push({ cell, piece: item.group[i], option });
+      });
+    }
+    return [...cells.values()].flatMap(entries => entries.map((entry, i) => {
+      const [x, y] = entry.cell;
+      const [cx, cy] = project(x + .5, y + .5);
+      const width = layout.unit / entries.length;
+      return { ...entry, x: cx + (i - (entries.length - 1) / 2) * width, y: cy, width };
+    }));
+  }
+
+  let hoveredPair = null;
+  function splitAt(event) {
+    if (!view.split) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.x, y = event.clientY - rect.y;
+    return splitSlots(view.split).find(slot =>
+      Math.abs(x - slot.x) <= slot.width / 2 && Math.abs(y - slot.y) <= layout.rowHeight / 2
+    )?.option || null;
+  }
+
+  function drawSplit(split) {
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    for (const o of options) {
-      if (o === option) continue;
-      const [x, y] = center(o.a);
-      circle(x, y, size * .72, size * .72, "#132637ed", colors[0]);
-      ctx.fillStyle = colors[0];
-      ctx.font = `bold ${size}px system-ui`;
-      ctx.fillText("↑→↓←"[(o.dir + rotation) % 4], x, y);
+    for (const { piece, option, cell, x, y, width } of splitSlots(split)) {
+      const size = Math.min(width, layout.rowHeight) * .9;
+      const active = option === hoveredPair;
+      const falls = piece.kind !== "pawn" && !R.land(state, ...cell);
+      const color = option.color;
+      ctx.beginPath();
+      ctx.roundRect(x - size / 2, y - size / 2, size, size, size * .2);
+      ctx.fillStyle = falls ? "#692637" : active ? "#354f62" : "#102336";
+      ctx.fill();
+      ctx.strokeStyle = active ? "#ffffff" : color;
+      ctx.lineWidth = active ? 3 : 1.6;
+      ctx.stroke();
+      const scale = size / layout.unit;
+      if (piece.kind === "pawn") flyingPawn(piece, x, y, scale * 1.42);
+      else body(piece, x, y + size * .31, scale);
+      const r = size * .21;
+      const nx = x - size * .34, ny = y - size * .34;
+      circle(nx, ny, r, r, color, "#102336");
+      ctx.fillStyle = "#102336";
+      ctx.font = `bold ${Math.max(8, r * 1.55)}px system-ui`;
+      ctx.fillText(option.number, nx, ny);
     }
-    [option.a, option.b].forEach((cell, i) => {
-      const p = item.group[i];
-      const [x, y] = center(cell);
-      const color = colors[i];
-      const falls = p.kind !== "pawn" && !R.land(state, ...cell);
-      tint(...cell, falls ? "#b11c3880" : color + "40", falls ? "#ff725e" : color, 2);
-      // The short arrow connects the source and the destination, even after camera rotation.
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.atan2(y - cy, x - cx));
-      const d = Math.hypot(x - cx, y - cy);
-      const tip = d - size, w = size * .32;
-      line([d * .22, 0], [tip, 0], "#102336", 5);
-      line([d * .22, 0], [tip, 0], color, 3);
-      polygon([[tip, 0], [tip - w, w], [tip - w, -w]], color);
-      ctx.restore();
-      circle(x, y, size * .92, size * .92, "#102336", color);
-      ctx.fillStyle = color;
-      ctx.font = `bold ${Math.max(11, size * 1.26)}px system-ui`;
-      if (p.kind !== "pawn") {
-        ctx.fillText(p.kind === "king" ? "♚" : "♜", x, y);
-        return;
-      }
-      // Draw the pawn and flight direction as paths to avoid platform emoji glyphs.
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(size, size);
-      circle(0, -.33, .28, .28, color);
-      polygon([[-.16, -.15], [.16, -.15], [.38, .44], [-.38, .44]], color);
-      line([-.46, .52], [.46, .52], color, .14);
-      ctx.translate(.75, -.52);
-      ctx.rotate((p.dir + rotation) * Math.PI / 2);
-      circle(0, 0, .52, .52, "#102336");
-      line([0, .35], [0, -.21], color, .15);
-      polygon([[0, -.41], [.31, -.05], [-.31, -.05]], color);
-      ctx.restore();
-    });
     ctx.restore();
   }
 
@@ -394,7 +396,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
         if (p.kind === "pawn" && !p.frozen) tint(p.x, p.y, "#ffd16640", "#ffd166", 2);
       }
     }
-    const collisions = R.clashes(state);
+    const collisions = state.phase === "clashes" && !view.forecast ? R.playableClashes(state) : [];
     for (const item of collisions) tint(item.x, item.y, "#ff795f85", "#ff957d", 2.5);
     const cursor = hover || keyboard;
     if (cursor) tint(...cursor, "#def0d62b", "#e4f0dbab");
@@ -550,14 +552,21 @@ function createChessBoard(canvas, onCell, onLaunch) {
 
   canvas.addEventListener("pointermove", event => {
     const next = hit(event);
-    if (String(next) === String(hover)) return;
+    const pair = splitAt(event);
+    if (String(next) === String(hover) && pair === hoveredPair) return;
+    hoveredPair = pair;
     hover = next;
     canvas.style.cursor = hover ? "pointer" : "default";
     showCoordinate();
     draw();
   });
-  canvas.addEventListener("pointerleave", () => { hover = null; showCoordinate(); draw(); });
-  canvas.addEventListener("click", event => { const position = hit(event); if (position) onCell(...position); });
+  canvas.addEventListener("pointerleave", () => { hoveredPair = null; hover = null; showCoordinate(); draw(); });
+  canvas.addEventListener("click", event => {
+    const pair = splitAt(event);
+    if (pair) return view.split.play(pair.dir);
+    const position = hit(event);
+    if (position) onCell(...position);
+  });
   canvas.addEventListener("blur", () => { keyboard = null; showCoordinate(); draw(); });
   canvas.addEventListener("keydown", event => {
     const dir = ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"].indexOf(event.key);
@@ -570,7 +579,11 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
     keyboard ||= [3, 5];
     hover = null;
-    if (dir < 0) onCell(...keyboard);
+    if (dir < 0) {
+      const pair = view.split?.options.find(o => o.a[0] === keyboard[0] && o.a[1] === keyboard[1]);
+      if (pair) view.split.play(pair.dir);
+      else onCell(...keyboard);
+    }
     else {
       const [x, y] = toCameraCell(...keyboard);
       const [dx, dy] = R.directions[dir];
@@ -581,6 +594,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
   });
   function rotate(step) {
     rotation = (rotation + step + 4) % 4;
+    document.getElementById("controls").style.setProperty("--camera", rotation * 90 + "deg");
+    hoveredPair = null;
     hover = null;
     showCoordinate();
     resize();
