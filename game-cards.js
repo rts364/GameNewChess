@@ -34,6 +34,11 @@ const ChessCards = (() => {
   ];
   const needsFigure = id => id === "turn" || id === "split";
   const tileRule = "Только на тайле со своим королём или ладьёй";
+  function pieceBadges(kinds) {
+    return `<span class="piece-badges" aria-hidden="true">${kinds.map(kind =>
+      `<span>${kind === "king" ? "♚" : "♜"}</span>`).join("")}</span>`;
+  }
+  const splitBadge = pieceBadges(["king", "rook"]);
   const tileBadge = '<span class="tile-badge" aria-hidden="true">♚♜</span>';
   const required = new Set(["march", "move", "launch"]);
   const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
@@ -41,7 +46,7 @@ const ChessCards = (() => {
     container.innerHTML = `<button type="button" class="deck-open" title="Настроить карты" aria-label="Настроить карты">⚙</button>`
       + rows.map(([name, group], i) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
         ${group.map(([id, title, caption], j) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
-          <strong>${title}</strong><span class="card-art" style="--col:${j * 50}%;--row:${i * 50}%">${needsFigure(id) ? tileBadge : ""}</span>
+          <strong>${title}</strong><span class="card-art" style="--col:${j * 50}%;--row:${i * 50}%">${id === "split" ? splitBadge : id === "turn" ? tileBadge : ""}</span>
           <small>${caption}</small></button>`).join("")}</div></section>`).join("")
       + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
     const details = container.querySelector(".card-details");
@@ -92,12 +97,15 @@ const ChessCards = (() => {
       let resource = "";
       if (isBridge || id === "clone") {
         const reserve = isBridge ? [] : cloneReserve(s, s.active);
-        const count = isBridge ? stock : reserve.filter(item => item.available).length;
+        const remaining = reserve.filter(item => item.available).map(item => item.kind);
+        const count = isBridge ? stock : remaining.length;
         resource = isBridge ? "Осталось земли: " + count : "Осталось клонов: " + count + ". " + reserve.map(item => item.label).join(". ");
-        art.innerHTML = `<span class="resource-count" data-count="${count}" aria-hidden="true">${count}</span>`;
+        art.innerHTML = !isBridge && count ? pieceBadges(remaining)
+          : `<span class="resource-count" data-count="${count}" aria-hidden="true">${count}</span>`;
         art.title = resource;
         if (isBridge) summary = `Земля · ${stock}/2`;
-        else if (count === 1) summary = "Клон · " + R.kinds[reserve.find(item => item.available).kind];
+        else if (count === 1) summary = "Клон · " + R.kinds[remaining[0]];
+        else if (!count) summary = "Клонов нет";
       }
       if (id === "turn" && s.phase === "pawns" && s.maneuverDirection) summary = s.maneuverDirection < 0 ? "Только влево" : "Только вправо";
       if (id === "march" && s.phase === "pawns") summary = "Выполнено";
