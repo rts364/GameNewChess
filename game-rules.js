@@ -8,9 +8,9 @@ const ChessRules = (() => {
     return top.concat(top.slice().reverse().map(row => row.replaceAll("A", "B")));
   }
   const fields = {
-    plain: { name: "Равнина", rows: symmetric(["AAAA", "GGGG", "G.GG", "GGGG", "GGG.", "GGGG"]) },
-    passes: { name: "Перевалы", rows: symmetric(["AA.A", "GGGG", "G..G", "GGGG", ".GGG", "GG.."]) },
-    chasm: { name: "Разлом", rows: symmetric(["AA..", ".G..", ".GGG", "...G", "GG.G", ".GGG"]) },
+    plain: { name: "Равнина", rows: symmetric(["AAAA", "G.G.", "GGGG", "G.G.", "GGGG", "G.G."]) },
+    passes: { name: "Перевалы", rows: symmetric(["AAA.", "G.G.", ".GGG", ".G..", "GGGG", "G.G."]) },
+    chasm: { name: "Разлом", rows: symmetric(["AA..", ".G..", ".GGG", "GG..", ".GGG", ".G.."]) },
     original: { name: "Исходное", rows }
   };
   const width = 8, height = 12;
