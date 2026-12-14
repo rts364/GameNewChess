@@ -26,7 +26,8 @@ test("04 • Искра выбирает B12 и видит ловушку при
   const s = position(4, 27);
   const { options } = analyze(s, { width: 3 });
   assert.deepEqual(options[0].kings, ["B12"]);
-  assert.match(options[0].move, /2 B12 B2 B12↑ B2↑/);
+  // Only B12↑ is needed to contest B11. The rook can aim elsewhere.
+  assert.match(options[0].move, /2 B12 B2 .*B12↑/);
   assert.equal(options[0].line.length, 3);
   assert.equal(options.find(m => m.kings.includes("A12")).result, "loss");
   for (const m of options) play(structuredClone(s), m.line);
@@ -63,4 +64,43 @@ test("Ограниченный поиск не доказывает победу
   assert.equal(trap(s, 10).forced, null);
   assert.equal(examine(s, 10).result, "partial");
   assert.equal(trap(position(4, 27)).forced, false);
+});
+
+const rematch = JSON.parse(fs.readFileSync(__dirname + "/Playtests/Replays/ChessGame-07.html", "utf8")
+  .split("const games=")[1].split(";\nconst el=")[0])[0];
+function rematchPosition(turn) {
+  return structuredClone(rematch.frames.findLast(f => f.turn === turn - 1).s);
+}
+
+test("07 • при выходе на H1 Искра сравнивает четыре запуска и сохраняет пешку", () => {
+  const s = structuredClone(rematch.frames.find(f => f.turn === 12 && f.s.phase === "launch").s);
+  const { options } = analyze(s, { width: 2, limit: 500 });
+  assert.equal(new Set(options.map(o => o.move)).size, 4);
+  assert.match(options[0].move, /^H1[←↓]$/);
+  const t = play(s, [options[0].line[0]]);
+  assert.ok(R.piece(R.forecastPawns(t, 1), t.nextId - 1));
+});
+
+test("Боковая атака с D7 на F7 доступна обоим цветам даже при узком поиске", () => {
+  for (const side of [0, 1]) {
+    const s = R.create();
+    s.active = side;
+    s.phase = "launch";
+    s.pieces = [
+      { id: 1, owner: side, kind: "king", x: 3, y: 6 },
+      { id: 2, owner: 1 - side, kind: "king", x: 5, y: 6 }
+    ];
+    s.nextId = 3;
+    const { options } = analyze(s, { width: 1, limit: 100 });
+    assert.equal(options[0].move, "D7→");
+    assert.equal(options.length, 3);
+  }
+});
+
+test("07 • после изменения запусков сохраняется выигрыш жертвой клона", () => {
+  const s = rematchPosition(22);
+  const { options } = analyze(s, { width: 5, root: 2500, limit: 4200 });
+  assert.equal(options[0].result, "win");
+  assert.match(options[0].move, /F11/);
+  assert.equal(play(s, options[0].line).winner, 1);
 });

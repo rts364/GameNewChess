@@ -49,8 +49,14 @@ function* choices(s) {
       break;
     }
     case "launch":
-      for (const p of R.figures(s, s.active))
-        for (const d of R.launchOptions(s, p.id)) yield ["launch", p.id, d];
+      for (const p of R.figures(s, s.active)) {
+        // Rotate the starting direction for tied scores and truncated searches.
+        // Each side plays every other turn, so use the round number.
+        const first = (Math.floor((s.turn - 1) / 2) + p.id) % 4;
+        const order = d => (d - first + 4) % 4;
+        const dirs = R.launchOptions(s, p.id).sort((a, b) => order(a) - order(b));
+        for (const d of dirs) yield ["launch", p.id, d];
+      }
       break;
     case "reinforce":
       for (const id of s.clones)
@@ -149,18 +155,94 @@ function projected(s, side) {
   return value;
 }
 
+const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+// The opponent's first march is already included in the turn result.
+// Follow only newly launched pawns, including automatic launches. These
+// are positional estimates: the opponent can still move or resolve a clash.
+function launchScore(start, state) {
+  const side = start.active;
+  const shots = R.pawns(state, side).filter(p => p.id >= start.nextId);
+  if (!shots.length || state.phase === "end") return 0;
+  const enemies = R.figures(state, 1 - side);
+  const nearest = p => Math.min(...enemies.map(q => distance(p, q)));
+  let value = 0, future = state;
+  const pending = new Set(shots.map(p => p.id));
+  for (let step = 1; step <= 3 && pending.size; step++) {
+    future = R.forecastPawns(future, 1);
+    for (const id of pending) {
+      const p = R.piece(future, id);
+      if (!p) {
+        value -= step === 1 ? 12 : 3;
+        pending.delete(id);
+        continue;
+      }
+      if (p.frozen) {
+        const group = R.at(future, p.x, p.y, id);
+        // Intercepting an incoming pawn can protect a figure behind it.
+        for (const q of group) {
+          if (q.kind !== "pawn") {
+            value += (q.owner === side ? -1 : 1) * (q.kind === "king" ? 16 : 9) / step;
+          } else if (q.owner !== side) {
+            const [dx, dy] = R.directions[q.dir];
+            const guarded = R.figures(future, side).some(f =>
+              [1, 2].some(n => f.x === p.x + n * dx && f.y === p.y + n * dy));
+            const contestsExit = kings(future, side).some(k => distance(k, p) === 1);
+            value += guarded || contestsExit ? 10 : 1;
+          }
+        }
+        pending.delete(id);
+      } else if (future.active === side) {
+        const prev = R.piece(state, id);
+        value += (nearest(prev) - nearest(p)) / step;
+        // A pawn holding a land exit is more valuable at a bottleneck.
+        if (R.land(future, p.x, p.y)) {
+          for (const target of enemies.filter(q => distance(p, q) === 1)) {
+            const exits = R.directions.filter(([dx, dy]) =>
+              R.land(future, target.x + dx, target.y + dy)).length;
+            value += (target.kind === "king" ? 10 : 4) / (step * exits);
+          }
+        }
+      }
+    }
+  }
+  return value;
+}
+
 // Keep alternatives with different king destinations before comparing launches.
-function candidates(s, limit, width) {
+function candidates(s, limit, width, extra = 0) {
   const budget = { left: limit }, best = new Map(), pool = [];
   for (const m of turns(s, budget)) {
-    m.value = score(m.s, s.active);
+    m.launch = launchScore(s, m.s);
+    m.value = score(m.s, s.active) + m.launch;
     const key = kings(m.s, s.active).map(cell).join();
     if (!best.has(key) || best.get(key).value < m.value) best.set(key, m);
     pool.push(m);
     if (m.s.winner === s.active) break;
   }
   const rank = (a, b) => b.value - a.value;
-  return [...new Set([...Array.from(best.values()).sort(rank), ...pool.sort(rank)])].slice(0, width);
+  pool.sort(rank);
+  const selected = Array.from(best.values()).sort(rank).slice(0, width);
+  // Compare alternative shots even when every normal slot went to a
+  // different king move. Avoid spending these slots on launch order alone.
+  const signature = m => R.pawns(m.s, s.active).filter(p => p.id >= s.nextId)
+    .map(p => cell(p) + p.dir).sort().join();
+  const used = new Set(selected.map(signature));
+  for (const m of pool) {
+    if (selected.length >= width + extra) break;
+    const key = signature(m);
+    if (!key || used.has(key)) continue;
+    used.add(key);
+    selected.push(m);
+  }
+  // With few or no launches, keep other moves (e.g. distinct clone cells).
+  if (selected.length < width) {
+    for (const m of pool) {
+      if (!selected.includes(m)) selected.push(m);
+      if (selected.length === width) break;
+    }
+  }
+  return selected;
 }
 
 // For a chosen move, try every opposing reply within budget. A win is
@@ -233,13 +315,16 @@ function notation(start, actions) {
 
 function analyze(s, { width = 6, limit = 20000, root = 3500 } = {}) {
   const immediate = finish(s, { left: limit });
-  const selected = immediate ? [immediate] : candidates(s, root, width);
+  const selected = immediate ? [immediate] : candidates(s, root, width, 2);
   const options = selected.map(m => {
     const t = m.s;
     const check = t.phase === "end"
       ? { result: t.winner === s.active ? "win" : t.winner === "draw" ? "draw" : "loss",
           value: score(t, s.active), checked: 0, line: [] }
       : examine(t, limit);
+    if (check.result === "partial" || check.result === "estimate") {
+      check.value = Math.max(1 - win, Math.min(win - 1, check.value + m.launch / 2));
+    }
     return { move: notation(s, m.actions), ...check, kings: kings(t, s.active).map(cell), line: [m.actions, ...check.line] };
   });
   options.sort((a, b) => b.value - a.value);
