@@ -2,6 +2,17 @@
 const ChessRules = (() => {
   const rows = ["AA..A..A", ".GGGG..G", ".G..GGGG", ".GGGG..G", "GG..GGGG", ".G..G..G",
     ".GGGG..G", "GG..GGGG", ".GGG.G.G", "...GGGGG", ".GGG.G.G", "BB.BBBBB"];
+  // Mirror the upper-left quarter. Only the home markers change sides.
+  function symmetric(quarter) {
+    const top = quarter.map(row => row + [...row].reverse().join(""));
+    return top.concat(top.slice().reverse().map(row => row.replaceAll("A", "B")));
+  }
+  const fields = {
+    plain: { name: "Равнина", rows: symmetric(["AAAA", "GGGG", "G.GG", "GGGG", "GGG.", "GGGG"]) },
+    passes: { name: "Перевалы", rows: symmetric(["AA.A", "GGGG", "G..G", "GGGG", ".GGG", "GG.."]) },
+    chasm: { name: "Разлом", rows: symmetric(["AA..", ".G..", ".GGG", "...G", "GG.G", ".GGG"]) },
+    original: { name: "Исходное", rows }
+  };
   const width = 8, height = 12;
   const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const sides = ["Белые", "Чёрные"];
@@ -24,13 +35,14 @@ const ChessRules = (() => {
 
   const demo = ["bridge"];
   const enabled = (s, id) => !s.disabled.includes(id);
-  function create(disabled = demo) {
+  function create(disabled = demo, field = "original") {
     const off = new Set(disabled);
     off.delete("move");
     if (off.has("launch") || off.has("march")) {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
-    return { disabled: [...off], board: rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+    if (!Object.hasOwn(fields, field)) field = "original";
+    return { disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 1–2–1."] };
   }
@@ -461,7 +473,7 @@ const ChessRules = (() => {
     return future;
   }
 
-  return { forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
+  return { fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
     splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
     clone, launchOptions, launch, endTurn };
