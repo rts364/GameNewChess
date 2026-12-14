@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("./game-rules.js");
 
-for (const [id, gaps] of Object.entries({ plain: 8, passes: 24, chasm: 44 })) {
+for (const [id, gaps] of Object.entries({ plain: 24, passes: 36, chasm: 48 })) {
   test(id + " • симметрия, связность земли и расстановка на обоих флангах", () => {
     const s = R.create([], id);
     const visited = new Set();
@@ -31,3 +31,15 @@ test("Прежние партии и неизвестный выбор откр�
   assert.deepEqual(R.create(undefined, "invalid"), R.create());
   assert.equal(R.create().field, "original");
 });
+
+for (const id of Object.keys(R.fields)) {
+  test(id + " • нет квадратов земли 2×2, включая стартовые ряды и стыки тайлов", () => {
+    const s = R.create([], id);
+    for (let y = 0; y < R.height - 1; y++) {
+      for (let x = 0; x < R.width - 1; x++) {
+        const square = [[x,y], [x+1,y], [x,y+1], [x+1,y+1]];
+        assert.ok(square.some(([i, j]) => !R.land(s, i, j)), R.coordinate(x, y));
+      }
+    }
+  });
+}
