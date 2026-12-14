@@ -13,7 +13,10 @@
     } catch {}
     return R.demo;
   }
-  let state = R.create(savedDeck());
+  function savedField() {
+    try { return localStorage.getItem("chess.field"); } catch { return "original"; }
+  }
+  let state = R.create(savedDeck(), savedField());
   let undo = [];
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverIds, message;
@@ -405,10 +408,23 @@
       marked: maneuverIds.map(id => R.piece(s, id)).filter(Boolean).map(p => [p.x, p.y]) });
   }
 
+  function fieldOption([id, field]) {
+    const cells = [...field.rows.join("")];
+    const holes = cells.filter(c => c === ".").length;
+    return `<label class="field-option">
+      <input type="radio" name="field" value="${id}" ${state.field === id ? "checked" : ""}>
+      <span class="field-preview" aria-hidden="true">${cells.map(c => `<i class="${c === "." ? "gap" : c}"></i>`).join("")}</span>
+      <b>${field.name}</b><small>${holes} из 96</small>
+    </label>`;
+  }
+
   function setup() {
     const box = $("dialog-content");
     const restarting = undo.length && state.phase !== "end";
-    box.innerHTML = `<h2>Карты партии</h2>
+    box.innerHTML = `<h2>Новая партия</h2>
+      <div class="field-heading">Поле <small>Пропасти отмечены тёмным</small></div>
+      <div class="field-list" role="radiogroup" aria-label="Поле">${Object.entries(R.fields).map(fieldOption).join("")}</div>
+      <div class="field-heading">Карты партии</div>
       <div class="deck-presets"><button class="choice" id="demo">Демо · без моста</button><button class="choice" id="full">Все карты</button></div>
       ${ChessCards.rows.map(([name, cards]) => `<fieldset class="deck-group"><legend>${name}</legend>
         ${cards.map(([id,title,caption]) => `<label><input type="checkbox" value="${id}" ${id === "move" ? "disabled" : ""}>
@@ -417,7 +433,7 @@
       <p class="deck-note" id="freeze" hidden>Без карты столкновения его участники останутся замороженными. Это может заблокировать партию.</p>
       ${restarting ? "<p>Новая партия заменит текущую и её журнал.</p>" : ""}
       <button class="primary" id="confirm-restart"></button>`;
-    const inputs = [...box.querySelectorAll("input")];
+    const inputs = [...box.querySelectorAll("input[type=checkbox]")];
     const byId = Object.fromEntries(inputs.map(input => [input.value, input]));
     function refresh() {
       const pawns = byId.launch.checked;
@@ -443,14 +459,16 @@
       }
       refresh();
     };
-    $("confirm-restart").onclick = () => reset(inputs.filter(input => !input.checked).map(input => input.value));
+    $("confirm-restart").onclick = () => reset(inputs.filter(input => !input.checked).map(input => input.value),
+      box.querySelector("input[name=field]:checked").value);
     dialog.showModal();
   }
 
-  function reset(disabled) {
+  function reset(disabled, field) {
     if (dialog.open) dialog.close();
     previewCard = null;
-    state = R.create(disabled); undo = [];
+    state = R.create(disabled, field); undo = [];
+    try { localStorage.setItem("chess.field", state.field); } catch {}
     try { localStorage.setItem("chess.disabled", JSON.stringify(state.disabled)); } catch {}
     $("action-cards").replaceChildren();
     clearSelection(); render();
