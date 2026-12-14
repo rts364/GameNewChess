@@ -1,10 +1,15 @@
-function chessReserve(state, side) {
+function cloneReserve(state, side) {
   return ["king", "rook"].map(kind => {
     const spent = state.usedClones[side].includes(kind);
     const lost = state.phase !== "draft" && !ChessRules.figures(state, side).some(p => p.original && p.kind === kind);
     const status = spent ? "клон выставлен" : lost ? "исходная фигура погибла" : "в запасе";
-    const label = ChessRules.kinds[kind] + " · " + status;
-    return `<span class="reserve-piece${spent || lost ? " used" : ""}" title="${label}" aria-label="${label}">${kind === "king" ? "♚" : "♜"}</span>`;
+    return { kind, available: !spent && !lost, label: ChessRules.kinds[kind] + " · " + status };
+  });
+}
+
+function chessReserve(state, side) {
+  return cloneReserve(state, side).map(({ kind, available, label }) => {
+    return `<span class="reserve-piece${available ? "" : " used"}" title="${label}" aria-label="${label}">${kind === "king" ? "♚" : "♜"}</span>`;
   }).join("");
 }
 
@@ -83,17 +88,22 @@ const ChessCards = (() => {
       const art = button.querySelector(".card-art");
       const stock = s.stock[s.active];
       const isBridge = id === "bridge";
-      if (isBridge || id === "clone") {
-        const tokens = isBridge ? '<i class="land-token"></i>'.repeat(stock) : chessReserve(s, s.active);
-        art.innerHTML = `<span class="card-tokens">${tokens}</span>`;
-      }
       let summary = caption;
-      if (isBridge) summary = `Земля · ${stock}/2`;
+      let resource = "";
+      if (isBridge || id === "clone") {
+        const reserve = isBridge ? [] : cloneReserve(s, s.active);
+        const count = isBridge ? stock : reserve.filter(item => item.available).length;
+        resource = isBridge ? "Осталось земли: " + count : "Осталось клонов: " + count + ". " + reserve.map(item => item.label).join(". ");
+        art.innerHTML = `<span class="resource-count" data-count="${count}" aria-hidden="true">${count}</span>`;
+        art.title = resource;
+        if (isBridge) summary = `Земля · ${stock}/2`;
+        else if (count === 1) summary = "Клон · " + R.kinds[reserve.find(item => item.available).kind];
+      }
       if (id === "turn" && s.phase === "pawns" && s.maneuverDirection) summary = s.maneuverDirection < 0 ? "Только влево" : "Только вправо";
       if (id === "march" && s.phase === "pawns") summary = "Выполнено";
       if (id === "move" && s.move?.distance) summary = s.move.distance + " шага";
       button.querySelector("small").textContent = summary;
-      button.setAttribute("aria-label", [title, summary, required.has(id) ? "Обязательно" : "По желанию", needsFigure(id) ? tileRule : "", active ? "Доступно" : ""].filter(Boolean).join(". "));
+      button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", needsFigure(id) ? tileRule : "", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
   return { render, rows };

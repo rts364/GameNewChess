@@ -92,26 +92,36 @@
 .rule-card[data-id="march"] .card-art::before {
   background: url("march.png") 78% center / cover no-repeat;
 }
-.tile-badge {
+.tile-badge, .resource-count {
   position: absolute;
-  right: 4px;
   bottom: 4px;
-  padding: 1px 3px 2px;
-  border: 1.5px solid #68ffe0;
-  border-radius: 5px;
-  background: #102636;
-  color: #a4ffed;
-  font: 17px/1 "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+  background: #10202ef5;
   box-shadow: 0 1px 4px #07111bcc;
   pointer-events: none;
 }
+.tile-badge {
+  left: 4px;
+  padding: 1px 3px 2px;
+  border: 1px solid #efb75b;
+  border-radius: 5px;
+  color: #ffda84;
+  font: 17px/1 "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+}
+.resource-count {
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 2px solid #89dbeb;
+  border-radius: 50%;
+  color: #e6fbff;
+  font: 700 14px/1 system-ui, sans-serif;
+}
+.resource-count[data-count="0"] { border-color: #93a2ac; color: #c4cbd0; }
 .rule-card.muted:not(:hover,:focus) .card-art::before { filter: saturate(.57) brightness(.77); }
 .rule-card.available { border-color: #f4c578; box-shadow: 0 0 0 1px #e6b968, 0 0 12px #ddb57233; }
 .rule-card:hover, .rule-card:focus-visible { border-color: #ffe1a0; filter: brightness(1.1); }
-.card-tokens { position: absolute; right: 4px; bottom: 3px; display: flex; align-items: center; gap: 4px; }
-.land-token { width: 17px; height: 17px; border-radius: 3px; border: 1px solid #e3eda7; background: linear-gradient(140deg,#b6d681,#668858); box-shadow: inset 0 -3px #495b3f, 0 1px 3px #111; }
-.card-tokens .reserve-piece { background: #152430ed; color: #ffe5ae; font-size: 18px; min-width: 20px; }
-.card-tokens .used { opacity: .65; color: #9eb4c3; }
 .card-details { position: absolute; z-index: 3; left: 10px; right: 10px; pointer-events: none; font-size: 14px; padding: 12px; background: #233848; color: #f6f7ed; border: 1px solid #6a8796; box-shadow: 0 6px 18px #09111bbd; border-radius: 8px; }
 .sidebar { overflow: visible; }
 .controls[data-phase="choose"] .actions, .controls[data-phase="launch"] .actions, .controls[data-phase="draft"] .actions, .controls[data-phase="pawns"] .actions { grid-template-columns: repeat(2, minmax(0,1fr)); }
