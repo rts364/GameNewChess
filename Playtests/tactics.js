@@ -69,20 +69,20 @@ function* choices(s) {
 
 // A repeated position cannot add a new continuation. Keep piece order because
 // it matters for split and launch. The budget counts intermediate actions too.
-function* turns(start, budget, clashesOnly = false) {
+function* turns(start, budget, generate = choices) {
   const seen = new Set();
   function* walk(s, actions) {
     if (s.phase === "end" || s.turn !== start.turn) {
       yield { s, actions };
       return;
     }
-    if (clashesOnly && !["pawns", "clashes"].includes(s.phase)) return;
+    if (generate === finishingActions && !["pawns", "clashes"].includes(s.phase)) return;
     const key = JSON.stringify({ ...s, log: [], turnedPawns: [...s.turnedPawns].sort() });
     if (seen.has(key)) return;
     seen.add(key);
     for (const a of choices(s)) {
       // A winning witness may always skip the optional pawn actions.
-      if (clashesOnly && !["endPawns", "resolve"].includes(a[0])) continue;
+      if (generate === finishingActions && !["endPawns", "resolve"].includes(a[0])) continue;
       if (budget.left <= 0) { budget.cut = true; return; }
       budget.left--;
       const next = replay(s, [a]);
@@ -93,16 +93,24 @@ function* turns(start, budget, clashesOnly = false) {
   yield* walk(start, []);
 }
 
+function* finishingActions(s) {
+  for (const a of choices(s)) if (a[0] === "endPawns" || a[0] === "resolve") yield a;
+}
+
 function finish(s, budget) {
   if (s.phase === "end" || !R.playableClashes(s).length) return null;
-  for (const move of turns(s, budget, true))
+  for (const move of turns(s, budget, finishingActions))
     if (move.s.winner === s.active) return move;
   return null;
 }
 
 // Universal check: does every move lose by the next clash phase?
 function trap(s, limit = 50000) {
-  const budget = { left: limit }, destinations = new Set();
+  return checkTrap(s, { left: limit });
+}
+
+function checkTrap(s, budget) {
+  const destinations = new Set();
   let checked = 0, example;
   for (const m of turns(s, budget)) {
     const reply = finish(m.s, budget);
@@ -111,7 +119,7 @@ function trap(s, limit = 50000) {
     for (const k of kings(m.s, s.active)) destinations.add(cell(k));
     if (m.s.winner !== 1 - s.active && !reply)
       return { forced: false, checked, escape: m.actions };
-    example ??= [m.actions, reply?.actions ?? []];
+    example ??= reply ? [m.actions, reply.actions] : [m.actions];
   }
   return { forced: budget.cut || !checked ? null : true, checked, cells: [...destinations], example };
 }
@@ -210,9 +218,9 @@ function launchScore(start, state) {
 }
 
 // Keep alternatives with different king destinations before comparing launches.
-function candidates(s, limit, width, extra = 0) {
+function candidates(s, limit, width, extra = 0, generate = choices) {
   const budget = { left: limit }, best = new Map(), pool = [];
-  for (const m of turns(s, budget)) {
+  for (const m of turns(s, budget, generate)) {
     m.launch = launchScore(s, m.s);
     m.value = score(m.s, s.active) + m.launch;
     const key = kings(m.s, s.active).map(cell).join();
@@ -245,9 +253,81 @@ function candidates(s, limit, width, extra = 0) {
   return selected;
 }
 
+// Look for contact with the last king before spending search on launches.
+// A moving piece stops on an occupied cell, even before the full distance.
+// A clash with our king is only a threat until we prove it survives ALL
+// replies: the defender might win first or be able to split the group.
+function* attacks(s) {
+  const defender = 1 - s.active;
+  const [king] = kings(s, defender);
+  const contact = king.frozen && R.at(s, king.x, king.y).some(p => p.owner === s.active);
+  if (s.phase === "choose" || s.phase === "move") {
+    const canReach = d => contact || R.figures(s, s.active).some(p =>
+      !p.frozen && !s.move?.done.includes(p.id) && distance(p, king) <= d);
+    if (s.phase === "choose") {
+      for (const d of R.distances) if (canReach(d)) yield ["startsMove", d];
+      return;
+    }
+    if (!canReach(s.move.distance)) return;
+    const piece = R.movingFigure(s);
+    const moves = [...choices(s)];
+    const hits = a => a[2] === king.x && a[3] === king.y;
+    // If this is the last attacker in range, only its direct hits matter.
+    const another = R.figures(s, s.active).some(p => p.id !== piece.id && !p.frozen &&
+      !s.move.done.includes(p.id) && distance(p, king) <= s.move.distance);
+    yield* moves.filter(hits);
+    if (contact || another) yield* moves.filter(a => !hits(a));
+    return;
+  }
+  if (s.phase === "pawns" || s.phase === "clashes") {
+    // Try the direct route first, then optional actions including splits.
+    const actions = [...choices(s)];
+    yield* actions.filter(a => a[0].startsWith("end"));
+    yield* actions.filter(a => !a[0].startsWith("end"));
+    return;
+  }
+  if (contact) yield* choices(s);
+}
+
+function kingThreat(state, limit = 6000) {
+  const budget = { left: limit };
+  const attacker = state.active;
+  const immediate = finish(state, budget);
+  if (immediate) return { status: "loss", line: [immediate.actions] };
+  const targets = kings(state, 1 - attacker);
+  if (targets.length !== 1) return { status: "multiple" };
+  const king = targets[0];
+  // Without a split, no piece can cover more than three squares.
+  if (!king.frozen && !R.playableClashes(state).some(c => c.type === "split") &&
+      R.figures(state, attacker).every(p => distance(p, king) > 3)) {
+    return { status: "out-of-range" };
+  }
+  let uncertain = false;
+  for (const reply of turns(state, budget, attacks)) {
+    if (reply.s.winner === attacker) return { status: "loss", line: [reply.actions] };
+    if (reply.s.phase === "end") continue;
+    const victim = R.piece(reply.s, king.id);
+    if (!victim?.frozen || !R.at(reply.s, victim.x, victim.y).some(p => p.owner === attacker)) continue;
+    const danger = checkTrap(reply.s, budget);
+    if (danger.forced) return { status: "loss", line: [reply.actions, ...danger.example] };
+    if (danger.forced === null) uncertain = true;
+  }
+  return { status: budget.cut || uncertain ? "partial" : "checked" };
+}
+
 // For a chosen move, try every opposing reply within budget. A win is
 // certified only with a legal winning continuation for every reply.
-function examine(state, limit = 20000) {
+function examine(state, limit = 20000, guard = 0) {
+  if (guard) {
+    const threat = kingThreat(state, guard);
+    if (threat.status === "loss")
+      return { result: "loss", checked: 1, value: -win, line: threat.line, defense: "loss" };
+    return { ...evaluateReplies(state, limit), defense: threat.status };
+  }
+  return evaluateReplies(state, limit);
+}
+
+function evaluateReplies(state, limit) {
   const side = 1 - state.active, budget = { left: limit };
   let checked = 0, worst = Infinity, line, allWon = true;
   for (const reply of turns(state, budget)) {
@@ -313,20 +393,40 @@ function notation(start, actions) {
   return labels.join(" ");
 }
 
-function analyze(s, { width = 6, limit = 20000, root = 3500 } = {}) {
+// If the first sample is refuted, spend the next budget on different
+// movement routes instead of exhausting the shots of the first few moves.
+function* alternatives(s) {
+  if (s.phase === "launch") {
+    const first = choices(s).next();
+    if (!first.done) yield first.value;
+  } else if (s.phase === "clashes" || s.phase === "choose") {
+    yield* [...choices(s)].reverse();
+  } else {
+    yield* choices(s);
+  }
+}
+
+function analyze(s, { width = 6, limit = 20000, root = 3500, guard = 0 } = {}) {
   const immediate = finish(s, { left: limit });
   const selected = immediate ? [immediate] : candidates(s, root, width, 2);
-  const options = selected.map(m => {
+  function evaluate(m) {
     const t = m.s;
     const check = t.phase === "end"
       ? { result: t.winner === s.active ? "win" : t.winner === "draw" ? "draw" : "loss",
           value: score(t, s.active), checked: 0, line: [] }
-      : examine(t, limit);
+      : examine(t, limit, guard);
     if (check.result === "partial" || check.result === "estimate") {
       check.value = Math.max(1 - win, Math.min(win - 1, check.value + m.launch / 2));
     }
     return { move: notation(s, m.actions), ...check, kings: kings(t, s.active).map(cell), line: [m.actions, ...check.line] };
-  });
+  }
+  const options = selected.map(evaluate);
+  if (guard && options.every(o => o.result === "loss" || o.defense === "partial")) {
+    const tried = new Set(options.map(o => JSON.stringify(o.line[0])));
+    for (const m of candidates(s, root, width * 2, 0, alternatives)) {
+      if (!tried.has(JSON.stringify(m.actions))) options.push(evaluate(m));
+    }
+  }
   options.sort((a, b) => b.value - a.value);
   let position = s;
   const variation = (options[0]?.line ?? []).map(actions => {
@@ -337,7 +437,7 @@ function analyze(s, { width = 6, limit = 20000, root = 3500 } = {}) {
   return { forecast: forecast(s), options, variation };
 }
 
-module.exports = { analyze, forecast, trap, examine };
+module.exports = { analyze, forecast, trap, examine, kingThreat };
 if (require.main === module) {
   const data = JSON.parse(require("node:fs").readFileSync(process.argv[2] || 0, "utf8"));
   const s = data.s ?? data;

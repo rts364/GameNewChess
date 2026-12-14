@@ -104,3 +104,53 @@ test("07 • после изменения запусков сохраняетс
   assert.match(options[0].move, /F11/);
   assert.equal(play(s, options[0].line).winner, 1);
 });
+
+const { choose, settings } = require("./Playtests/selfplay.js");
+const { kingThreat } = require("./Playtests/tactics.js");
+const automatic = JSON.parse(fs.readFileSync(__dirname + "/Playtests/Replays/ChessGame-08.html", "utf8")
+  .split("const games=")[1].split(";\nconst el=")[0])[0];
+function autoPosition(turn) {
+  return structuredClone(automatic.frames.findLast(f => f.turn === turn - 1).s);
+}
+
+test("07 и 08 • проверка находит жертву клона и ладьи даже при малом основном лимите", () => {
+  for (const s of [rematchPosition(22), autoPosition(22)]) {
+    const before = structuredClone(s);
+    const threat = examine(s, 1, settings.guard);
+    assert.deepEqual(s, before);
+    assert.equal(threat.result, "loss");
+    assert.equal(threat.defense, "loss");
+    assert.equal(play(s, threat.line).winner, 1);
+  }
+});
+
+test("08 • автобот отклоняет F10 даже под штрафом за повторение защиты", () => {
+  const s = autoPosition(21);
+  const seen = new Map([["0×D9 ×H11 ×F10 3 F9 B11 F9→ B11→", 20000]]);
+  const move = choose(s, seen);
+  assert.notEqual(move.result, "loss");
+  assert.notEqual(move.defense, "partial");
+  assert.ok(!move.kings.includes("F10"));
+  play(s, [move.line[0]]);
+  assert.notEqual(kingThreat(s).status, "loss");
+});
+
+test("Слишком короткий поиск контакта возвращает неопределённость", () => {
+  assert.equal(kingThreat(autoPosition(22), 1).status, "partial");
+});
+
+test("Взрыв обоих последних королей даёт ничью и не доказывает поражение", () => {
+  const s = R.create();
+  s.phase = "choose";
+  s.nextId = 4;
+  s.pieces = [
+    { id: 1, kind: "king", owner: 0, x: 4, y: 1 },
+    { id: 2, kind: "king", owner: 1, x: 4, y: 3 },
+    { id: 3, kind: "pawn", owner: 1, x: 4, y: 3, dir: 0, carrier: 2 }
+  ];
+  assert.equal(kingThreat(s).status, "checked");
+  play(s, [[["startsMove", 2], ["moveTo", 1, 4, 3]]]);
+  assert.equal(R.playableClashes(s)[0].type, "blast");
+  assert.ok(R.resolve(s, 4, 3, 0));
+  assert.equal(s.winner, "draw");
+});
