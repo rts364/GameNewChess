@@ -311,11 +311,14 @@
         next: mode === "clone" ? "" : primary("Завершить ход", () => commit(R.endTurn))
       };
     }
+  }
+
+  function launchControls() {
     const launchers = R.figures(state, state.active).filter(p => R.launchOptions(state, p.id).length);
     const p = launchers.find(item => item.id === selected);
     return {
-      title: state.beforeMarch ? "Запуск перед маршем" : "Запуск",
-      hint: `Выберите стрелку для запуска пешки с ${R.coordinate(p.x, p.y)}.`,
+      title: "Запуск перед маршем",
+      hint: `Выберите стрелку на ${R.coordinate(p.x, p.y)}. После последнего запуска все ваши свободные пешки сразу пройдут до двух клеток.`,
       actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(null, q.id), { chosen: selected === q.id })).join("")
     };
   }
@@ -323,6 +326,7 @@
   function panel() {
     switch (state.phase) {
       case "draft": return draftControls();
+      case "launch": return launchControls();
       case "air": case "pawns": return pawnControls();
       case "clashes": return clashControls();
       case "end": return { title: state.winner === "draw" ? "Ничья" : `${R.sides[state.winner]} победили`, hint: state.winner === "draw" ? "Последние короли обеих сторон погибли." : "Последний король соперника погиб.", actions: "", next: primary("Новая партия", setup) };
@@ -377,7 +381,7 @@
       : s.phase === "clashes" && R.playableClashes(s).some(c => c.type === "split") ? "split" : null);
     const key = $("tile-key");
     const status = $("forecast-status");
-    const available = !s.beforeMarch && s.phase !== "end" && s.pieces.some(p => p.kind === "pawn");
+    const available = s.phase !== "end" && s.pieces.some(p => p.kind === "pawn");
     for (const button of forecastButtons) {
       button.disabled = !available;
       button.setAttribute("aria-pressed", Number(button.dataset.turns) === forecastTurns);
@@ -386,7 +390,7 @@
     if (forecastTurns) {
       const future = R.forecastPawns(s, forecastTurns);
       key.hidden = true;
-      status.textContent = `Ход ${future.turn} · Только «Марш» · ${R.sides[future.active]}`;
+      status.textContent = `Ход ${future.turn} · ${R.sides[future.active]} · Без новых запусков и поворотов`;
       drawBoard(future, { forecast: true });
       return;
     }
@@ -429,8 +433,6 @@
       ${ChessCards.rows.map(([name, cards]) => `<fieldset class="deck-group"><legend>${name}</legend>
         ${cards.map(([id,title,caption]) => `<label><input type="checkbox" value="${id}" ${id === "move" ? "disabled" : ""}>
           <b>${title}</b><small>${id === "move" ? "Основа игры" : caption}</small></label>`).join("")}</fieldset>`).join("")}
-      <label class="deck-note"><input type="checkbox" id="early-launch" ${state.earlyLaunch ? "checked" : ""}>
-        Эксперимент · Дополнительный запуск перед «Маршем» с каждой свободной фигуры</label>
       <p class="deck-note">«Марш» и «Запуск» работают вместе. Без пешек «Мост» и «Манёвр» недоступны.</p>
       <p class="deck-note" id="freeze" hidden>Без карты столкновения его участники останутся замороженными. Это может заблокировать партию.</p>
       ${restarting ? "<p>Новая партия заменит текущую и её журнал.</p>" : ""}
@@ -439,7 +441,7 @@
     const byId = Object.fromEntries(inputs.map(input => [input.value, input]));
     function refresh() {
       const pawns = byId.launch.checked;
-      $("early-launch").disabled = byId.turn.disabled = byId.bridge.disabled = !pawns;
+      byId.turn.disabled = byId.bridge.disabled = !pawns;
       $("freeze").hidden = ["split","blast","resonance"].every(id => byId[id].checked);
       const count = inputs.filter(input => input.checked && (!input.disabled || input === byId.move)).length;
       $("confirm-restart").textContent = (restarting ? "Начать заново" : "Начать партию") + " · " + count + " из 9";
@@ -462,14 +464,14 @@
       refresh();
     };
     $("confirm-restart").onclick = () => reset(inputs.filter(input => !input.checked).map(input => input.value),
-      box.querySelector("input[name=field]:checked").value, $("early-launch").checked);
+      box.querySelector("input[name=field]:checked").value);
     dialog.showModal();
   }
 
-  function reset(disabled, field, earlyLaunch) {
+  function reset(disabled, field) {
     if (dialog.open) dialog.close();
     previewCard = null;
-    state = R.create(disabled, field, earlyLaunch); undo = [];
+    state = R.create(disabled, field); undo = [];
     try { localStorage.setItem("chess.field", state.field); } catch {}
     try { localStorage.setItem("chess.disabled", JSON.stringify(state.disabled)); } catch {}
     $("action-cards").replaceChildren();
@@ -499,11 +501,12 @@
       <p>Побеждает игрок, у которого остаётся хотя бы один король после гибели всех королей соперника.</p>
       <p><strong>Расстановка.</strong> Ставьте фигуры друг другу на стартовые клетки земли. Король и ладья одного цвета должны начать на разных тайлах 4×4. Белые ставят одну чёрную фигуру, затем чёрные ставят обе белые. Белые ставят последнюю чёрную фигуру и ходят первыми.</p>
       <p>Красные действия обязательны и выполняются по порядку. Синие можно пропустить. Наведите курсор на карточку или нажмите её, чтобы прочитать правило.</p>
-      ${R.enabled(state,"march") ? '<p><strong>Пешки.</strong> ' + (state.earlyLaunch ? "Сначала запустите пешку с каждой свободной фигуры без пешки. " : "") + 'Ваши свободные пешки летят на две клетки в сторону круглой головки.' + (R.enabled(state,"bridge") ? ' Над пропастью можно построить мост.' : '') + (R.enabled(state,"turn") ? ' Пешку можно повернуть навстречу другой. Запрет на встречный полёт по свободной линии действует только при запуске.' : '') + '</p>' : ''}
+      ${R.enabled(state,"march") ? '<p><strong>Пешки.</strong> Сначала запустите по пешке с каждой доступной фигуры. Ваши свободные пешки летят на две клетки в сторону круглой головки.' + (R.enabled(state,"bridge") ? ' Над пропастью можно построить мост.' : '') + (R.enabled(state,"turn") ? ' Пешку можно повернуть навстречу другой. Запрет на встречный полёт по свободной линии действует только при запуске.' : '') + '</p>' : ''}
+      ${R.enabled(state,"march") ? "<p><strong>Прогноз.</strong> Кнопки над полем показывают положение известных пешек после марша через один, два или три хода. Один ход — очередь одной стороны. Учитываются уже выбранные направления. Будущие запуски, повороты и передвижения фигур могут изменить результат.</p>" : ""}
       <p><strong>Бирюзовая рамка</strong> со знаками ♚♜ на карте означает, что на тайле нужна ваша фигура. На поле рамка отмечает тайлы 4×4 с вашим королём или ладьёй. Только там работают «Манёвр» и «Разлёт». Для проверки наведите курсор на карту. Разделить можно и чужую пару. Нажатие на подсвеченное столкновение сразу разыгрывает его. Если есть несколько вариантов разлёта, нажмите на любую фигуру нужной пары. Фигура над пропастью погибнет.</p>
       <p><strong>Столкновения.</strong> Объекты на одной клетке замораживаются. Разыграть столкновение можно только при наличии соответствующей карты в наборе.</p>
-      <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. Клетка «2/3» оставляет следующей фигуре обе дистанции. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.${R.enabled(state,"launch") ? " После движения запустите пешку с каждой доступной фигуры." : ""}</p>
-      ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> После запусков исходная фигура, закончившая движение на чужой стартовой клетке, может один раз поставить своего клона рядом.</p>" : ""}`;
+      <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. Клетка «2/3» оставляет следующей фигуре обе дистанции. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.</p>
+      ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> После движения исходная фигура, закончившая движение на чужой стартовой клетке, может один раз поставить своего клона рядом.</p>" : ""}`;
     dialog.showModal();
   });
   clearSelection();

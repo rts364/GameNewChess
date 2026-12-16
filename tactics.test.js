@@ -84,6 +84,7 @@ test("07 • при выходе на H1 Искра сравнивает чет�
 test("Боковая атака с D7 на F7 доступна обоим цветам даже при узком поиске", () => {
   for (const side of [0, 1]) {
     const s = R.create();
+    s.launchFirst = false; // Position from version 0.7
     s.active = side;
     s.phase = "launch";
     s.pieces = [
@@ -141,6 +142,7 @@ test("Слишком короткий поиск контакта возвращ
 
 test("Взрыв обоих последних королей даёт ничью и не доказывает поражение", () => {
   const s = R.create();
+  s.launchFirst = false; // Position from version 0.7
   s.phase = "choose";
   s.nextId = 4;
   s.pieces = [
@@ -153,4 +155,18 @@ test("Взрыв обоих последних королей даёт ничь�
   assert.equal(R.playableClashes(s)[0].type, "blast");
   assert.ok(R.resolve(s, 4, 3, 0));
   assert.equal(s.winner, "draw");
+});
+
+test("Запуск и размен короля завершают партию до движения", () => {
+  const s = R.create();
+  s.phase = "launch";
+  s.nextId = 3;
+  s.pieces = [
+    { id: 1, owner: 0, kind: "king", x: 3, y: 6 },
+    { id: 2, owner: 1, kind: "king", x: 5, y: 6 }
+  ];
+  const [best] = analyze(s, { width: 1, limit: 100 }).options;
+  assert.equal(best.result, "win");
+  assert.deepEqual(best.line[0].map(a => a[0]), ["launch", "resolve"]);
+  assert.equal(play(s, best.line).winner, 0);
 });

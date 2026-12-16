@@ -7,6 +7,8 @@ function draft() {
   for (const args of [["king",0,0], ["king",1,11], ["rook",5,11], ["rook",4,0]]) {
     assert.ok(R.place(s, ...args));
   }
+  assert.ok(R.launch(s, 2, 2));
+  assert.ok(R.launch(s, 3, 2));
   return s;
 }
 
@@ -61,8 +63,9 @@ for (const distance of R.distances) {
     const routes = [...R.openingRoutes(s).values()];
     const path = routes.find(options => options.has(distance)).get(distance);
     assert.ok(R.startAt(s, ...path.at(-1)));
-    assert.equal(s.move.distance, distance);
-    assert.equal(s.move.done.length, 2);
+    assert.equal(s.turn, 2);
+    assert.equal(s.active, 1);
+    assert.ok(s.log.some(line => line.includes("выбирают движение на " + distance)));
     assert.equal(s.phase, "launch");
   });
 }

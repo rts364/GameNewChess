@@ -55,7 +55,7 @@ function* choices(s) {
         const first = (Math.floor((s.turn - 1) / 2) + p.id) % 4;
         // Try the forward shot first when the pawn will march immediately.
         const forward = s.active ? 2 : 0;
-        const order = s.beforeMarch ? d => Number(d !== forward) : d => (d - first + 4) % 4;
+        const order = s.launchFirst ? d => Number(d !== forward) : d => (d - first + 4) % 4;
         const dirs = R.launchOptions(s, p.id).sort((a, b) => order(a) - order(b));
         for (const d of dirs) yield ["launch", p.id, d];
       }
@@ -78,13 +78,11 @@ function* turns(start, budget, generate = choices) {
       yield { s, actions };
       return;
     }
-    if (generate === finishingActions && !["pawns", "clashes"].includes(s.phase)) return;
+    if (generate === finishingActions && !["pawns", "clashes"].includes(s.phase) && !(s.launchFirst && s.phase === "launch")) return;
     const key = JSON.stringify({ ...s, log: [], turnedPawns: [...s.turnedPawns].sort() });
     if (seen.has(key)) return;
     seen.add(key);
-    for (const a of choices(s)) {
-      // A winning witness may always skip the optional pawn actions.
-      if (generate === finishingActions && !["endPawns", "resolve"].includes(a[0])) continue;
+    for (const a of generate(s)) {
       if (budget.left <= 0) { budget.cut = true; return; }
       budget.left--;
       const next = replay(s, [a]);
@@ -96,11 +94,11 @@ function* turns(start, budget, generate = choices) {
 }
 
 function* finishingActions(s) {
-  for (const a of choices(s)) if (a[0] === "endPawns" || a[0] === "resolve") yield a;
+  for (const a of choices(s)) if (a[0] === "endPawns" || a[0] === "resolve" || a[0] === "launch") yield a;
 }
 
 function finish(s, budget) {
-  if (s.phase === "end" || !R.playableClashes(s).length) return null;
+  if (s.phase === "end" || (!(s.launchFirst && s.phase === "launch") && !R.playableClashes(s).length)) return null;
   for (const move of turns(s, budget, finishingActions))
     if (move.s.winner === s.active) return move;
   return null;
@@ -167,7 +165,7 @@ function projected(s, side) {
 
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
-// The opponent's first march is already included in the turn result.
+// Forecast only the pawns already present on the board.
 // Follow only newly launched pawns, including automatic launches. These
 // are positional estimates: the opponent can still move or resolve a clash.
 function launchScore(start, state) {
@@ -288,7 +286,7 @@ function* attacks(s) {
     yield* actions.filter(a => !a[0].startsWith("end"));
     return;
   }
-  if (contact) yield* choices(s);
+  if (contact || (s.launchFirst && s.phase === "launch")) yield* choices(s);
 }
 
 function kingThreat(state, limit = 6000) {
@@ -300,7 +298,7 @@ function kingThreat(state, limit = 6000) {
   if (targets.length !== 1) return { status: "multiple" };
   const king = targets[0];
   // Without a split, no piece can cover more than three squares.
-  if (!king.frozen && !R.playableClashes(state).some(c => c.type === "split") &&
+  if (state.phase !== "launch" && !king.frozen && !R.playableClashes(state).some(c => c.type === "split") &&
       R.figures(state, attacker).every(p => distance(p, king) > 3)) {
     return { status: "out-of-range" };
   }

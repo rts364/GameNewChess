@@ -35,14 +35,14 @@ const ChessRules = (() => {
 
   const demo = ["bridge"];
   const enabled = (s, id) => !s.disabled.includes(id);
-  function create(disabled = demo, field = "original", earlyLaunch = false) {
+  function create(disabled = demo, field = "original") {
     const off = new Set(disabled);
     off.delete("move");
     if (off.has("launch") || off.has("march")) {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
     if (!Object.hasOwn(fields, field)) field = "original";
-    return { earlyLaunch: earlyLaunch && !off.has("launch"), disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+    return { launchFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 1–2–1."] };
   }
@@ -274,6 +274,8 @@ const ChessRules = (() => {
 
   function checkMoveDone(s) {
     if (s.phase === "move" && !movingFigure(s)) {
+      if (s.launchFirst) return reinforce(s);
+      // Archived 0.7 positions in tactical tests launched after movement.
       s.phase = "launch";
       advanceLaunch(s);
     }
@@ -442,19 +444,24 @@ const ChessRules = (() => {
         continue;
       }
       if (options.some(item => item.dirs.length)) return;
-      if (s.beforeMarch) {
-        s.beforeMarch = false;
-        s.launchDone = [];
-        marchOrSkip(s);
-        return;
-      }
-      s.phase = "reinforce";
-      if (!s.clones.some(id => cloneTargets(s, id).length)) endTurn(s);
+      if (s.launchFirst) return marchOrSkip(s);
+      return reinforce(s);
     }
+  }
+
+  function reinforce(s) {
+    s.phase = "reinforce";
+    if (!s.clones.some(id => cloneTargets(s, id).length)) endTurn(s);
   }
 
   function endTurn(s) {
     if (s.phase !== "reinforce") return false;
+    nextSide(s);
+    beginTurn(s);
+    return true;
+  }
+
+  function nextSide(s) {
     s.active = other(s.active);
     s.turn++;
     s.launchDone = [];
@@ -462,14 +469,11 @@ const ChessRules = (() => {
     s.move = null;
     s.maneuverDirection = null;
     s.turnedPawns = [];
-    beginTurn(s);
-    return true;
   }
 
   function beginTurn(s) {
     log(s, `Ход ${s.turn}. ${sides[s.active]}.`);
-    if (!s.earlyLaunch) return marchOrSkip(s);
-    s.beforeMarch = true;
+    if (!s.launchFirst || !enabled(s, "launch")) return marchOrSkip(s);
     s.phase = "launch";
     advanceLaunch(s);
   }
@@ -479,14 +483,13 @@ const ChessRules = (() => {
     if (s.phase === "air") air(s);
   }
 
-  // Skip player choices. Each turn starts with the next side's automatic march.
+  // Project known pawns through the march of the requested turn.
   function forecastPawns(s, turns) {
     const future = structuredClone(s);
-    // Forecast only pawns already on the board, without guessing new launches.
-    future.earlyLaunch = future.beforeMarch = false;
+    if (future.launchFirst && future.phase === "launch") marchOrSkip(future);
     for (let i = 0; i < turns; i++) {
-      future.phase = "reinforce";
-      endTurn(future);
+      nextSide(future);
+      marchOrSkip(future);
     }
     return future;
   }

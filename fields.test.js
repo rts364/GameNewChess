@@ -21,6 +21,9 @@ for (const [id, gaps] of Object.entries({ plain: 24, passes: 36, chasm: 48 })) {
     }
     for (const [kind, x, y] of [["king",0,0], ["rook",7,11], ["king",0,11], ["rook",7,0]])
       assert.ok(R.place(s, kind, x, y));
+    assert.equal(s.phase, "launch");
+    assert.ok(R.launch(s, 2, 2));
+    assert.ok(R.launch(s, 3, 2));
     assert.ok(R.openingRoutes(s).size);
     s.board[0][0] = ".";
     assert.equal(R.create([], id).board[0][0], "A");

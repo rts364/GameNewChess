@@ -15,7 +15,7 @@ for (const first of ["king", "rook"]) {
     assert.equal(R.place(s, second, 7, 0), false);
     assert.equal(R.canPlace(s, 2, 0), false);
     assert.ok(R.place(s, second, 1, 0));
-    assert.equal(s.phase, "choose");
+    assert.equal(s.phase, "launch");
     assert.equal(s.active, 0);
     assert.equal(s.pieces.length, 4);
   });
