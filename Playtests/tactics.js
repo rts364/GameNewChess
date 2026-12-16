@@ -53,7 +53,9 @@ function* choices(s) {
         // Rotate the starting direction for tied scores and truncated searches.
         // Each side plays every other turn, so use the round number.
         const first = (Math.floor((s.turn - 1) / 2) + p.id) % 4;
-        const order = d => (d - first + 4) % 4;
+        // Try the forward shot first when the pawn will march immediately.
+        const forward = s.active ? 2 : 0;
+        const order = s.beforeMarch ? d => Number(d !== forward) : d => (d - first + 4) % 4;
         const dirs = R.launchOptions(s, p.id).sort((a, b) => order(a) - order(b));
         for (const d of dirs) yield ["launch", p.id, d];
       }
