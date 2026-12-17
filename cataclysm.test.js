@@ -47,19 +47,19 @@ test("30 запусков на двоих, включая вылет за кра
   assert.ok(s.board.every(row => row[7] === "."));
 });
 
-test("Размен двух ладей, включая клона, требует одного катаклизма до подкрепления", () => {
+test("Размен двух ладей, включая клона, дважды уменьшает счётчик и не задерживает подкрепление", () => {
   const s = position();
   s.phase = "clashes";
   for (const owner of [0, 1]) s.pieces.push({ id: s.nextId++, owner, kind: "rook",
     x: 3, y: 3, frozen: true, original: !!owner });
+  s.cataclysm.launches = 31;
   s.pieces[0].original = true;
   Object.assign(s.pieces[0], {x: 1, y: 2});
   assert.ok(R.resolve(s, 3, 3));
   assert.equal(s.phase, "choose");
   assert.ok(R.startAt(s, 1, 0, 2));
-  assert.equal(s.phase, "cataclysm");
-  assert.equal(R.clone(s, 1, 1, 1), false);
-  assert.ok(R.cataclysm(s, 0));
+  assert.equal(s.cataclysm.launches, 7);
+  assert.equal(R.cataclysm(s, 0), false);
   assert.equal(s.phase, "reinforce");
   assert.ok(R.clone(s, 1, 1, 1));
   assert.equal(R.cataclysmDue(s), false);
@@ -68,13 +68,15 @@ test("Размен двух ладей, включая клона, требуе�
 test("Края сдвигаются, пешки остаются над пропастью, мост запрещён", () => {
   const s = position();
   s.phase = "cataclysm";
-  s.cataclysm.launches = 31;
+  s.cataclysm.launches = 33;
   s.pieces.push({id:3, kind:"rook", owner:0, x:0, y:4, frozen:true},
     {id:4, kind:"pawn", owner:0, x:0, y:4, dir:0, frozen:true});
   assert.ok(R.cataclysm(s, 0));
   assert.equal(R.piece(s, 3), undefined);
   assert.equal(R.piece(s, 4).frozen, false);
   assert.equal(s.cataclysm.launches, 1);
+  assert.equal(R.cataclysmDue(s), false);
+  s.cataclysm.launches = 29;
   assert.ok(R.launch(s, 2, 0));
   finishMovement(s);
   assert.deepEqual(R.cataclysmTargets(s), [1, 7]);
@@ -89,7 +91,7 @@ test("Обрушение проверяет гибель последних ко
   for (const both of [true, false]) {
     const s = position();
     s.phase = "cataclysm";
-    s.cataclysm.death = true;
+    s.cataclysm.launches = 30;
     s.pieces[1].x = 7;
     if (both) s.pieces[0].x = 7;
     assert.ok(R.cataclysm(s, 7));
@@ -102,8 +104,10 @@ test("Гибель пешек не вызывает катаклизм, откл
   for (const kind of ["pawn", "rook"]) {
     const s = position(kind === "rook" ? ["cataclysm"] : []);
     s.phase = "clashes";
+    s.cataclysm.launches = 17;
     for (const owner of [0, 1]) s.pieces.push({id:s.nextId++, owner, kind, x:3, y:3, frozen:true});
     assert.ok(R.resolve(s, 3, 3));
+    assert.equal(s.cataclysm.launches, 17);
     finishMovement(s);
     assert.equal(s.turn, 2);
     assert.equal(R.cataclysmDue(s), false);
@@ -115,12 +119,27 @@ test("Обязательный выбор доступен и без свобо�
   const s = position();
   s.pieces[0].frozen = true;
   s.pieces[1].x = 7;
-  s.cataclysm.death = true;
-  s.cataclysm.launches = 18;
+  s.cataclysm.launches = 30;
   finishMovement(s);
   assert.deepEqual(R.cataclysmTargets(s), [0, 7]);
   const best = analyze(s, {width: 2, limit: 100}).options[0];
   assert.deepEqual(best.line[0], [["cataclysm", 7]]);
   assert.ok(R.cataclysm(s, 0));
-  assert.equal(s.cataclysm.launches, 18);
+  assert.equal(s.cataclysm.launches, 0);
+});
+
+test("Падение короля при Разлёте отменяет катаклизм даже после 30-го запуска", () => {
+  const s = position();
+  s.phase = "clashes";
+  s.cataclysm.launches = 30;
+  s.pieces.push(
+    { id: s.nextId++, owner: 0, kind: "king", x: 3, y: 8, frozen: true },
+    { id: s.nextId++, owner: 0, kind: "pawn", x: 3, y: 8, dir: 0, frozen: true }
+  );
+  assert.ok(R.resolve(s, 3, 8, 1));
+  assert.equal(R.piece(s, 3), undefined);
+  assert.equal(s.cataclysm.launches, 15);
+  finishMovement(s);
+  assert.equal(s.turn, 2);
+  assert.equal(R.cataclysmDue(s), false);
 });
