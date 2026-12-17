@@ -70,3 +70,33 @@ for (const type of ["blast", "resonance"]) {
     assert.ok(R.resolve(s, 3, 8));
   });
 }
+
+for (const [kind, x] of [["king", 1], ["rook", 7]]) {
+  test("Свободный выход с " + R.coordinate(x, 0) + " при вылете пешки за край", () => {
+    const s = position();
+    s.active = 0;
+    s.cataclysm.launches = 17;
+    s.board[0][0] = ".";
+    if (kind === "rook") s.pieces.push({ id: 6, owner: 0, kind: "king", x: 1, y: 11 });
+    Object.assign(R.piece(s, 1), { kind, x, y: 0 });
+    Object.assign(R.piece(s, 2), { x, y: 0 });
+    assert.equal(R.resolve(s, x, 0, 0), false);
+    assert.ok(R.resolve(s, x, 0, 2));
+    assert.equal(R.piece(s, 2), undefined);
+    assert.equal(R.piece(s, 1).y, 1);
+    assert.equal(R.piece(s, 1).frozen, false);
+    assert.equal(s.cataclysm.launches, 17);
+    assert.equal(s.phase, "choose");
+  });
+}
+
+test("Пешка первой в паре может вылететь за правый край", () => {
+  const s = position();
+  s.active = 0;
+  Object.assign(R.piece(s, 1), { x: 7, y: 2 });
+  Object.assign(R.piece(s, 2), { x: 7, y: 2 });
+  s.pieces.reverse();
+  assert.ok(R.resolve(s, 7, 2, 1));
+  assert.equal(R.piece(s, 2), undefined);
+  assert.equal(R.piece(s, 1).x, 6);
+});

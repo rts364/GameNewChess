@@ -389,7 +389,7 @@ function notation(start, actions) {
     if (fn === "resolve") {
       const c = R.playableClashes(s).find(p => p.x === id && p.y === x);
       const split = R.splitOptions(s, c).find(o => o.dir === y);
-      labels.push("×" + cell(c) + (split ? "→" + R.coordinate(...split.a) : ""));
+      labels.push("×" + cell(c) + (split ? "→" + (R.inside(...split.a) ? R.coordinate(...split.a) : "за край") : ""));
     }
     s = replay(s, [a]);
   }

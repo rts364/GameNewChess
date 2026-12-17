@@ -310,6 +310,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const cells = new Map();
     for (const option of options) {
       [option.a, option.b].forEach((cell, i) => {
+        if (!R.inside(...cell)) return;
         const key = R.key(...cell);
         if (!cells.has(key)) cells.set(key, []);
         cells.get(key).push({ cell, piece: item.group[i], option });

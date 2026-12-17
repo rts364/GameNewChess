@@ -240,8 +240,10 @@ const ChessRules = (() => {
   function splitOptions(s, clash) {
     if (!clash || clash.type !== "split" || !enabled(s, "split") || !hasFigureOnTile(s, clash)) return [];
     const { x, y, group } = clash;
+    const validDestination = (p, cell) => p.kind === "pawn" || inside(...cell);
     return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
-      .filter(option => inside(...option.a) && inside(...option.b) && !raysMeet(...group, option.a, option.b));
+      .filter(option => validDestination(group[0], option.a) && validDestination(group[1], option.b) &&
+        !raysMeet(...group, option.a, option.b));
   }
 
   function resolve(s, x, y, dir) {
