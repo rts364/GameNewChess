@@ -80,7 +80,6 @@ for (const [kind, x] of [["king", 1], ["rook", 7]]) {
     if (kind === "rook") s.pieces.push({ id: 6, owner: 0, kind: "king", x: 1, y: 11 });
     Object.assign(R.piece(s, 1), { kind, x, y: 0 });
     Object.assign(R.piece(s, 2), { x, y: 0 });
-    assert.equal(R.resolve(s, x, 0, 0), false);
     assert.ok(R.resolve(s, x, 0, 2));
     assert.equal(R.piece(s, 2), undefined);
     assert.equal(R.piece(s, 1).y, 1);
@@ -99,4 +98,33 @@ test("Пешка первой в паре может вылететь за пр�
   assert.ok(R.resolve(s, 7, 2, 1));
   assert.equal(R.piece(s, 2), undefined);
   assert.equal(R.piece(s, 1).x, 6);
+});
+
+test("Соперник может вытолкнуть последнего короля с B1, только получив доступ к тайлу", () => {
+  const s = position();
+  for (const id of [1, 2]) Object.assign(R.piece(s, id), { x: 1, y: 0 });
+  s.cataclysm.launches = 17;
+  assert.equal(R.resolve(s, 1, 0, 0), false);
+  Object.assign(R.piece(s, 4), { x: 1, y: 3 });
+  assert.ok(R.resolve(s, 1, 0, 0));
+  assert.equal(R.piece(s, 1), undefined);
+  assert.equal(R.piece(s, 2).y, 1);
+  assert.equal(s.cataclysm.launches, 8);
+  assert.equal(s.phase, "end");
+  assert.equal(s.winner, 1);
+});
+
+test("Разлёт с H1 выбрасывает чужую ладью второй в паре и оставляет пешку на G1", () => {
+  const s = position();
+  s.pieces.push({ id: 6, owner: 0, kind: "king", x: 1, y: 11 });
+  Object.assign(R.piece(s, 1), { kind: "rook", x: 7, y: 0 });
+  Object.assign(R.piece(s, 2), { x: 7, y: 0 });
+  s.pieces.reverse();
+  s.cataclysm.launches = 30;
+  assert.ok(R.resolve(s, 7, 0, 3));
+  assert.equal(R.piece(s, 1), undefined);
+  assert.equal(R.piece(s, 2).x, 6);
+  assert.equal(R.piece(s, 2).frozen, false);
+  assert.equal(s.cataclysm.launches, 15);
+  assert.equal(s.phase, "choose");
 });
