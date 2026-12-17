@@ -9,7 +9,7 @@ function draft(disabled = R.demo) {
   return s;
 }
 
-test("Ранний запуск обязателен, затем марш, манёвр и движение без второго запуска", () => {
+test("Первый запуск обязателен, затем полёт новых пешек, манёвр и движение без второго запуска", () => {
   const s = draft();
   assert.equal(s.phase, "launch");
   assert.equal(R.startsMove(s, 2), false);
@@ -54,7 +54,7 @@ test("Без марша ход сразу начинается с движени
   assert.equal(s.phase, "choose");
 });
 
-test("Прогноз до марша учитывает выбранную стрелку и не придумывает другие запуски", () => {
+test("Прогноз во время запуска учитывает выбранную стрелку и не придумывает другие запуски", () => {
   const s = draft();
   assert.ok(R.launch(s, 3, 0));
   const before = structuredClone(s);
@@ -64,4 +64,34 @@ test("Прогноз до марша учитывает выбранную ст�
     assert.equal(future.turn, n + 1);
   }
   assert.deepEqual(s, before);
+});
+
+test("Марш до запуска замораживает свою фигуру без третьей пешки и взрыва", () => {
+  for (const distance of [1, 2]) {
+    const s = draft();
+    s.phase = "reinforce";
+    s.active = 1;
+    s.pieces.push({id:s.nextId++, owner:0, kind:"pawn", x:0, y:11-distance, dir:2});
+    assert.ok(R.endTurn(s));
+    assert.equal(s.phase, "launch");
+    assert.deepEqual(R.launchOptions(s, 3), []);
+    assert.equal(R.launch(s, 3, 0), false);
+    assert.ok(R.launch(s, 4, 0));
+    assert.deepEqual(R.clashes(s).map(c => c.type), ["split"]);
+    assert.equal(R.at(s, 0, 11).length, 2);
+    assert.equal(R.pawns(s, 0).length, 2);
+  }
+});
+
+test("Старые пешки проходят марш один раз, даже в прогнозе во время запуска", () => {
+  const s = draft();
+  s.phase = "reinforce";
+  s.active = 1;
+  s.pieces.push({id:s.nextId++, owner:0, kind:"pawn", x:2, y:8, dir:0});
+  assert.ok(R.endTurn(s));
+  assert.equal(R.piece(s, 5).y, 6);
+  assert.ok(R.launch(s, 3, 0));
+  assert.deepEqual(R.pawns(R.forecastPawns(s, 1), 0).map(p => p.y), [6, 9]);
+  assert.ok(R.launch(s, 4, 0));
+  assert.deepEqual(R.pawns(s, 0).map(p => p.y), [6, 9, 9]);
 });
