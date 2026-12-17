@@ -15,7 +15,9 @@ test("Первый запуск обязателен, затем полёт но
   assert.equal(R.startsMove(s, 2), false);
   assert.ok(R.launch(s, 3, 0));
   assert.equal(R.launch(s, 3, 1), false);
-  assert.equal(R.pawns(s, 0)[0].y, 11);
+  assert.equal(R.pawns(s, 0)[0].y, 9);
+  assert.equal(R.at(s, 0, 11).length, 1);
+  assert.equal(s.phase, "launch");
   assert.ok(R.launch(s, 4, 0));
   assert.deepEqual(R.pawns(s, 0).map(p => p.y), [9, 9]);
   assert.equal(s.phase, "pawns");
@@ -94,4 +96,25 @@ test("Старые пешки проходят марш один раз, даж�
   assert.deepEqual(R.pawns(R.forecastPawns(s, 1), 0).map(p => p.y), [6, 9]);
   assert.ok(R.launch(s, 4, 0));
   assert.deepEqual(R.pawns(s, 0).map(p => p.y), [6, 9, 9]);
+});
+
+test("Новая пешка сразу блокирует запуск своей ладьи на первом или втором шаге", () => {
+  for (const distance of [1, 2]) {
+    const s = draft();
+    R.piece(s, 4).x = distance;
+    assert.ok(R.launch(s, 3, 1));
+    assert.equal(R.launch(s, 4, 0), false);
+    assert.deepEqual(R.pawns(s, 0).map(p => [p.x, p.y]), [[distance, 11]]);
+    assert.equal(R.piece(s, 4).frozen, true);
+    assert.deepEqual(R.clashes(s).map(c => c.type), ["split"]);
+    assert.equal(s.phase, "clashes");
+  }
+});
+
+test("Запуск за край сразу убирает пешку и расходует запуск", () => {
+  const s = draft();
+  assert.ok(R.launch(s, 3, 3));
+  assert.deepEqual(R.pawns(s, 0), []);
+  assert.deepEqual(R.launchOptions(s, 3), []);
+  assert.ok(R.launch(s, 4, 0));
 });

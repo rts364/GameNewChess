@@ -140,7 +140,7 @@ const ChessRules = (() => {
   }
 
   function finishPawnsFlight(s) {
-    // Only pawns still on their launchers have yet to fly this turn.
+    // Only older positions can still contain pawns on launchers.
     fly(s, pawns(s, s.active).filter(p => p.carrier != null));
     s.phase = "pawns";
     if (!buildTargets(s).length && !maneuverTargets(s).length) endPawns(s);
@@ -438,9 +438,16 @@ const ChessRules = (() => {
 
   function placePawn(s, id, dir) {
     const p = piece(s, id);
-    add(s, s.active, "pawn", p.x, p.y, { dir, carrier: p.id });
     s.launchDone.push(id);
     log(s, `Запуск с ${coordinate(p.x, p.y)} · ${["север", "восток", "юг", "запад"][dir]}.`);
+    if (!s.launchFirst) {
+      // Version 0.7 replays keep the pawn on its launcher until the next march.
+      add(s, s.active, "pawn", p.x, p.y, { dir, carrier: p.id });
+      return;
+    }
+    const [x, y] = step(p.x, p.y, dir);
+    const pawn = add(s, s.active, "pawn", x, y, { dir });
+    if (!enter(s, pawn, x, y)) enter(s, pawn, ...step(x, y, dir));
   }
 
   function launch(s, id, dir) {
@@ -451,7 +458,7 @@ const ChessRules = (() => {
   }
 
   function advanceLaunch(s) {
-    // Each launch can block a head-on launch from another figure.
+    // Each shot can freeze another launcher or change its legal directions.
     while (s.phase === "launch") {
       const options = figures(s, s.active).map(p => ({ id: p.id, dirs: launchOptions(s, p.id) }));
       const forced = options.find(item => item.dirs.length === 1);
@@ -503,7 +510,6 @@ const ChessRules = (() => {
   // Project known pawns through the march of the requested turn.
   function forecastPawns(s, turns) {
     const future = structuredClone(s);
-    if (future.launchFirst && future.phase === "launch") finishPawnsFlight(future);
     for (let i = 0; i < turns; i++) {
       nextSide(future);
       marchOrSkip(future);
