@@ -43,6 +43,7 @@ const ChessRules = (() => {
     }
     if (!Object.hasOwn(fields, field)) field = "original";
     return { launchFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+      cataclysm: { launches: 0, death: false, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
   }
@@ -80,6 +81,10 @@ const ChessRules = (() => {
 
   function remove(s, ids) {
     const removed = new Set(ids);
+    if (s.cataclysm && enabled(s, "cataclysm") &&
+        s.pieces.some(p => removed.has(p.id) && p.kind !== "pawn")) {
+      s.cataclysm.death = true;
+    }
     s.pieces = s.pieces.filter(p => !removed.has(p.id));
     for (const p of s.pieces) {
       if (removed.has(p.carrier)) delete p.carrier;
@@ -149,6 +154,7 @@ const ChessRules = (() => {
   function buildTargets(s) {
     if (s.phase !== "pawns" || !enabled(s, "bridge") || !s.stock[s.active]) return [];
     return pawns(s, s.active).filter(p => {
+      if (s.cataclysm && (p.x < s.cataclysm.left || p.x > s.cataclysm.right)) return false;
       if (land(s, p.x, p.y)) return false;
       for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
         if (land(s, p.x + dx, p.y) && land(s, p.x, p.y + dy) && land(s, p.x + dx, p.y + dy)) return false;
@@ -290,7 +296,14 @@ const ChessRules = (() => {
 
   function checkMoveDone(s) {
     if (s.phase === "move" && !movingFigure(s)) {
-      if (s.launchFirst) return reinforce(s);
+      if (s.launchFirst) {
+        if (cataclysmDue(s)) {
+          s.phase = "cataclysm";
+          log(s, "Катаклизм · выберите крайнюю вертикаль.");
+          return;
+        }
+        return reinforce(s);
+      }
       // Archived 0.7 positions in tactical tests launched after movement.
       s.phase = "launch";
       advanceLaunch(s);
@@ -439,6 +452,7 @@ const ChessRules = (() => {
   function placePawn(s, id, dir) {
     const p = piece(s, id);
     s.launchDone.push(id);
+    if (s.cataclysm && enabled(s, "cataclysm")) s.cataclysm.launches++;
     log(s, `Запуск с ${coordinate(p.x, p.y)} · ${["север", "восток", "юг", "запад"][dir]}.`);
     if (!s.launchFirst) {
       // Version 0.7 replays keep the pawn on its launcher until the next march.
@@ -470,6 +484,36 @@ const ChessRules = (() => {
       if (s.launchFirst) return finishPawnsFlight(s);
       return reinforce(s);
     }
+  }
+
+  const launchLimit = 30;
+
+  function cataclysmDue(s) {
+    const c = s.cataclysm;
+    return !!c && enabled(s, "cataclysm") && (c.death || c.launches >= launchLimit);
+  }
+
+  function cataclysmTargets(s) {
+    if (s.phase !== "cataclysm" || !cataclysmDue(s)) return [];
+    const { left, right } = s.cataclysm;
+    return left === right ? [left] : [left, right];
+  }
+
+  function cataclysm(s, x) {
+    if (!cataclysmTargets(s).includes(x)) return false;
+    const c = s.cataclysm;
+    c.launches %= launchLimit;
+    c.death = false;
+    if (x === c.left) c.left++;
+    else c.right--;
+    for (const row of s.board) row[x] = ".";
+    const fallen = s.pieces.filter(p => p.x === x && p.kind !== "pawn");
+    // A death here makes the card mandatory after the next player's movement.
+    remove(s, fallen.map(p => p.id));
+    log(s, `Катаклизм · вертикаль ${letters[x]} обрушилась. Погибло фигур: ${fallen.length}.`);
+    checkEnd(s);
+    if (s.phase !== "end") reinforce(s);
+    return true;
   }
 
   function reinforce(s) {
@@ -520,7 +564,7 @@ const ChessRules = (() => {
   return { fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
     splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
-    clone, launchOptions, launch, endTurn };
+    cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, launchOptions, launch, endTurn };
 })();
 
 if (typeof module !== "undefined") module.exports = ChessRules;

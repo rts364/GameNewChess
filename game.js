@@ -139,6 +139,8 @@
     const pieces = R.at(s, x, y);
     if (mode === "clone") return commit(R.clone, selected, x, y);
     switch (s.phase) {
+      case "cataclysm":
+        return R.cataclysmTargets(s).includes(x) ? commit(R.cataclysm, x) : fail("Выберите подсвеченную крайнюю вертикаль.");
       case "draft":
         if (!R.canPlace(s, x, y)) return fail("Выберите подсвеченную стартовую клетку. На каждом тайле 4×4 может стоять только одна стартовая фигура.");
         return commit(R.place, draftKind, x, y);
@@ -325,6 +327,19 @@
 
   function panel() {
     switch (state.phase) {
+      case "cataclysm": {
+        const c = state.cataclysm;
+        const reason = [c.death && "Гибель фигуры", c.launches >= R.launchLimit && "30 запусков"].filter(Boolean).join(" и ");
+        return {
+          title: "Катаклизм",
+          hint: reason + ". Обрушьте крайнюю вертикаль. Все фигуры на ней погибнут, пешки останутся.",
+          actions: R.cataclysmTargets(state).map(x => {
+            const victims = state.pieces.filter(p => p.x === x && p.kind !== "pawn");
+            const label = victims.map(p => (p.owner ? "чёрн" : "бел") + (p.kind === "rook" ? "ая ладья" : "ый король")).join(", ");
+            return choice(`Обрушить ${R.coordinate(x, 0)[0]}<small>${label || "Нет фигур"}</small>`, () => commit(R.cataclysm, x));
+          }).join("")
+        };
+      }
       case "draft": return draftControls();
       case "launch": return launchControls();
       case "air": case "pawns": return pawnControls();
@@ -444,7 +459,7 @@
       byId.turn.disabled = byId.bridge.disabled = !pawns;
       $("freeze").hidden = ["split","blast","resonance"].every(id => byId[id].checked);
       const count = inputs.filter(input => input.checked && (!input.disabled || input === byId.move)).length;
-      $("confirm-restart").textContent = (restarting ? "Начать заново" : "Начать партию") + " · " + count + " из 9";
+      $("confirm-restart").textContent = (restarting ? "Начать заново" : "Начать партию") + " · " + count + " из " + inputs.length;
     }
     function preset(disabled) {
       for (const input of inputs) input.checked = !disabled.includes(input.value);
@@ -506,6 +521,7 @@
       <p><strong>Бирюзовая рамка</strong> со знаками ♚♜ на карте означает, что на тайле нужна ваша фигура. На поле рамка отмечает тайлы 4×4 с вашим королём или ладьёй. Только там работают «Манёвр» и «Разлёт». Для проверки наведите курсор на карту. Разделить можно и чужую пару. Нажатие на подсвеченное столкновение сразу разыгрывает его. Если есть несколько вариантов разлёта, нажмите на любую фигуру нужной пары. Фигура над пропастью погибнет.</p>
       <p><strong>Столкновения.</strong> Объекты на одной клетке замораживаются. Разыграть столкновение можно только при наличии соответствующей карты в наборе.</p>
       <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. Клетка «2/3» оставляет следующей фигуре обе дистанции. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.</p>
+      ${R.enabled(state,"cataclysm") ? "<p><strong>Катаклизм.</strong> После гибели короля или ладьи любой стороны и за каждые 30 запусков на двоих после движения обязательно обрушьте одну крайнюю вертикаль. Фигуры погибнут, пешки продолжат полёт. Мосты здесь строить нельзя. Если при обрушении погибла фигура, следующий игрок тоже разыгрывает карту после движения.</p>" : ""}
       ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> После движения исходная фигура, закончившая движение на чужой стартовой клетке, может один раз поставить своего клона рядом.</p>" : ""}`;
     dialog.showModal();
   });
