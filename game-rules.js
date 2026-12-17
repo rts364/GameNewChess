@@ -43,7 +43,7 @@ const ChessRules = (() => {
     }
     if (!Object.hasOwn(fields, field)) field = "original";
     return { launchFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
-      cataclysm: { launches: 0, death: false, left: 0, right: width - 1 },
+      cataclysm: { launches: 0, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
   }
@@ -81,9 +81,16 @@ const ChessRules = (() => {
 
   function remove(s, ids) {
     const removed = new Set(ids);
-    if (s.cataclysm && enabled(s, "cataclysm") &&
-        s.pieces.some(p => removed.has(p.id) && p.kind !== "pawn")) {
-      s.cataclysm.death = true;
+    if (s.cataclysm && enabled(s, "cataclysm")) {
+      const before = s.cataclysm.launches;
+      for (const p of s.pieces) {
+        if (removed.has(p.id) && p.kind !== "pawn") {
+          s.cataclysm.launches = Math.floor(s.cataclysm.launches / 2);
+        }
+      }
+      if (before !== s.cataclysm.launches) {
+        log(s, `Гибель фигур · счётчик «Катаклизма»: ${before} → ${s.cataclysm.launches}.`);
+      }
     }
     s.pieces = s.pieces.filter(p => !removed.has(p.id));
     for (const p of s.pieces) {
@@ -490,7 +497,7 @@ const ChessRules = (() => {
 
   function cataclysmDue(s) {
     const c = s.cataclysm;
-    return !!c && enabled(s, "cataclysm") && (c.death || c.launches >= launchLimit);
+    return !!c && enabled(s, "cataclysm") && c.launches >= launchLimit;
   }
 
   function cataclysmTargets(s) {
@@ -503,12 +510,10 @@ const ChessRules = (() => {
     if (!cataclysmTargets(s).includes(x)) return false;
     const c = s.cataclysm;
     c.launches %= launchLimit;
-    c.death = false;
     if (x === c.left) c.left++;
     else c.right--;
     for (const row of s.board) row[x] = ".";
     const fallen = s.pieces.filter(p => p.x === x && p.kind !== "pawn");
-    // A death here makes the card mandatory after the next player's movement.
     remove(s, fallen.map(p => p.id));
     log(s, `Катаклизм · вертикаль ${letters[x]} обрушилась. Погибло фигур: ${fallen.length}.`);
     checkEnd(s);
