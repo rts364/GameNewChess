@@ -114,20 +114,36 @@ const ChessRules = (() => {
     return true;
   }
 
-  function air(s) {
-    if (!enabled(s, "march") || s.phase !== "air") return false;
+  function fly(s, flight) {
     const sign = s.active === 0 ? 1 : -1;
-    const flight = pawns(s, s.active).sort((a, b) => sign * (a.y - b.y || a.x - b.x));
-    log(s, `${sides[s.active]} разыгрывают «Марш».`);
+    flight.sort((a, b) => sign * (a.y - b.y || a.x - b.x));
     for (const p of flight) {
       if (p.frozen || !piece(s, p.id)) continue;
       for (let i = 0; i < 2; i++) {
         if (enter(s, p, ...step(p.x, p.y, p.dir))) break;
       }
     }
+  }
+
+  function march(s) {
+    const existing = pawns(s, s.active).filter(p => p.carrier == null && !p.frozen);
+    if (!existing.length) return;
+    log(s, `${sides[s.active]} разыгрывают «Марш».`);
+    fly(s, existing);
+  }
+
+  function air(s) {
+    if (!enabled(s, "march") || s.phase !== "air") return false;
+    march(s);
+    finishPawnsFlight(s);
+    return true;
+  }
+
+  function finishPawnsFlight(s) {
+    // Only pawns still on their launchers have yet to fly this turn.
+    fly(s, pawns(s, s.active).filter(p => p.carrier != null));
     s.phase = "pawns";
     if (!buildTargets(s).length && !maneuverTargets(s).length) endPawns(s);
-    return true;
   }
 
   function buildTargets(s) {
@@ -444,7 +460,7 @@ const ChessRules = (() => {
         continue;
       }
       if (options.some(item => item.dirs.length)) return;
-      if (s.launchFirst) return marchOrSkip(s);
+      if (s.launchFirst) return finishPawnsFlight(s);
       return reinforce(s);
     }
   }
@@ -474,6 +490,7 @@ const ChessRules = (() => {
   function beginTurn(s) {
     log(s, `Ход ${s.turn}. ${sides[s.active]}.`);
     if (!s.launchFirst || !enabled(s, "launch")) return marchOrSkip(s);
+    march(s);
     s.phase = "launch";
     advanceLaunch(s);
   }
@@ -486,7 +503,7 @@ const ChessRules = (() => {
   // Project known pawns through the march of the requested turn.
   function forecastPawns(s, turns) {
     const future = structuredClone(s);
-    if (future.launchFirst && future.phase === "launch") marchOrSkip(future);
+    if (future.launchFirst && future.phase === "launch") finishPawnsFlight(future);
     for (let i = 0; i < turns; i++) {
       nextSide(future);
       marchOrSkip(future);
