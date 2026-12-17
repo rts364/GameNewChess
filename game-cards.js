@@ -31,6 +31,7 @@ const ChessCards = (() => {
     ]],
     ["Фигуры", [
       ["move", "Движение", "2 или 3 шага", "Все свободные фигуры идут на 2 или все на 3 клетки. Сначала короли, затем ладьи. Поворачивать можно, возвращаться нельзя. Столкновение завершает движение. В пропасть можно идти только вынужденно."],
+      ["cataclysm", "Катаклизм", "Гибель или 30 запусков", "После гибели любой фигуры или каждых 30 запусков обеих сторон обрушьте левую или правую крайнюю вертикаль. Фигуры погибают, пешки остаются."],
       ["clone", "Подкрепление", "Клон у цели", "Если исходная фигура закончила движение на старте соперника, поставьте клона на соседнюю свободную клетку земли по стороне. Лимит — один клон каждого типа."]
     ]]
   ];
@@ -42,7 +43,7 @@ const ChessCards = (() => {
   }
   const splitBadge = pieceBadges(["king", "rook"]);
   const tileBadge = '<span class="tile-badge" aria-hidden="true">♚♜</span>';
-  const required = new Set(["march", "move", "launch"]);
+  const required = new Set(["march", "move", "launch", "cataclysm"]);
   const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
   function mount(container, s) {
     container.innerHTML = `<button type="button" class="deck-open" title="Настроить карты" aria-label="Настроить карты">⚙</button>`
@@ -85,6 +86,7 @@ const ChessCards = (() => {
     }
     if (["choose", "move"].includes(s.phase)) available.add("move");
     if (s.phase === "launch") available.add("launch");
+    if (s.phase === "cataclysm") available.add("cataclysm");
     if (s.phase === "reinforce") available.add("clone");
     for (const button of container.querySelectorAll(".rule-card")) {
       const id = button.dataset.id;
@@ -96,7 +98,11 @@ const ChessCards = (() => {
       const stock = s.stock[s.active];
       const isBridge = id === "bridge";
       let summary = caption;
-      let resource = "";
+      if (id === "cataclysm") {
+        summary = active ? "Выберите край" : R.cataclysmDue(s) ? "После движения" : caption;
+        art.innerHTML = `<span class="resource-count">${Math.min(s.cataclysm.launches, R.launchLimit)}/${R.launchLimit}</span>`;
+      }
+      let resource = id === "cataclysm" ? "Запусков: " + s.cataclysm.launches : "";
       if (isBridge || id === "clone") {
         const reserve = isBridge ? [] : cloneReserve(s, s.active);
         const remaining = reserve.filter(item => item.available).map(item => item.kind);

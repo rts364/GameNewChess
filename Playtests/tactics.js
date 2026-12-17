@@ -60,6 +60,9 @@ function* choices(s) {
         for (const d of dirs) yield ["launch", p.id, d];
       }
       break;
+    case "cataclysm":
+      for (const x of R.cataclysmTargets(s)) yield ["cataclysm", x];
+      break;
     case "reinforce":
       for (const id of s.clones)
         for (const xy of R.cloneTargets(s, id)) yield ["clone", id, ...xy];

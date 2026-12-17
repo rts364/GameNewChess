@@ -177,3 +177,13 @@
   .deck-open { top: 5px; }
   .rule-card { grid-template-rows: 23px auto 23px; }
 }
+.rule-card[data-id="cataclysm"] .card-art::before {
+  background: #182534 url("cataclysm.svg") center / cover no-repeat;
+}
+.rule-card[data-id="cataclysm"] .resource-count {
+  width: auto; height: auto; padding: 3px 7px; border-radius: 12px; font-size: 13px;
+}
+.controls[data-phase="cataclysm"] .actions { grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); }
+.controls[data-phase="cataclysm"] .choice { background: #713734; border-color: #e88c71; }
+.controls[data-phase="cataclysm"] .choice:hover { background: #904737; }
+.controls[data-phase="cataclysm"] small { display: block; color: #ffe6cc; margin-top: 3px; }
