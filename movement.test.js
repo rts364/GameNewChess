@@ -4,10 +4,10 @@ const R = require("./game-rules.js");
 
 function draft() {
   const s = R.create();
-  for (const args of [["king",0,0], ["king",1,11], ["rook",5,11], ["rook",4,0]]) {
+  for (const args of [["king",0,0], ["rook",4,0], ["king",1,11], ["rook",5,11]]) {
     assert.ok(R.place(s, ...args));
   }
-  assert.ok(R.launch(s, 2, 2));
+  assert.ok(R.launch(s, 4, 2));
   assert.ok(R.launch(s, 3, 2));
   return s;
 }

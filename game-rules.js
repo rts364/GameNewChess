@@ -30,7 +30,7 @@ const ChessRules = (() => {
   const piece = (s, id) => s.pieces.find(p => p.id === id);
   const figures = (s, side) => s.pieces.filter(p => p.owner === side && p.kind !== "pawn");
   const pawns = (s, side) => s.pieces.filter(p => p.owner === side && p.kind === "pawn");
-  const draftOrder = [0, 1, 1, 0];
+  const draftOrder = [0, 0, 1, 1];
   const log = (s, message) => s.log.push(message);
 
   const demo = ["bridge"];
@@ -44,7 +44,7 @@ const ChessRules = (() => {
     if (!Object.hasOwn(fields, field)) field = "original";
     return { launchFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
-      maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 1–2–1."] };
+      maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
   }
 
   function add(s, owner, kind, x, y, extra = {}) {
