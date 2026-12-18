@@ -47,20 +47,24 @@ test("30 запусков на двоих, включая вылет за кра
   assert.ok(s.board.every(row => row[7] === "."));
 });
 
-test("Размен двух ладей, включая клона, дважды уменьшает счётчик и не задерживает подкрепление", () => {
+test("После Катаклизма и Подкрепления Размен двух ладей дважды уменьшает остаток", () => {
   const s = position();
   for (const owner of [0, 1]) s.pieces.push({ id: s.nextId++, owner, kind: "rook",
     x: 3, y: 3, frozen: true, original: !!owner });
-  s.cataclysm.launches = 31;
+  s.cataclysm.launches = 39;
   s.pieces[0].original = true;
   Object.assign(s.pieces[0], {x: 1, y: 2});
   assert.ok(R.startAt(s, 1, 0, 2));
+  assert.equal(s.phase, "cataclysm");
+  assert.equal(R.resolve(s, 3, 3), false);
+  assert.ok(R.cataclysm(s, 7));
+  assert.equal(s.phase, "reinforce");
+  assert.equal(R.resolve(s, 3, 3), false);
+  assert.ok(R.clone(s, 1, 1, 1));
   assert.equal(s.phase, "clashes");
   assert.ok(R.resolve(s, 3, 3));
-  assert.equal(s.cataclysm.launches, 7);
-  assert.equal(R.cataclysm(s, 0), false);
-  assert.equal(s.phase, "reinforce");
-  assert.ok(R.clone(s, 1, 1, 1));
+  assert.equal(s.cataclysm.launches, 2);
+  assert.equal(s.turn, 2);
   assert.equal(R.cataclysmDue(s), false);
 });
 
@@ -126,17 +130,20 @@ test("Обязательный выбор доступен и без свобо�
   assert.equal(s.cataclysm.launches, 0);
 });
 
-test("Падение короля при Разлёте отменяет катаклизм даже после 30-го запуска", () => {
+test("Разлёт после 30-го запуска доступен только после обрушения", () => {
   const s = position();
-  s.phase = "clashes";
   s.cataclysm.launches = 30;
   s.pieces.push(
     { id: s.nextId++, owner: 0, kind: "king", x: 3, y: 8, frozen: true },
     { id: s.nextId++, owner: 0, kind: "pawn", x: 3, y: 8, dir: 0, frozen: true }
   );
+  finishMovement(s);
+  assert.equal(s.phase, "cataclysm");
+  assert.ok(R.cataclysm(s, 7));
+  assert.equal(s.phase, "clashes");
   assert.ok(R.resolve(s, 3, 8, 1));
   assert.equal(R.piece(s, 3), undefined);
-  assert.equal(s.cataclysm.launches, 15);
+  assert.equal(s.cataclysm.launches, 0);
   assert.equal(s.turn, 2);
   assert.equal(R.cataclysmDue(s), false);
 });

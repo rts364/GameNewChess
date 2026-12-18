@@ -97,7 +97,7 @@ function* turns(start, budget, generate = choices) {
 }
 
 function* finishingActions(s) {
-  if (s.launchFirst && ["choose", "move", "cataclysm"].includes(s.phase)) {
+  if (s.launchFirst && ["choose", "move", "cataclysm", "reinforce"].includes(s.phase)) {
     yield* choices(s);
     return;
   }

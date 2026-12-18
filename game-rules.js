@@ -275,12 +275,12 @@ const ChessRules = (() => {
 
   function endClashes(s) {
     if (s.phase !== "clashes") return false;
-    if (s.launchFirst) finishTurnActions(s);
+    if (s.launchFirst) passTurn(s);
     else s.phase = "choose"; // Archived 0.7 positions
     return true;
   }
 
-  function finishTurnActions(s) {
+  function afterMovement(s) {
     if (cataclysmDue(s)) {
       s.phase = "cataclysm";
       log(s, "Катаклизм · выберите крайнюю вертикаль.");
@@ -314,9 +314,7 @@ const ChessRules = (() => {
   function checkMoveDone(s) {
     if (s.phase === "move" && !movingFigure(s)) {
       if (s.launchFirst) {
-        if (playableClashes(s).length) s.phase = "clashes";
-        else finishTurnActions(s);
-        return;
+        return afterMovement(s);
       }
       // Archived 0.7 positions in tactical tests launched after movement.
       s.phase = "launch";
@@ -535,9 +533,14 @@ const ChessRules = (() => {
 
   function endTurn(s) {
     if (s.phase !== "reinforce") return false;
+    if (s.launchFirst && playableClashes(s).length) s.phase = "clashes";
+    else passTurn(s);
+    return true;
+  }
+
+  function passTurn(s) {
     nextSide(s);
     beginTurn(s);
-    return true;
   }
 
   function nextSide(s) {

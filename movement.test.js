@@ -72,7 +72,7 @@ for (const distance of R.distances) {
   });
 }
 
-test("Ладья берёт последнего короля Разменом до Катаклизма без передачи хода", () => {
+test("Ладья берёт последнего короля Разменом после Катаклизма без передачи хода", () => {
   const s = R.create(["launch"]);
   s.phase = "choose";
   s.pieces = [
@@ -83,6 +83,8 @@ test("Ладья берёт последнего короля Разменом �
   s.cataclysm.launches = 30;
   assert.ok(R.startAt(s, 3, 9, 2));
   assert.ok(R.moveTo(s, 2, 3, 1));
+  assert.equal(s.phase, "cataclysm");
+  assert.ok(R.cataclysm(s, 7));
   assert.equal(s.phase, "clashes");
   assert.ok(R.resolve(s, 3, 1));
   assert.equal(s.phase, "end");
