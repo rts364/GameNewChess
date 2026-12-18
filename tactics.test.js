@@ -157,7 +157,7 @@ test("Взрыв обоих последних королей даёт ничь�
   assert.equal(s.winner, "draw");
 });
 
-test("Запуск и размен короля завершают партию до движения", () => {
+test("После попадания пешки в короля нужно завершить движение перед Разменом", () => {
   const s = R.create();
   s.phase = "launch";
   s.nextId = 3;
@@ -167,6 +167,6 @@ test("Запуск и размен короля завершают партию 
   ];
   const [best] = analyze(s, { width: 1, limit: 100 }).options;
   assert.equal(best.result, "win");
-  assert.deepEqual(best.line[0].map(a => a[0]), ["launch", "resolve"]);
+  assert.deepEqual(best.line[0].map(a => a[0]), ["launch", "startsMove", "moveTo", "resolve"]);
   assert.equal(play(s, best.line).winner, 0);
 });

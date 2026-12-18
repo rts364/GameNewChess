@@ -37,6 +37,9 @@ test("Своя ладья открывает обе карты, Разлёт м�
   s.phase = "pawns";
   assert.deepEqual(R.maneuverTargets(s).map(p => p.id), [5]);
   R.endPawns(s);
+  assert.equal(R.resolve(s, 3, 8, 1), false);
+  assert.ok(R.startAt(s, 1, 6, 2));
+  assert.ok(R.moveTo(s, 4, 3, 11));
   assert.equal(s.phase, "clashes");
   assert.ok(R.resolve(s, 3, 8, 1));
   assert.equal(s.winner, 1);
@@ -58,7 +61,7 @@ test("После Размена последней своей фигуры на 
   s.pieces.push({ id: 6, owner: 0, kind: "pawn", x: 1, y: 10, dir: 0, frozen: true });
   assert.equal(R.playableClashes(s).length, 2);
   assert.ok(R.resolve(s, 1, 10));
-  assert.equal(s.phase, "choose");
+  assert.equal(s.turn, 2);
   assert.equal(R.clashes(s).length, 1);
 });
 
@@ -85,7 +88,7 @@ for (const [kind, x] of [["king", 1], ["rook", 7]]) {
     assert.equal(R.piece(s, 1).y, 1);
     assert.equal(R.piece(s, 1).frozen, false);
     assert.equal(s.cataclysm.launches, 17);
-    assert.equal(s.phase, "choose");
+    assert.equal(s.turn, 2);
   });
 }
 
@@ -114,17 +117,18 @@ test("Соперник может вытолкнуть последнего ко
   assert.equal(s.winner, 1);
 });
 
-test("Разлёт с H1 выбрасывает чужую ладью второй в паре и оставляет пешку на G1", () => {
+test("После Разлёта с H1 чужая ладья вылетает, пешка с G1 сразу марширует на G3", () => {
   const s = position();
   s.pieces.push({ id: 6, owner: 0, kind: "king", x: 1, y: 11 });
   Object.assign(R.piece(s, 1), { kind: "rook", x: 7, y: 0 });
-  Object.assign(R.piece(s, 2), { x: 7, y: 0 });
+  Object.assign(R.piece(s, 2), { x: 7, y: 0, dir: 2 });
   s.pieces.reverse();
   s.cataclysm.launches = 30;
   assert.ok(R.resolve(s, 7, 0, 3));
   assert.equal(R.piece(s, 1), undefined);
   assert.equal(R.piece(s, 2).x, 6);
+  assert.equal(R.piece(s, 2).y, 2);
   assert.equal(R.piece(s, 2).frozen, false);
   assert.equal(s.cataclysm.launches, 15);
-  assert.equal(s.phase, "choose");
+  assert.equal(s.turn, 2);
 });

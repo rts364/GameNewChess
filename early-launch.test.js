@@ -107,7 +107,7 @@ test("Новая пешка сразу блокирует запуск свое�
     assert.deepEqual(R.pawns(s, 0).map(p => [p.x, p.y]), [[distance, 11]]);
     assert.equal(R.piece(s, 4).frozen, true);
     assert.deepEqual(R.clashes(s).map(c => c.type), ["split"]);
-    assert.equal(s.phase, "clashes");
+    assert.equal(s.phase, "choose");
   }
 });
 

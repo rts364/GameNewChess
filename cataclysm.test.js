@@ -49,15 +49,14 @@ test("30 запусков на двоих, включая вылет за кра
 
 test("Размен двух ладей, включая клона, дважды уменьшает счётчик и не задерживает подкрепление", () => {
   const s = position();
-  s.phase = "clashes";
   for (const owner of [0, 1]) s.pieces.push({ id: s.nextId++, owner, kind: "rook",
     x: 3, y: 3, frozen: true, original: !!owner });
   s.cataclysm.launches = 31;
   s.pieces[0].original = true;
   Object.assign(s.pieces[0], {x: 1, y: 2});
-  assert.ok(R.resolve(s, 3, 3));
-  assert.equal(s.phase, "choose");
   assert.ok(R.startAt(s, 1, 0, 2));
+  assert.equal(s.phase, "clashes");
+  assert.ok(R.resolve(s, 3, 3));
   assert.equal(s.cataclysm.launches, 7);
   assert.equal(R.cataclysm(s, 0), false);
   assert.equal(s.phase, "reinforce");
@@ -108,7 +107,6 @@ test("Гибель пешек не вызывает катаклизм, откл
     for (const owner of [0, 1]) s.pieces.push({id:s.nextId++, owner, kind, x:3, y:3, frozen:true});
     assert.ok(R.resolve(s, 3, 3));
     assert.equal(s.cataclysm.launches, 17);
-    finishMovement(s);
     assert.equal(s.turn, 2);
     assert.equal(R.cataclysmDue(s), false);
   }
@@ -139,7 +137,6 @@ test("Падение короля при Разлёте отменяет кат�
   assert.ok(R.resolve(s, 3, 8, 1));
   assert.equal(R.piece(s, 3), undefined);
   assert.equal(s.cataclysm.launches, 15);
-  finishMovement(s);
   assert.equal(s.turn, 2);
   assert.equal(R.cataclysmDue(s), false);
 });

@@ -81,7 +81,7 @@ function* turns(start, budget, generate = choices) {
       yield { s, actions };
       return;
     }
-    if (generate === finishingActions && !["pawns", "clashes"].includes(s.phase) && !(s.launchFirst && s.phase === "launch")) return;
+    if (generate === finishingActions && !s.launchFirst && !["pawns", "clashes"].includes(s.phase) && !(s.launchFirst && s.phase === "launch")) return;
     const key = JSON.stringify({ ...s, log: [], turnedPawns: [...s.turnedPawns].sort() });
     if (seen.has(key)) return;
     seen.add(key);
@@ -97,11 +97,15 @@ function* turns(start, budget, generate = choices) {
 }
 
 function* finishingActions(s) {
+  if (s.launchFirst && ["choose", "move", "cataclysm"].includes(s.phase)) {
+    yield* choices(s);
+    return;
+  }
   for (const a of choices(s)) if (a[0] === "endPawns" || a[0] === "resolve" || a[0] === "launch") yield a;
 }
 
 function finish(s, budget) {
-  if (s.phase === "end" || (!(s.launchFirst && s.phase === "launch") && !R.playableClashes(s).length)) return null;
+  if (s.phase === "end" || (!s.launchFirst && !R.playableClashes(s).length)) return null;
   for (const move of turns(s, budget, finishingActions))
     if (move.s.winner === s.active) return move;
   return null;

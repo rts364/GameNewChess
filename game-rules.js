@@ -263,20 +263,30 @@ const ChessRules = (() => {
       log(s, `${bomb ? "Взрыв" : "Размен"} на ${coordinate(x, y)} · уничтожено ${dead.length}.`);
     }
     checkEnd(s);
-    if (s.phase === "clashes" && !playableClashes(s).length) s.phase = "choose";
+    if (s.phase === "clashes" && !playableClashes(s).length) endClashes(s);
     return true;
   }
 
   function endPawns(s) {
     if (s.phase !== "pawns") return false;
-    s.phase = playableClashes(s).length ? "clashes" : "choose";
+    s.phase = !s.launchFirst && playableClashes(s).length ? "clashes" : "choose";
     return true;
   }
 
   function endClashes(s) {
     if (s.phase !== "clashes") return false;
-    s.phase = "choose";
+    if (s.launchFirst) finishTurnActions(s);
+    else s.phase = "choose"; // Archived 0.7 positions
     return true;
+  }
+
+  function finishTurnActions(s) {
+    if (cataclysmDue(s)) {
+      s.phase = "cataclysm";
+      log(s, "Катаклизм · выберите крайнюю вертикаль.");
+    } else {
+      reinforce(s);
+    }
   }
 
   const distances = [2, 3];
@@ -304,12 +314,9 @@ const ChessRules = (() => {
   function checkMoveDone(s) {
     if (s.phase === "move" && !movingFigure(s)) {
       if (s.launchFirst) {
-        if (cataclysmDue(s)) {
-          s.phase = "cataclysm";
-          log(s, "Катаклизм · выберите крайнюю вертикаль.");
-          return;
-        }
-        return reinforce(s);
+        if (playableClashes(s).length) s.phase = "clashes";
+        else finishTurnActions(s);
+        return;
       }
       // Archived 0.7 positions in tactical tests launched after movement.
       s.phase = "launch";
@@ -552,7 +559,7 @@ const ChessRules = (() => {
   }
 
   function marchOrSkip(s) {
-    s.phase = pawns(s, s.active).length ? "air" : playableClashes(s).length ? "clashes" : "choose";
+    s.phase = pawns(s, s.active).length ? "air" : !s.launchFirst && playableClashes(s).length ? "clashes" : "choose";
     if (s.phase === "air") air(s);
   }
 

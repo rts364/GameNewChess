@@ -63,9 +63,46 @@ for (const distance of R.distances) {
     const routes = [...R.openingRoutes(s).values()];
     const path = routes.find(options => options.has(distance)).get(distance);
     assert.ok(R.startAt(s, ...path.at(-1)));
+    assert.equal(s.phase, "clashes");
+    assert.ok(R.endClashes(s));
     assert.equal(s.turn, 2);
     assert.equal(s.active, 1);
     assert.ok(s.log.some(line => line.includes("выбирают движение на " + distance)));
     assert.equal(s.phase, "launch");
   });
 }
+
+test("Ладья берёт последнего короля Разменом до Катаклизма без передачи хода", () => {
+  const s = R.create(["launch"]);
+  s.phase = "choose";
+  s.pieces = [
+    { id: 1, owner: 0, kind: "king", x: 3, y: 11 },
+    { id: 2, owner: 0, kind: "rook", x: 1, y: 1 },
+    { id: 3, owner: 1, kind: "king", x: 3, y: 1 }
+  ];
+  s.cataclysm.launches = 30;
+  assert.ok(R.startAt(s, 3, 9, 2));
+  assert.ok(R.moveTo(s, 2, 3, 1));
+  assert.equal(s.phase, "clashes");
+  assert.ok(R.resolve(s, 3, 1));
+  assert.equal(s.phase, "end");
+  assert.equal(s.winner, 0);
+  assert.equal(s.turn, 1);
+});
+
+test("Когда все фигуры заморожены, Разлёт не даёт нового движения", () => {
+  const s = R.create();
+  s.phase = "pawns";
+  s.pieces = [
+    { id: 1, owner: 0, kind: "king", x: 1, y: 0, frozen: true },
+    { id: 2, owner: 0, kind: "pawn", x: 1, y: 0, frozen: true, dir: 0 },
+    { id: 3, owner: 1, kind: "king", x: 7, y: 1 }
+  ];
+  assert.ok(R.endPawns(s));
+  assert.ok(!R.movingFigure(s));
+  assert.ok(R.startsMove(s, 2));
+  assert.equal(s.phase, "clashes");
+  assert.ok(R.resolve(s, 1, 0, 2));
+  assert.equal(R.piece(s, 1).frozen, false);
+  assert.equal(s.active, 1);
+});
