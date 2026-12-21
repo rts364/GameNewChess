@@ -29,9 +29,10 @@ test("30 запусков на двоих, включая вылет за кра
   assert.ok(R.launch(s, 1, 2));
   assert.equal(s.cataclysm.launches, 29);
   assert.equal(R.cataclysmDue(s), false);
-  finishMovement(s);
   assert.equal(s.active, 1);
+  finishMovement(s);
   assert.ok(R.launch(s, 2, 0));
+  if (s.phase === "pawns") assert.ok(R.endPawns(s));
   assert.equal(s.phase, "choose");
   assert.equal(R.cataclysm(s, 0), false);
   finishMovement(s);
@@ -61,6 +62,9 @@ test("После Катаклизма и Подкрепления Размен �
   assert.equal(s.phase, "reinforce");
   assert.equal(R.resolve(s, 3, 3), false);
   assert.ok(R.clone(s, 1, 1, 1));
+  assert.equal(s.phase, "launch");
+  assert.deepEqual(R.launchOptions(s, 5), []);
+  assert.ok(R.launch(s, 1, 0));
   assert.equal(s.phase, "clashes");
   assert.ok(R.resolve(s, 3, 3));
   assert.equal(s.cataclysm.launches, 2);
@@ -80,13 +84,14 @@ test("Края сдвигаются, пешки остаются над проп
   assert.equal(s.cataclysm.launches, 1);
   assert.equal(R.cataclysmDue(s), false);
   s.cataclysm.launches = 29;
-  assert.ok(R.launch(s, 2, 0));
+  assert.equal(R.piece(s, 4).y, 2);
+  assert.ok(R.launch(s, 1, 2));
+  assert.equal(R.build(s, 4), false);
+  if (s.phase === "pawns") assert.ok(R.endPawns(s));
   finishMovement(s);
   assert.deepEqual(R.cataclysmTargets(s), [1, 7]);
   assert.ok(R.cataclysm(s, 7));
   assert.equal(R.piece(s, 4).y, 2);
-  assert.ok(R.launch(s, 1, 2));
-  assert.equal(R.build(s, 4), false);
   assert.deepEqual([s.cataclysm.left, s.cataclysm.right], [1, 6]);
 });
 
@@ -140,6 +145,8 @@ test("Разлёт после 30-го запуска доступен тольк
   finishMovement(s);
   assert.equal(s.phase, "cataclysm");
   assert.ok(R.cataclysm(s, 7));
+  assert.ok(R.launch(s, 1, 2));
+  if (s.phase === "pawns") assert.ok(R.endPawns(s));
   assert.equal(s.phase, "clashes");
   assert.ok(R.resolve(s, 3, 8, 1));
   assert.equal(R.piece(s, 3), undefined);

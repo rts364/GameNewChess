@@ -7,8 +7,6 @@ function draft() {
   for (const args of [["king",0,0], ["rook",4,0], ["king",1,11], ["rook",5,11]]) {
     assert.ok(R.place(s, ...args));
   }
-  assert.ok(R.launch(s, 4, 2));
-  assert.ok(R.launch(s, 3, 2));
   return s;
 }
 
@@ -63,12 +61,14 @@ for (const distance of R.distances) {
     const routes = [...R.openingRoutes(s).values()];
     const path = routes.find(options => options.has(distance)).get(distance);
     assert.ok(R.startAt(s, ...path.at(-1)));
+    assert.ok(R.launch(s, 4, 2));
+    if (s.phase === "pawns") assert.ok(R.endPawns(s));
     assert.equal(s.phase, "clashes");
     assert.ok(R.endClashes(s));
     assert.equal(s.turn, 2);
     assert.equal(s.active, 1);
     assert.ok(s.log.some(line => line.includes("выбирают движение на " + distance)));
-    assert.equal(s.phase, "launch");
+    assert.equal(s.phase, "choose");
   });
 }
 
@@ -94,13 +94,12 @@ test("Ладья берёт последнего короля Разменом �
 
 test("Когда все фигуры заморожены, Разлёт не даёт нового движения", () => {
   const s = R.create();
-  s.phase = "pawns";
+  s.phase = "choose";
   s.pieces = [
     { id: 1, owner: 0, kind: "king", x: 1, y: 0, frozen: true },
     { id: 2, owner: 0, kind: "pawn", x: 1, y: 0, frozen: true, dir: 0 },
     { id: 3, owner: 1, kind: "king", x: 7, y: 1 }
   ];
-  assert.ok(R.endPawns(s));
   assert.ok(!R.movingFigure(s));
   assert.ok(R.startsMove(s, 2));
   assert.equal(s.phase, "clashes");

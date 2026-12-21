@@ -55,7 +55,7 @@ function* choices(s) {
         const first = (Math.floor((s.turn - 1) / 2) + p.id) % 4;
         // Try the forward shot first when the pawn will march immediately.
         const forward = s.active ? 2 : 0;
-        const order = s.launchFirst ? d => Number(d !== forward) : d => (d - first + 4) % 4;
+        const order = R.immediateFlight(s) ? d => Number(d !== forward) : d => (d - first + 4) % 4;
         const dirs = R.launchOptions(s, p.id).sort((a, b) => order(a) - order(b));
         for (const d of dirs) yield ["launch", p.id, d];
       }
@@ -81,7 +81,7 @@ function* turns(start, budget, generate = choices) {
       yield { s, actions };
       return;
     }
-    if (generate === finishingActions && !s.launchFirst && !["pawns", "clashes"].includes(s.phase) && !(s.launchFirst && s.phase === "launch")) return;
+    if (generate === finishingActions && !R.immediateFlight(s) && !["pawns", "clashes"].includes(s.phase)) return;
     const key = JSON.stringify({ ...s, log: [], turnedPawns: [...s.turnedPawns].sort() });
     if (seen.has(key)) return;
     seen.add(key);
@@ -97,7 +97,7 @@ function* turns(start, budget, generate = choices) {
 }
 
 function* finishingActions(s) {
-  if (s.launchFirst && ["choose", "move", "cataclysm", "reinforce"].includes(s.phase)) {
+  if (R.immediateFlight(s) && ["choose", "move", "cataclysm", "reinforce"].includes(s.phase)) {
     yield* choices(s);
     return;
   }
@@ -105,7 +105,7 @@ function* finishingActions(s) {
 }
 
 function finish(s, budget) {
-  if (s.phase === "end" || (!s.launchFirst && !R.playableClashes(s).length)) return null;
+  if (s.phase === "end" || (!R.immediateFlight(s) && !R.playableClashes(s).length)) return null;
   for (const move of turns(s, budget, finishingActions))
     if (move.s.winner === s.active) return move;
   return null;
@@ -293,7 +293,7 @@ function* attacks(s) {
     yield* actions.filter(a => !a[0].startsWith("end"));
     return;
   }
-  if (contact || (s.launchFirst && s.phase === "launch")) yield* choices(s);
+  if (contact || (R.immediateFlight(s) && s.phase === "launch")) yield* choices(s);
 }
 
 function kingThreat(state, limit = 6000) {
@@ -305,7 +305,7 @@ function kingThreat(state, limit = 6000) {
   if (targets.length !== 1) return { status: "multiple" };
   const king = targets[0];
   // Without a split, no piece can cover more than three squares.
-  if (state.phase !== "launch" && !king.frozen && !R.playableClashes(state).some(c => c.type === "split") &&
+  if (!state.figuresFirst && state.phase !== "launch" && !king.frozen && !R.playableClashes(state).some(c => c.type === "split") &&
       R.figures(state, attacker).every(p => distance(p, king) > 3)) {
     return { status: "out-of-range" };
   }

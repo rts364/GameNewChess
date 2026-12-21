@@ -14,7 +14,7 @@ function position() {
 
 test("Прогноз считает ходы по очереди, сохраняя исходную партию", () => {
   const s = position();
-  for (const [turns, expected] of [[1, [9, 3]], [2, [7, 3]], [3, [7, 5]]]) {
+  for (const [turns, expected] of [[1, [7, 3]], [2, [5, 3]], [3, [5, 5]]]) {
     const future = R.forecastPawns(s, turns);
     assert.deepEqual(future.pieces.map(p => p.y), expected);
     assert.equal(future.turn, s.turn + turns);
@@ -24,7 +24,7 @@ test("Прогноз считает ходы по очереди, сохраня
 
 test("Прогноз останавливает обе пешки при столкновении на первом шаге", () => {
   const s = position();
-  Object.assign(s.pieces[0], { x: 2, y: 2 });
+  Object.assign(s.pieces[0], { x: 2, y: 4 });
   const future = R.forecastPawns(s, 3);
   assert.equal(future.pieces.length, 2);
   assert.ok(future.pieces.every(p => p.frozen && p.y === 2));
@@ -34,5 +34,5 @@ test("Вылет за край поля при ходе белых", () => {
   const s = position();
   s.active = 1;
   s.pieces[0].y = 1;
-  assert.deepEqual(R.forecastPawns(s, 1).pieces, [s.pieces[1]]);
+  assert.deepEqual(R.forecastPawns(s, 1).pieces, [{ ...s.pieces[1], y: 3 }]);
 });

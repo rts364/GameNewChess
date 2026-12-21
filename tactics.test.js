@@ -84,7 +84,7 @@ test("07 • при выходе на H1 Искра сравнивает чет�
 test("Боковая атака с D7 на F7 доступна обоим цветам даже при узком поиске", () => {
   for (const side of [0, 1]) {
     const s = R.create();
-    s.launchFirst = false; // Position from version 0.7
+    s.figuresFirst = false; // Position from version 0.7
     s.active = side;
     s.phase = "launch";
     s.pieces = [
@@ -142,7 +142,7 @@ test("Слишком короткий поиск контакта возвращ
 
 test("Взрыв обоих последних королей даёт ничью и не доказывает поражение", () => {
   const s = R.create();
-  s.launchFirst = false; // Position from version 0.7
+  s.figuresFirst = false; // Position from version 0.7
   s.phase = "choose";
   s.nextId = 4;
   s.pieces = [
@@ -157,7 +157,7 @@ test("Взрыв обоих последних королей даёт ничь�
   assert.equal(s.winner, "draw");
 });
 
-test("После попадания пешки в короля нужно завершить движение перед Разменом", () => {
+test("После попадания пешки в короля Размен доступен без повторного движения", () => {
   const s = R.create();
   s.phase = "launch";
   s.nextId = 3;
@@ -167,6 +167,6 @@ test("После попадания пешки в короля нужно зав
   ];
   const [best] = analyze(s, { width: 1, limit: 100 }).options;
   assert.equal(best.result, "win");
-  assert.deepEqual(best.line[0].map(a => a[0]), ["launch", "startsMove", "moveTo", "resolve"]);
+  assert.deepEqual(best.line[0].map(a => a[0]), ["launch", "resolve"]);
   assert.equal(play(s, best.line).winner, 0);
 });

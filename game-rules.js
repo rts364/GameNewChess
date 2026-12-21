@@ -42,7 +42,7 @@ const ChessRules = (() => {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
     if (!Object.hasOwn(fields, field)) field = "original";
-    return { launchFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+    return { figuresFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
@@ -267,15 +267,24 @@ const ChessRules = (() => {
     return true;
   }
 
+  // Archived positions launched before movement (0.17) or carried pawns (0.7).
+  const immediateFlight = s => s.figuresFirst || s.launchFirst;
+
+  function finishActions(s) {
+    if (playableClashes(s).length) s.phase = "clashes";
+    else passTurn(s);
+  }
+
   function endPawns(s) {
     if (s.phase !== "pawns") return false;
-    s.phase = !s.launchFirst && playableClashes(s).length ? "clashes" : "choose";
+    if (s.figuresFirst) finishActions(s);
+    else s.phase = !s.launchFirst && playableClashes(s).length ? "clashes" : "choose";
     return true;
   }
 
   function endClashes(s) {
     if (s.phase !== "clashes") return false;
-    if (s.launchFirst) passTurn(s);
+    if (immediateFlight(s)) passTurn(s);
     else s.phase = "choose"; // Archived 0.7 positions
     return true;
   }
@@ -313,7 +322,7 @@ const ChessRules = (() => {
 
   function checkMoveDone(s) {
     if (s.phase === "move" && !movingFigure(s)) {
-      if (s.launchFirst) {
+      if (immediateFlight(s)) {
         return afterMovement(s);
       }
       // Archived 0.7 positions in tactical tests launched after movement.
@@ -441,7 +450,8 @@ const ChessRules = (() => {
     const p = piece(s, id);
     p.cloned = true;
     s.usedClones[p.owner].push(p.kind);
-    add(s, p.owner, p.kind, x, y, { original: false });
+    const copy = add(s, p.owner, p.kind, x, y, { original: false });
+    if (s.figuresFirst) s.launchDone.push(copy.id);
     log(s, `Подкрепление · ${kinds[p.kind]} на ${coordinate(x, y)}.`);
     if (!s.clones.some(source => cloneTargets(s, source).length)) endTurn(s);
     return true;
@@ -466,7 +476,7 @@ const ChessRules = (() => {
     s.launchDone.push(id);
     if (s.cataclysm && enabled(s, "cataclysm")) s.cataclysm.launches++;
     log(s, `Запуск с ${coordinate(p.x, p.y)} · ${["север", "восток", "юг", "запад"][dir]}.`);
-    if (!s.launchFirst) {
+    if (!immediateFlight(s)) {
       // Version 0.7 replays keep the pawn on its launcher until the next march.
       add(s, s.active, "pawn", p.x, p.y, { dir, carrier: p.id });
       return;
@@ -493,7 +503,7 @@ const ChessRules = (() => {
         continue;
       }
       if (options.some(item => item.dirs.length)) return;
-      if (s.launchFirst) return finishPawnsFlight(s);
+      if (immediateFlight(s)) return finishPawnsFlight(s);
       return reinforce(s);
     }
   }
@@ -533,7 +543,8 @@ const ChessRules = (() => {
 
   function endTurn(s) {
     if (s.phase !== "reinforce") return false;
-    if (s.launchFirst && playableClashes(s).length) s.phase = "clashes";
+    if (s.figuresFirst) beginPawns(s);
+    else if (s.launchFirst) finishActions(s);
     else passTurn(s);
     return true;
   }
@@ -555,7 +566,13 @@ const ChessRules = (() => {
 
   function beginTurn(s) {
     log(s, `Ход ${s.turn}. ${sides[s.active]}.`);
-    if (!s.launchFirst || !enabled(s, "launch")) return marchOrSkip(s);
+    if (s.figuresFirst) s.phase = "choose";
+    else if (s.launchFirst && enabled(s, "launch")) beginPawns(s);
+    else marchOrSkip(s);
+  }
+
+  function beginPawns(s) {
+    if (!enabled(s, "launch")) return finishActions(s);
     march(s);
     s.phase = "launch";
     advanceLaunch(s);
@@ -569,14 +586,19 @@ const ChessRules = (() => {
   // Project known pawns through the march of the requested turn.
   function forecastPawns(s, turns) {
     const future = structuredClone(s);
+    if (turns > 0 && s.figuresFirst && enabled(s, "march") &&
+        ["choose", "move", "cataclysm", "reinforce"].includes(s.phase)) march(future);
     for (let i = 0; i < turns; i++) {
       nextSide(future);
-      marchOrSkip(future);
+      if (future.figuresFirst) {
+        if (enabled(future, "march")) march(future);
+        future.phase = "pawns";
+      } else marchOrSkip(future);
     }
     return future;
   }
 
-  return { fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
+  return { immediateFlight, fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
     splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
     cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, launchOptions, launch, endTurn };

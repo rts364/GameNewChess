@@ -19,7 +19,7 @@ for (const first of ["king", "rook"]) {
     assert.equal(R.place(s, second, 3, 11), false);
     assert.ok(R.place(s, second, 6, 11));
     assert.deepEqual(s.pieces.map(p => p.owner), [1, 1, 0, 0]);
-    assert.equal(s.phase, "launch");
+    assert.equal(s.phase, "choose");
     assert.equal(s.active, 0);
     assert.equal(s.turn, 1);
   });

@@ -36,10 +36,8 @@ test("Своя ладья открывает обе карты, Разлёт м�
   R.piece(s, 4).y = 9;
   s.phase = "pawns";
   assert.deepEqual(R.maneuverTargets(s).map(p => p.id), [5]);
-  R.endPawns(s);
   assert.equal(R.resolve(s, 3, 8, 1), false);
-  assert.ok(R.startAt(s, 1, 6, 2));
-  assert.ok(R.moveTo(s, 4, 3, 11));
+  R.endPawns(s);
   assert.equal(s.phase, "clashes");
   assert.ok(R.resolve(s, 3, 8, 1));
   assert.equal(s.winner, 1);
@@ -117,7 +115,7 @@ test("Соперник может вытолкнуть последнего ко
   assert.equal(s.winner, 1);
 });
 
-test("После Разлёта с H1 чужая ладья вылетает, пешка с G1 сразу марширует на G3", () => {
+test("После Разлёта с H1 чужая ладья вылетает, пешка ждёт на G1 до этапа пешек", () => {
   const s = position();
   s.pieces.push({ id: 6, owner: 0, kind: "king", x: 1, y: 11 });
   Object.assign(R.piece(s, 1), { kind: "rook", x: 7, y: 0 });
@@ -127,7 +125,7 @@ test("После Разлёта с H1 чужая ладья вылетает, п
   assert.ok(R.resolve(s, 7, 0, 3));
   assert.equal(R.piece(s, 1), undefined);
   assert.equal(R.piece(s, 2).x, 6);
-  assert.equal(R.piece(s, 2).y, 2);
+  assert.equal(R.piece(s, 2).y, 0);
   assert.equal(R.piece(s, 2).frozen, false);
   assert.equal(s.cataclysm.launches, 15);
   assert.equal(s.turn, 2);
