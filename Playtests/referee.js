@@ -1,8 +1,9 @@
-// Judge for a single agent playing either side. No search, scoring or suggestions.
+// Judge for a single agent playing either side. No scoring or selection of moves.
 const fs = require("node:fs");
 const path = require("node:path");
 const R = require("../game-rules");
 const snapshot = require("./snapshot");
+const boardInfo = require("./board-info");
 
 const defaultDraft = [["place", "king", 0, 0], ["place", "rook", 7, 0],
   ["place", "king", 1, 11], ["place", "rook", 6, 11]];
@@ -42,7 +43,8 @@ function referee(directory, command, input = {}) {
   const { s, moves } = game;
   const start = s.log.length;
   let rejected;
-  if (command === "play") {
+  const preview = command === "preview";
+  if (command === "play" || preview) {
     if (s.phase === "end" || input.revision !== game.revision || input.side !== s.active)
       throw Error("Проверьте очередь и версию снимка");
     if (!Array.isArray(input.actions) || !input.actions.length) throw Error("Нет действий");
@@ -58,16 +60,16 @@ function referee(directory, command, input = {}) {
       move.actions.push(action);
     }
     if (input.comment) move.comment = (move.comment + " " + input.comment).trim();
-    game.revision++;
+    if (!preview) game.revision++;
   } else if (!fresh && command !== "status") throw Error("Ожидается init, status или play");
 
-  const image = path.resolve(directory, 'board-' + game.revision + '.png');
+  const image = path.resolve(directory, preview ? "preview.png" : 'board-' + game.revision + '.png');
   if (command !== "status" || !fs.existsSync(image)) fs.writeFileSync(image, snapshot(s));
-  if (command !== "status") {
+  if (!preview && command !== "status") {
     fs.writeFileSync(file + ".tmp", JSON.stringify(game));
     fs.renameSync(file + ".tmp", file);
   }
-  return { image, revision: game.revision, turn: s.turn, side: s.active, phase: s.phase,
+  return { image, preview, info: boardInfo(s), revision: game.revision, turn: s.turn, side: s.active, phase: s.phase,
     field: s.field, disabled: s.disabled, stock: s.stock, move: s.move, usedClones: s.usedClones,
     turnedPawns: s.turnedPawns, maneuverDirection: s.maneuverDirection,
     winner: s.winner, cataclysm: s.cataclysm, position: position(s), rejected,
