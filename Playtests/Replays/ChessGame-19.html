@@ -1,0 +1,1498 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Белый — Чёрный · Партия 19 · ChessGame</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8f0f3;background:#0a1420;font:15px/1.45 system-ui,sans-serif;color-scheme:dark}
+main{width:min(1210px,100%);height:100vh;height:100dvh;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,33vw,390px);gap:18px;grid-template-rows:minmax(0,1fr)}
+section,aside{background:#122335;min-width:0;min-height:0;border:1px solid #2a4357;border-radius:17px;overflow:hidden}
+section{position:relative;display:grid;grid-template-rows:minmax(0,1fr) 120px}
+canvas{display:block;width:100%;height:100%;min-height:0;outline:none}
+button,select{border:1px solid #405b6e;background:#20384e;color:inherit;font:inherit;font-weight:600;cursor:pointer;border-radius:9px;padding:8px 11px;touch-action:manipulation}
+button:hover:not(:disabled),select:hover{border-color:#7be1d2;background:#305369}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffcf87;outline-offset:1px}
+.camera{position:absolute;top:8px;left:10px;right:10px;display:flex;align-items:center;gap:6px;pointer-events:none}
+.camera button{pointer-events:auto;font-size:19px;line-height:1;padding:6px 10px}
+#coordinate{margin-right:auto}.camera span{font-size:13px;font-weight:700;color:#ffc78d;background:#132335eb;padding:5px 9px;border-radius:7px}
+nav{display:grid;grid-template-rows:34px 50px;gap:8px;padding:8px 15px 16px;background:#13273b;border-top:1px solid #304658}
+.track,.keys,.row{display:flex;align-items:center;gap:8px}
+.track{font-variant-numeric:tabular-nums;font-weight:650;font-size:14px}
+#progress{width:98px;white-space:nowrap}input{flex:1;min-width:40px;accent-color:#7ce6cf;cursor:pointer}
+.keys{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.88fr) minmax(0,1fr);height:50px}
+.keys button{height:100%;padding:0 3px;white-space:nowrap;font-size:clamp(14px,1.35vw,18px)}
+#next,#next:hover{background:#8ee4cf;color:#0c2930;border-color:#adffec}#next:hover{background:#bbffea}
+aside{overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:22px}
+header{color:#8edfcc;letter-spacing:1.6px;text-transform:uppercase;font-size:12px;font-weight:750}
+h1{font-size:clamp(24px,2.1vw,32px);margin:7px 0 2px}h2{font-size:21px;margin:12px 0 6px}
+p{margin:6px 0}small,.muted{color:#aec2d2;font-size:14px}
+.row{flex-wrap:wrap;margin:13px 0}.row>*{flex:1;white-space:nowrap}
+#cuts button{font-size:14px;color:#ffca91;border-color:#8d674e;padding:5px 10px;flex:none}
+#cuts button.on{background:#834b32;color:white}
+#quote{background:#1b3444;border-left:3px solid #74dac6;border-radius:0 8px 8px 0;padding:12px;margin:10px 0 16px}
+#events{padding:0;list-style:none}li{padding:6px 0;border-bottom:1px solid #2b4153;font-size:14px}
+li.hot{color:#ffc795}hr{border:0;border-top:1px solid #375064;margin:15px 0}
+@media(max-width:780px){
+main{padding:6px;gap:6px;grid-template-columns:100%;grid-template-rows:clamp(282px,65dvh,720px) minmax(0,1fr)}
+section{grid-template-rows:minmax(0,1fr) 94px}nav{grid-template-rows:26px 44px;padding:5px 8px;gap:6px}.keys{gap:5px;height:44px}.keys button{font-size:14px}
+aside{padding:12px 16px}h1{font-size:22px}.camera span{font-size:11px}.row{margin:9px 0}button,select{font-size:14px}
+}
+@media(max-height:520px) and (orientation:landscape){main{grid-template-columns:58% 1fr;grid-template-rows:minmax(0,1fr);padding:4px;gap:6px}aside{padding:10px}section{grid-template-rows:minmax(0,1fr) 94px}}
+#old[aria-pressed=true],#new[aria-pressed=true]{background:#8ee4cf;color:#0c2930}
+#rank{margin-top:7px;line-height:1.5;color:#9be0d5}#rank div{margin-top:8px}#rank strong{color:#e8f0f3}#moments button{font-size:14px;padding:5px 8px}#moments{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+</style></head>
+<body><main id="controls">
+<section aria-label="Поле и перемотка">
+<canvas id="board" aria-label="Позиция на поле"></canvas>
+<div class="camera"><button id="rotate-left" aria-label="Повернуть влево">↶</button><button id="rotate-right" aria-label="Повернуть вправо">↷</button><b id="coordinate"></b><span id="counter"></span></div>
+<div id="launch-arrows" hidden></div>
+<nav aria-label="Перемотка по ходам"><div class="track"><output id="progress"></output><input type="range" min="0" value="0" id="bar" aria-label="Перемотка по ходам"></div>
+<div class="keys"><button id="prev" title="На ход назад (←)">← Назад</button><button id="play">Авто</button><button id="next" title="На ход вперёд (→)">Вперёд →</button></div></nav>
+</section>
+<aside><header>Партия 19 · Демо · 0.18</header><h1>Белый — Чёрный</h1><div class="muted">Один агент за обе стороны · Исходное поле</div>
+<div class="row"><button id="first">Старт</button><select id="jump" aria-label="Перейти к ходу"></select><button id="last">Финал</button></div>
+<header>Катаклизмы</header><div class="row" id="cuts"></div>
+<header>Ключевые ходы</header><div class="row" id="moments"></div>
+<header>Ход 61 · выходы короля с F5</header>
+<div class="row"><button id="exitE4">E4</button><button id="exitE6">E6</button><button id="exitH5">H5</button></div>
+<header>Ход 11 · куда вывести ладью?</header>
+<div class="row"><button id="split11">11 · E7</button><button id="hold12">12 · H5</button><button id="trade13">13 · E6</button></div>
+<header>Проверить «Марш»</header>
+<div id="forecast" class="row"><button id="real">Партия</button><button id="white">Белый</button><button id="black">Чёрный</button></div>
+<hr><h2 id="heading" aria-live="polite"></h2>
+<p id="quote"></p>
+<div class="row"><button id="back">‹ Действие</button><button id="step">Действие ›</button></div>
+<small id="detail"></small><div class="muted" id="rank"></div><ul id="events"></ul>
+<small>← и → листают ходы. Пробел включает паузу или продолжает показ. Кнопки «Действие» показывают отдельные шаги внутри хода.</small>
+</aside></main>
+<script>
+/* The model is independent of the canvas and browser controls. */
+const ChessRules = (() => {
+  const rows = ["AA..A..A", ".GGGG..G", ".G..GGGG", ".GGGG..G", "GG..GGGG", ".G..G..G",
+    ".GGGG..G", "GG..GGGG", ".GGG.G.G", "...GGGGG", ".GGG.G.G", "BB.BBBBB"];
+  // Mirror the upper-left quarter. Only the home markers change sides.
+  function symmetric(quarter) {
+    const top = quarter.map(row => row + [...row].reverse().join(""));
+    return top.concat(top.slice().reverse().map(row => row.replaceAll("A", "B")));
+  }
+  const fields = {
+    plain: { name: "Равнина", rows: symmetric(["AAAA", "G.G.", "GGGG", "G.G.", "GGGG", "G.G."]) },
+    passes: { name: "Перевалы", rows: symmetric(["AAA.", "G.G.", ".GGG", ".G..", "GGGG", "G.G."]) },
+    chasm: { name: "Разлом", rows: symmetric(["AA..", ".G..", ".GGG", "GG..", ".GGG", ".G.."]) },
+    original: { name: "Исходное", rows }
+  };
+  const width = 8, height = 12;
+  const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const sides = ["Белые", "Чёрные"];
+  const kinds = { king: "король", rook: "ладья", pawn: "пешка" };
+  const letters = "ABCDEFGH";
+  const key = (x, y) => y * width + x;
+  const inside = (x, y) => x >= 0 && x < width && y >= 0 && y < height;
+  const coordinate = (x, y) => `${letters[x]}${y + 1}`;
+  const step = (x, y, dir) => [x + directions[dir][0], y + directions[dir][1]];
+  const other = side => 1 - side;
+  const home = side => side === 0 ? "B" : "A";
+  const boardAt = (s, x, y) => inside(x, y) ? s.board[y][x] : null;
+  const land = (s, x, y) => Boolean(boardAt(s, x, y) && boardAt(s, x, y) !== ".");
+  const at = (s, x, y, except) => s.pieces.filter(p => p.x === x && p.y === y && p.id !== except);
+  const piece = (s, id) => s.pieces.find(p => p.id === id);
+  const figures = (s, side) => s.pieces.filter(p => p.owner === side && p.kind !== "pawn");
+  const pawns = (s, side) => s.pieces.filter(p => p.owner === side && p.kind === "pawn");
+  const draftOrder = [0, 0, 1, 1];
+  const log = (s, message) => s.log.push(message);
+
+  const demo = ["bridge"];
+  const enabled = (s, id) => !s.disabled.includes(id);
+  function create(disabled = demo, field = "original") {
+    const off = new Set(disabled);
+    off.delete("move");
+    if (off.has("launch") || off.has("march")) {
+      for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
+    }
+    if (!Object.hasOwn(fields, field)) field = "original";
+    return { figuresFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+      cataclysm: { launches: 0, left: 0, right: width - 1 },
+      phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
+      maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
+  }
+
+  function add(s, owner, kind, x, y, extra = {}) {
+    const p = { id: s.nextId++, owner, kind, x, y, frozen: false, ...extra };
+    s.pieces.push(p);
+    return p;
+  }
+
+  function draftKinds(s) {
+    const placed = figures(s, other(s.active));
+    return ["king", "rook"].filter(kind => !placed.some(p => p.kind === kind));
+  }
+
+  function canPlace(s, x, y) {
+    if (s.phase !== "draft" || boardAt(s, x, y) !== home(other(s.active))) return false;
+    const targetTile = tile({ x, y });
+    return !s.pieces.some(p => tile(p) === targetTile);
+  }
+
+  function place(s, kind, x, y) {
+    if (!draftKinds(s).includes(kind) || !canPlace(s, x, y)) return false;
+    add(s, other(s.active), kind, x, y, { original: true, cloned: false });
+    log(s, `${sides[s.active]} ставят фигуру «${kinds[kind]}» соперника на ${coordinate(x, y)}.`);
+    s.draft++;
+    if (s.draft === draftOrder.length) {
+      s.active = 0;
+      beginTurn(s);
+    } else {
+      s.active = draftOrder[s.draft];
+    }
+    return true;
+  }
+
+  function remove(s, ids) {
+    const removed = new Set(ids);
+    if (s.cataclysm && enabled(s, "cataclysm")) {
+      const before = s.cataclysm.launches;
+      for (const p of s.pieces) {
+        if (removed.has(p.id) && p.kind !== "pawn") {
+          s.cataclysm.launches = Math.floor(s.cataclysm.launches / 2);
+        }
+      }
+      if (before !== s.cataclysm.launches) {
+        log(s, `Гибель фигур · счётчик «Катаклизма»: ${before} → ${s.cataclysm.launches}.`);
+      }
+    }
+    s.pieces = s.pieces.filter(p => !removed.has(p.id));
+    for (const p of s.pieces) {
+      if (removed.has(p.carrier)) delete p.carrier;
+      if (p.frozen && !at(s, p.x, p.y, p.id).length) p.frozen = false;
+    }
+  }
+
+  function checkEnd(s) {
+    const kings = [0, 1].map(side => figures(s, side).some(p => p.kind === "king"));
+    if (kings.every(Boolean)) return;
+    s.winner = kings[0] ? 0 : kings[1] ? 1 : "draw";
+    s.phase = "end";
+    log(s, s.winner === "draw" ? "Ничья. Последние короли обеих сторон погибли." : `${sides[s.winner]} побеждают.`);
+  }
+
+  function enter(s, p, x, y) {
+    if (!inside(x, y) || (p.kind !== "pawn" && !land(s, x, y))) {
+      remove(s, [p.id]);
+      log(s, `${sides[p.owner]} · ${kinds[p.kind]} ${inside(x, y) ? "падает в пропасть" : "покидает поле"}.`);
+      return true;
+    }
+    delete p.carrier;
+    p.x = x;
+    p.y = y;
+    const occupants = at(s, x, y, p.id);
+    if (!occupants.length) return false;
+    for (const item of [p, ...occupants]) {
+      item.frozen = true;
+      delete item.carrier;
+    }
+    log(s, `Столкновение на ${coordinate(x, y)}.`);
+    return true;
+  }
+
+  function fly(s, flight) {
+    const sign = s.active === 0 ? 1 : -1;
+    flight.sort((a, b) => sign * (a.y - b.y || a.x - b.x));
+    for (const p of flight) {
+      if (p.frozen || !piece(s, p.id)) continue;
+      for (let i = 0; i < 2; i++) {
+        if (enter(s, p, ...step(p.x, p.y, p.dir))) break;
+      }
+    }
+  }
+
+  function march(s) {
+    const existing = pawns(s, s.active).filter(p => p.carrier == null && !p.frozen);
+    if (!existing.length) return;
+    log(s, `${sides[s.active]} разыгрывают «Марш».`);
+    fly(s, existing);
+  }
+
+  function air(s) {
+    if (!enabled(s, "march") || s.phase !== "air") return false;
+    march(s);
+    finishPawnsFlight(s);
+    return true;
+  }
+
+  function finishPawnsFlight(s) {
+    // Only older positions can still contain pawns on launchers.
+    fly(s, pawns(s, s.active).filter(p => p.carrier != null));
+    s.phase = "pawns";
+    if (!buildTargets(s).length && !maneuverTargets(s).length) endPawns(s);
+  }
+
+  function buildTargets(s) {
+    if (s.phase !== "pawns" || !enabled(s, "bridge") || !s.stock[s.active]) return [];
+    return pawns(s, s.active).filter(p => {
+      if (s.cataclysm && (p.x < s.cataclysm.left || p.x > s.cataclysm.right)) return false;
+      if (land(s, p.x, p.y)) return false;
+      for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+        if (land(s, p.x + dx, p.y) && land(s, p.x, p.y + dy) && land(s, p.x + dx, p.y + dy)) return false;
+      }
+      return true;
+    });
+  }
+
+  function build(s, id) {
+    const p = buildTargets(s).find(candidate => candidate.id === id);
+    if (!p) return false;
+    s.board[p.y][p.x] = "G";
+    s.stock[s.active]--;
+    log(s, `Мост на ${coordinate(p.x, p.y)}.`);
+    return true;
+  }
+
+  const tile = p => `${Math.floor(p.x / 4)},${Math.floor(p.y / 4)}`;
+  function hasFigureOnTile(s, position) {
+    return figures(s, s.active).some(p => tile(p) === tile(position));
+  }
+
+  function maneuverTargets(s) {
+    if (s.phase !== "pawns" || !enabled(s, "turn")) return [];
+    return pawns(s, s.active).filter(p => !p.frozen && !s.turnedPawns.includes(p.id) && hasFigureOnTile(s, p));
+  }
+
+  function maneuverDirections(s) {
+    return s.maneuverDirection == null ? [-1, 1] : [s.maneuverDirection];
+  }
+
+  function maneuver(s, ids, rotation) {
+    const allowed = maneuverTargets(s).filter(p => ids.includes(p.id));
+    if (!maneuverDirections(s).includes(rotation) || !allowed.length || allowed.length !== ids.length || new Set(allowed.map(tile)).size !== 1) return false;
+    for (const p of allowed) p.dir = (p.dir + rotation + 4) % 4;
+    s.maneuverDirection = rotation;
+    s.turnedPawns.push(...ids);
+    log(s, `Манёвр ${rotation < 0 ? "влево" : "вправо"} · ${allowed.length} пеш.`);
+    return true;
+  }
+
+  function clashes(s) {
+    const cells = new Map();
+    for (const p of s.pieces.filter(p => p.frozen)) {
+      const position = key(p.x, p.y);
+      if (!cells.has(position)) cells.set(position, []);
+      cells.get(position).push(p);
+    }
+    return [...cells.values()].filter(group => group.length > 1).map(group => ({
+      x: group[0].x, y: group[0].y, group,
+      type: group.length >= 3 ? "blast" : group[0].owner === group[1].owner ? "split" : "resonance"
+    }));
+  }
+
+  function playableClashes(s) {
+    return clashes(s).filter(c => enabled(s, c.type) &&
+      (c.type !== "split" || splitOptions(s, c).length > 0));
+  }
+
+  function raysMeet(a, b, pointA, pointB) {
+    if (a.kind !== "pawn" || b.kind !== "pawn") return false;
+    const ray = new Set();
+    let position = pointA;
+    while (inside(...position)) {
+      ray.add(key(...position));
+      position = step(...position, a.dir);
+    }
+    position = pointB;
+    while (inside(...position)) {
+      if (ray.has(key(...position))) return true;
+      position = step(...position, b.dir);
+    }
+    return false;
+  }
+
+  function splitOptions(s, clash) {
+    if (!clash || clash.type !== "split" || !enabled(s, "split") || !hasFigureOnTile(s, clash)) return [];
+    const { x, y, group } = clash;
+    return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
+      .filter(option => !raysMeet(...group, option.a, option.b));
+  }
+
+  function resolve(s, x, y, dir) {
+    if (s.phase !== "clashes") return false;
+    const clash = playableClashes(s).find(item => item.x === x && item.y === y);
+    if (!clash) return false;
+    if (clash.type === "split") {
+      const option = splitOptions(s, clash).find(candidate => candidate.dir === dir);
+      if (!option) return false;
+      const [a, b] = clash.group;
+      a.frozen = b.frozen = false;
+      log(s, `Разлёт на ${coordinate(x, y)}.`);
+      enter(s, a, ...option.a);
+      enter(s, b, ...option.b);
+    } else {
+      const bomb = clash.type === "blast";
+      const dead = bomb ? s.pieces.filter(p => (p.x === x && p.y === y) || (p.kind === "pawn" && (p.x === x || p.y === y))) : clash.group;
+      remove(s, dead.map(p => p.id));
+      log(s, `${bomb ? "Взрыв" : "Размен"} на ${coordinate(x, y)} · уничтожено ${dead.length}.`);
+    }
+    checkEnd(s);
+    if (s.phase === "clashes" && !playableClashes(s).length) endClashes(s);
+    return true;
+  }
+
+  // Archived positions launched before movement (0.17) or carried pawns (0.7).
+  const immediateFlight = s => s.figuresFirst || s.launchFirst;
+
+  function finishActions(s) {
+    if (playableClashes(s).length) s.phase = "clashes";
+    else passTurn(s);
+  }
+
+  function endPawns(s) {
+    if (s.phase !== "pawns") return false;
+    if (s.figuresFirst) finishActions(s);
+    else s.phase = !s.launchFirst && playableClashes(s).length ? "clashes" : "choose";
+    return true;
+  }
+
+  function endClashes(s) {
+    if (s.phase !== "clashes") return false;
+    if (immediateFlight(s)) passTurn(s);
+    else s.phase = "choose"; // Archived 0.7 positions
+    return true;
+  }
+
+  function afterMovement(s) {
+    if (cataclysmDue(s)) {
+      s.phase = "cataclysm";
+      log(s, "Катаклизм · выберите крайнюю вертикаль.");
+    } else {
+      reinforce(s);
+    }
+  }
+
+  const distances = [2, 3];
+  function startsMove(s, distance) {
+    if (s.phase !== "choose" || !distances.includes(distance)) return false;
+    return beginMove(s, distance, false);
+  }
+
+  function beginMove(s, distance, deferred) {
+    s.move = { distance, id: null, visited: [], done: [...(s.move?.done ?? [])] };
+    s.phase = "move";
+    if (!deferred) log(s, `${sides[s.active]} выбирают движение на ${distance} клетки.`);
+    checkMoveDone(s);
+    return true;
+  }
+
+  function movingFigure(s) {
+    if (s.phase !== "choose" && s.phase !== "move") return null;
+    const move = s.move;
+    const remaining = figures(s, s.active).filter(p => !p.frozen && !move?.done.includes(p.id));
+    if (move?.id != null) return remaining.find(p => p.id === move.id);
+    return remaining.find(p => p.kind === "king") ?? remaining[0];
+  }
+
+  function checkMoveDone(s) {
+    if (s.phase === "move" && !movingFigure(s)) {
+      if (immediateFlight(s)) {
+        return afterMovement(s);
+      }
+      // Archived 0.7 positions in tactical tests launched after movement.
+      s.phase = "launch";
+      advanceLaunch(s);
+    }
+  }
+
+  function moveTargets(s, id) {
+    if (s.phase !== "move") return [];
+    const p = movingFigure(s);
+    if (!p || p.id !== id) return [];
+    // A collision on land completes a move, even before the last step.
+    function candidates(x, y, visited) {
+      return directions.map((_, dir) => step(x, y, dir))
+        .filter(([a, b]) => inside(a, b) && !visited.includes(key(a, b)));
+    }
+    function canFinish(x, y, visited) {
+      if (!land(s, x, y)) return false;
+      if (visited.length === s.move.distance || at(s, x, y, id).length) return true;
+      const seen = [...visited, key(x, y)];
+      return candidates(x, y, seen).some(([a, b]) => canFinish(a, b, seen));
+    }
+    const seen = [...s.move.visited, key(p.x, p.y)];
+    const options = candidates(p.x, p.y, seen);
+    const safe = options.filter(([x, y]) => canFinish(x, y, seen));
+    if (safe.length) return safe;
+    const ground = options.filter(([x, y]) => land(s, x, y));
+    return ground.length ? ground : options;
+  }
+
+  function moveFigure(s, id, x, y) {
+    if (!moveTargets(s, id).some(([tx, ty]) => tx === x && ty === y)) return false;
+    const p = piece(s, id);
+    s.move.id = id;
+    s.move.visited.push(key(p.x, p.y));
+    const stop = enter(s, p, x, y);
+    checkEnd(s);
+    if (s.phase === "end") return true;
+    if (stop || s.move.visited.length === s.move.distance) {
+      const canClone = enabled(s, "clone") && p.original && !p.cloned && piece(s, id) && !p.frozen && boardAt(s, x, y) === home(other(p.owner));
+      if (canClone) s.clones.push(p.id);
+      s.move.done.push(id);
+      s.move.id = null;
+      s.move.visited = [];
+      log(s, `${kinds[p.kind]} · ${coordinate(x, y)}.`);
+      checkMoveDone(s);
+    }
+    return true;
+  }
+
+  // Explore legal single steps on copies so previews use the same stopping rules as play.
+  function moveRoutes(s, id) {
+    const routes = new Map();
+    function visit(position, path) {
+      for (const [x, y] of moveTargets(position, id)) {
+        const next = structuredClone({ ...position, log: [] });
+        moveFigure(next, id, x, y);
+        const steps = [...path, [x, y]];
+        if (movingFigure(next)?.id === id) {
+          visit(next, steps);
+          continue;
+        }
+        const previous = routes.get(key(x, y));
+        if (!previous || steps.length < previous.length) routes.set(key(x, y), steps);
+      }
+    }
+    visit(s, []);
+    return routes;
+  }
+
+  function moveTo(s, id, x, y) {
+    if (!inside(x, y)) return false;
+    const steps = moveRoutes(s, id).get(key(x, y));
+    return !!steps && steps.every(([tx, ty]) => moveFigure(s, id, tx, ty));
+  }
+
+  // Early stops can produce the same destination for both cards.
+  function openingRoutes(s) {
+    const choices = new Map();
+    const first = movingFigure(s);
+    if (s.phase !== "choose" || !first) return choices;
+    for (const distance of distances) {
+      const preview = { ...s, log: [] };
+      startsMove(preview, distance);
+      for (const [cell, path] of moveRoutes(preview, first.id)) {
+        if (!choices.has(cell)) choices.set(cell, new Map());
+        choices.get(cell).set(distance, path);
+      }
+    }
+    return choices;
+  }
+
+  function startAt(s, x, y, distance) {
+    if (!inside(x, y)) return false;
+    const options = openingRoutes(s).get(key(x, y));
+    if (!options) return false;
+    // A shared endpoint leaves the card undecided. Use one legal route
+    // for the interrupted figure and keep its completed move for this turn.
+    const deferred = distance == null && options.size > 1;
+    distance ??= options.keys().next().value;
+    const path = options.get(distance);
+    if (!path) return false;
+    const id = movingFigure(s).id;
+    beginMove(s, distance, deferred);
+    const move = s.move;
+    for (const [tx, ty] of path) {
+      if (!moveFigure(s, id, tx, ty)) return false;
+    }
+    if (deferred && s.move === move) {
+      move.distance = null;
+      if (s.phase === "move") s.phase = "choose";
+    }
+    return true;
+  }
+
+  function cloneTargets(s, id) {
+    const p = piece(s, id);
+    if (s.phase !== "reinforce" || !enabled(s, "clone") || !s.clones.includes(id) || !p || p.cloned || p.frozen) return [];
+    return directions.map((_, dir) => step(p.x, p.y, dir)).filter(([x, y]) => land(s, x, y) && !at(s, x, y).length);
+  }
+
+  function clone(s, id, x, y) {
+    if (!cloneTargets(s, id).some(([tx, ty]) => tx === x && ty === y)) return false;
+    const p = piece(s, id);
+    p.cloned = true;
+    s.usedClones[p.owner].push(p.kind);
+    const copy = add(s, p.owner, p.kind, x, y, { original: false });
+    if (s.figuresFirst) s.launchDone.push(copy.id);
+    log(s, `Подкрепление · ${kinds[p.kind]} на ${coordinate(x, y)}.`);
+    if (!s.clones.some(source => cloneTargets(s, source).length)) endTurn(s);
+    return true;
+  }
+
+  function launchOptions(s, id) {
+    const p = piece(s, id);
+    if (!enabled(s, "launch") || s.phase !== "launch" || !p || p.owner !== s.active || p.kind === "pawn" || p.frozen || s.launchDone.includes(id) || at(s, p.x, p.y, id).length) return [];
+    return directions.map((_, dir) => dir).filter(dir => {
+      let point = step(p.x, p.y, dir);
+      while (inside(...point)) {
+        const occupants = at(s, ...point);
+        if (occupants.length) return !occupants.some(q => q.kind === "pawn" && !q.frozen && q.dir === (dir + 2) % 4);
+        point = step(...point, dir);
+      }
+      return true;
+    });
+  }
+
+  function placePawn(s, id, dir) {
+    const p = piece(s, id);
+    s.launchDone.push(id);
+    if (s.cataclysm && enabled(s, "cataclysm")) s.cataclysm.launches++;
+    log(s, `Запуск с ${coordinate(p.x, p.y)} · ${["север", "восток", "юг", "запад"][dir]}.`);
+    if (!immediateFlight(s)) {
+      // Version 0.7 replays keep the pawn on its launcher until the next march.
+      add(s, s.active, "pawn", p.x, p.y, { dir, carrier: p.id });
+      return;
+    }
+    const [x, y] = step(p.x, p.y, dir);
+    const pawn = add(s, s.active, "pawn", x, y, { dir });
+    if (!enter(s, pawn, x, y)) enter(s, pawn, ...step(x, y, dir));
+  }
+
+  function launch(s, id, dir) {
+    if (!launchOptions(s, id).includes(dir)) return false;
+    placePawn(s, id, dir);
+    advanceLaunch(s);
+    return true;
+  }
+
+  function advanceLaunch(s) {
+    // Each shot can freeze another launcher or change its legal directions.
+    while (s.phase === "launch") {
+      const options = figures(s, s.active).map(p => ({ id: p.id, dirs: launchOptions(s, p.id) }));
+      const forced = options.find(item => item.dirs.length === 1);
+      if (forced) {
+        placePawn(s, forced.id, forced.dirs[0]);
+        continue;
+      }
+      if (options.some(item => item.dirs.length)) return;
+      if (immediateFlight(s)) return finishPawnsFlight(s);
+      return reinforce(s);
+    }
+  }
+
+  const launchLimit = 30;
+
+  function cataclysmDue(s) {
+    const c = s.cataclysm;
+    return !!c && enabled(s, "cataclysm") && c.launches >= launchLimit;
+  }
+
+  function cataclysmTargets(s) {
+    if (s.phase !== "cataclysm" || !cataclysmDue(s)) return [];
+    const { left, right } = s.cataclysm;
+    return left === right ? [left] : [left, right];
+  }
+
+  function cataclysm(s, x) {
+    if (!cataclysmTargets(s).includes(x)) return false;
+    const c = s.cataclysm;
+    c.launches %= launchLimit;
+    if (x === c.left) c.left++;
+    else c.right--;
+    for (const row of s.board) row[x] = ".";
+    const fallen = s.pieces.filter(p => p.x === x && p.kind !== "pawn");
+    remove(s, fallen.map(p => p.id));
+    log(s, `Катаклизм · вертикаль ${letters[x]} обрушилась. Погибло фигур: ${fallen.length}.`);
+    checkEnd(s);
+    if (s.phase !== "end") reinforce(s);
+    return true;
+  }
+
+  function reinforce(s) {
+    s.phase = "reinforce";
+    if (!s.clones.some(id => cloneTargets(s, id).length)) endTurn(s);
+  }
+
+  function endTurn(s) {
+    if (s.phase !== "reinforce") return false;
+    if (s.figuresFirst) beginPawns(s);
+    else if (s.launchFirst) finishActions(s);
+    else passTurn(s);
+    return true;
+  }
+
+  function passTurn(s) {
+    nextSide(s);
+    beginTurn(s);
+  }
+
+  function nextSide(s) {
+    capture(s);
+    s.active = other(s.active);
+    s.turn++;
+    s.launchDone = [];
+    s.clones = [];
+    s.move = null;
+    s.maneuverDirection = null;
+    s.turnedPawns = [];
+  }
+
+  function beginTurn(s) {
+    log(s, `Ход ${s.turn}. ${sides[s.active]}.`);
+    if (s.figuresFirst) s.phase = "choose";
+    else if (s.launchFirst && enabled(s, "launch")) beginPawns(s);
+    else marchOrSkip(s);
+  }
+
+  function beginPawns(s) {
+    if (!enabled(s, "launch")) return finishActions(s);
+    march(s);
+    s.phase = "launch";
+    advanceLaunch(s);
+  }
+
+  function marchOrSkip(s) {
+    s.phase = pawns(s, s.active).length ? "air" : !s.launchFirst && playableClashes(s).length ? "clashes" : "choose";
+    if (s.phase === "air") air(s);
+  }
+
+  // Project known pawns through the march of the requested turn.
+  function forecastPawns(s, turns) {
+    const future = structuredClone(s);
+    if (turns > 0 && s.figuresFirst && enabled(s, "march") &&
+        ["choose", "move", "cataclysm", "reinforce"].includes(s.phase)) march(future);
+    for (let i = 0; i < turns; i++) {
+      nextSide(future);
+      if (future.figuresFirst) {
+        if (enabled(future, "march")) march(future);
+        future.phase = "pawns";
+      } else marchOrSkip(future);
+    }
+    return future;
+  }
+
+  return { immediateFlight, fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
+    create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
+    splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
+    cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, launchOptions, launch, endTurn };
+})();
+
+if (typeof module !== "undefined") module.exports = ChessRules;
+
+function createChessBoard(canvas, onCell, onLaunch) {
+  const R = ChessRules;
+  const ctx = canvas.getContext("2d");
+  let state, view = {}, hover = null, keyboard = null, layout;
+  let pieceHits = [];
+  let rotation = 0;
+  const arrowLayer = document.getElementById("launch-arrows");
+  const launchLabels = ["Север", "Восток", "Юг", "Запад"];
+
+  const palette = [
+    { light: "#ffffff", middle: "#f2f1e9", dark: "#a6acb4", shadow: "#283039", edge: "#404653" },
+    { light: "#575e68", middle: "#20242b", dark: "#06080c", shadow: "#050609", edge: "#c5ccd3" }
+  ];
+  const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
+  const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+
+  function toCamera(x, y) {
+    switch (rotation) {
+      case 1: return [R.height - y, x];
+      case 2: return [R.width - x, R.height - y];
+      case 3: return [y, R.width - x];
+      default: return [x, y];
+    }
+  }
+
+  function toBoard(x, y) {
+    switch (rotation) {
+      case 1: return [y, R.height - x];
+      case 2: return [R.width - x, R.height - y];
+      case 3: return [R.width - y, x];
+      default: return [x, y];
+    }
+  }
+
+  function projectView(x, y, z = 0) {
+    return [layout.x + x * layout.unit, layout.y + y * layout.rowHeight - z * layout.unit];
+  }
+
+  function project(x, y, z = 0) {
+    return projectView(...toCamera(x, y), z);
+  }
+
+  const toCameraCell = (x, y) => toCamera(x + .5, y + .5).map(Math.floor);
+  const toBoardCell = (x, y) => toBoard(x + .5, y + .5).map(Math.floor);
+
+  function polygon(points, color, line, width = 1) {
+    ctx.beginPath();
+    points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
+    if (color) { ctx.fillStyle = color; ctx.fill(); }
+    if (line) { ctx.strokeStyle = line; ctx.lineWidth = width; ctx.stroke(); }
+  }
+
+  function circle(x, y, rx, ry, color, stroke) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+
+  function noise(x, y) {
+    const seed = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return seed - Math.floor(seed);
+  }
+
+  function cloud(x, y, rx, ry, bright) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(rx, ry);
+    const glow = ctx.createRadialGradient(0, 0, 0.03, 0, 0, 1);
+    glow.addColorStop(0, `rgba(199,226,228,${bright})`);
+    glow.addColorStop(.38, `rgba(178,215,221,${bright * .6})`);
+    glow.addColorStop(1, "rgba(157,205,216,0)");
+    circle(0, 0, 1, 1, glow);
+    ctx.restore();
+  }
+
+  function backdrop() {
+    const { w, h } = layout;
+    const gradient = ctx.createLinearGradient(0, 0, w * .55, h);
+    gradient.addColorStop(0, "#385978");
+    gradient.addColorStop(.35, "#304b69");
+    gradient.addColorStop(.75, "#1c3656");
+    gradient.addColorStop(1, "#101a30");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 38; i++) {
+      const x = w * (noise(i, 2) * 1.2 - .1), y = h * noise(i, 8);
+      cloud(x, y, w * (.12 + noise(i, 1) * .22), h * (.042 + noise(i, 5) * .10), .08 + noise(i, 7) * .16);
+    }
+    const vignette = ctx.createRadialGradient(w * .47, h * .38, h * .13, w * .48, h * .43, Math.max(w, h) * .65);
+    vignette.addColorStop(0, "rgba(15,35,48,0)");
+    vignette.addColorStop(1, "rgba(11,24,39,.63)");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 105; i++) {
+      const x = w * noise(i, 21), y = h * noise(i, 12);
+      circle(x, y, .65 + noise(i, 23), .65, i % 4 ? "#b3cfce25" : "#efd4ab49");
+    }
+  }
+
+  function cellTop(x, y, margin = 0, projection = project) {
+    const a = x + margin, b = y + margin, c = x + 1 - margin, d = y + 1 - margin;
+    return [projection(a, b), projection(c, b), projection(c, d), projection(a, d)];
+  }
+
+  function terrain(x, y) {
+    const type = state.board[y][x];
+    const [cx, cy] = toCameraCell(x, y);
+    const top = cellTop(cx, cy, .017, projectView);
+    if (type === ".") {
+      polygon(top, "#10243ed4", "#98bee72e", .8);
+      return;
+    }
+    const u = layout.unit;
+    const depth = u * .2;
+    const [a, b, c, d] = top;
+    const [,, belowC, belowD] = top.map(([sx, sy]) => [sx, sy + depth]);
+    if (!R.land(state, ...toBoardCell(cx, cy + 1))) {
+      polygon([d, c, belowC, belowD], "#1b4848", "#0f2834");
+      polygon([d, c, [c[0], c[1] + depth * .23], [d[0], d[1] + depth * .27]], "#397567");
+      for (let i = 0; i < 4; i++) {
+        const k = .06 + i * .235;
+        const qx = d[0] + (c[0] - d[0]) * k, qy = d[1] + (c[1] - d[1]) * k;
+        polygon([[qx, qy + depth * .3], [qx + u * .13, qy + depth * .49], [qx + u * .045, qy + depth * .91]], i % 2 ? "#285754" : "#17383e");
+      }
+    }
+    const colorIndex = Math.floor(noise(x + 11, y + 19) * grass.length);
+    const surface = ctx.createLinearGradient(...a, ...d);
+    surface.addColorStop(0, grass[colorIndex]);
+    surface.addColorStop(1, grass[(colorIndex + 2) % grass.length]);
+    polygon(top, surface, "#193e43", 1);
+    line(a, b, "#d5ffe454", 1.4);
+    line(d, c, "#17494175", 1.6);
+    if (type === "A" || type === "B") {
+      const row = type === "A" ? y + .14 : y + .86;
+      const start = project(x + .13, row), end = project(x + .87, row);
+      const thickness = Math.max(3, layout.rowHeight * .11);
+      line(start, end, type === "A" ? "#b4d2cb" : "#345450", thickness + 2);
+      line(start, end, type === "A" ? "#10151e" : "#fffef3", thickness);
+    }
+  }
+
+  function tint(x, y, color, edge, width = 1.6) {
+    polygon(cellTop(x, y, .045), color, edge, width);
+  }
+
+  function line(a, b, color, width, dashed = false) {
+    ctx.beginPath();
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.setLineDash(dashed ? [3, 5] : []);
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // The head leads the flight. Keep lighting and shadow fixed in screen space.
+  function flyingPawn(p, x, y, scale) {
+    const c = palette[p.owner];
+    const dir = (p.dir + rotation) % 4;
+    const horizontal = dir % 2;
+    const u = layout.unit * scale;
+    const length = horizontal ? u : Math.min(u, layout.rowHeight * 1.68 * scale);
+    const r = u * .118;
+    circle(x + u * .035, y + u * .095, u * (horizontal ? .31 : .19), u * .103, "#06111d65");
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(dir * Math.PI / 2);
+    const width = u * .17;
+    const fill = ctx.createLinearGradient(-width, 0, width, 0);
+    fill.addColorStop(0, c.dark);
+    fill.addColorStop(.33, c.middle);
+    fill.addColorStop(.56, c.light);
+    fill.addColorStop(1, c.dark);
+    const foot = length * .22;
+    circle(0, foot + .025 * u, width, u * .047, c.dark, c.edge);
+    circle(0, foot, width, u * .045, fill, c.edge);
+    ctx.beginPath();
+    ctx.moveTo(-width * .84, foot);
+    ctx.quadraticCurveTo(-u * .048, u * .08, -u * .061, -u * .06);
+    ctx.lineTo(u * .061, -u * .06);
+    ctx.quadraticCurveTo(u * .048, u * .08, width * .84, foot);
+    ctx.quadraticCurveTo(0, foot + .045 * u, -width * .84, foot);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = c.edge;
+    ctx.lineWidth = .85;
+    ctx.stroke();
+    circle(0, -u * .052, u * .112, u * .034, fill, c.edge);
+    ctx.restore();
+    const [dx, dy] = R.directions[dir];
+    const hx = x + dx * length * .166, hy = y + dy * length * .166;
+    const head = ctx.createRadialGradient(hx - r * .38, hy - r * .4, 0, hx, hy, r);
+    head.addColorStop(0, c.light);
+    head.addColorStop(.68, c.middle);
+    head.addColorStop(1, c.dark);
+    circle(hx, hy, r, r, head, c.edge);
+    circle(hx - .35 * r, hy - .4 * r, .18 * r, .13 * r, "#ffffff91");
+  }
+
+  function body(p, x, y, scale) {
+    const u = layout.unit * scale;
+    const c = palette[p.owner];
+    const base = .25 * u;
+    // Keep the crown inside the sky margin even on tall screens.
+    const tall = .53 * u;
+    const fill = ctx.createLinearGradient(x - base, y, x + base, y);
+    fill.addColorStop(0, c.dark);
+    fill.addColorStop(.38, c.middle);
+    fill.addColorStop(.62, c.light);
+    fill.addColorStop(1, c.dark);
+    circle(x + u * .07, y + u * .055, base * 1.48, base * .45, "#0a1a1b77");
+    circle(x, y, base, base * .33, c.shadow);
+    circle(x, y - .055 * u, base, base * .34, fill, c.edge);
+    polygon([[x - base * .76, y - .07 * u], [x - base * .46, y - tall * .69], [x + base * .46, y - tall * .69], [x + base * .76, y - .07 * u]], fill, c.edge, .8);
+    circle(x, y - .13 * u, base * .74, base * .24, fill);
+    circle(x, y - tall * .66, base * .68, base * .24, fill, c.edge);
+    if (p.kind === "rook") {
+      const top = y - tall * .9;
+      polygon([[x - base * .78, top - u * .095], [x - base * .39, top - u * .095], [x - base * .39, top - u * .025],
+        [x - base * .13, top - u * .025], [x - base * .13, top - u * .12], [x + base * .17, top - u * .12],
+        [x + base * .17, top - u * .025], [x + base * .42, top - u * .025], [x + base * .42, top - u * .095],
+        [x + base * .77, top - u * .095], [x + base * .77, top + u * .114], [x - base * .77, top + u * .114]], fill, c.edge);
+    } else {
+      const top = y - tall;
+      polygon([[x - base * .65, top - u * .035], [x - base * .43, top + u * .15], [x + base * .43, top + u * .15],
+        [x + base * .65, top - u * .035], [x + base * .23, top + u * .018], [x, top - u * .08], [x - base * .23, top + u * .018]], fill, c.edge);
+      ctx.fillStyle = p.owner === 1 ? c.edge : c.light;
+      ctx.fillRect(x - u * .025, top - u * .18, u * .05, u * .13);
+      ctx.fillRect(x - u * .074, top - u * .145, u * .148, u * .039);
+    }
+  }
+
+  function drawMarkers() {
+    const radius = Math.max(3, layout.rowHeight * .13);
+    for (const [x, y] of view.targets) {
+      const [px, py] = project(x + .5, y + .5);
+      if (view.opening) {
+        const options = view.opening.get(R.key(x, y));
+        const occupied = R.at(state, x, y).length > 0;
+        const r = Math.max(7, Math.min(13, layout.rowHeight * .32));
+        const cx = occupied ? px - layout.unit * .24 : px;
+        const cy = occupied ? py + layout.rowHeight * .15 : py;
+        const label = [...options.keys()].join("/");
+        ctx.save();
+        circle(cx, cy, options.size > 1 ? r * 1.35 : r, r, occupied || !R.land(state, x, y) ? "#ff957d" : "#ffd166", "#362917");
+        ctx.fillStyle = "#182532";
+        ctx.font = `bold ${Math.round(r * (options.size > 1 ? 1 : 1.35))}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, cx, cy);
+        ctx.restore();
+      } else if (!R.land(state, x, y)) {
+        ctx.save();
+        ctx.fillStyle = "#ffb08d";
+        ctx.font = `bold ${Math.max(14, radius * 4)}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("×", px, py);
+        ctx.restore();
+      } else if (!R.at(state, x, y).length) {
+        circle(px, py, radius + 1.5, radius + 1.5, "#362917");
+        circle(px, py, radius, radius, "#ffd166");
+        circle(px, py, radius * .53, radius * .53, "#463722");
+      }
+    }
+  }
+
+  function drawRoutes(cursor) {
+    const radius = Math.max(3, layout.rowHeight * .13);
+    const route = cursor && view.routes.get(R.key(...cursor));
+    if (!route) return;
+    const origin = view.selected;
+    const centers = route.map(([x, y]) => project(x + .5, y + .5));
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(...project(origin.x + .5, origin.y + .5));
+    for (const point of centers) ctx.lineTo(...point);
+    ctx.strokeStyle = "#172a37";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = "#ffe4a8";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    for (const point of centers.slice(0, -1)) circle(...point, radius, radius, "#ffe4a8", "#172a37");
+    ctx.restore();
+  }
+
+  function drawTiles() {
+    for (let x = 0; x < R.width; x += 4) for (let y = 0; y < R.height; y += 4) {
+      const corners = [[x, y], [x + 4, y], [x + 4, y + 4], [x, y + 4]].map(c => project(...c));
+      if (!R.hasFigureOnTile(state, { x, y })) {
+        polygon(corners, "#08152950");
+        continue;
+      }
+      const [cx, cy] = project(x + 2, y + 2);
+      const inset = corners.map(([u, v]) => [u + Math.sign(cx - u) * 3, v + Math.sign(cy - v) * 3]);
+      polygon(inset, "#58ffda12", "#103e44", 4);
+      polygon(inset, null, "#68ffe0", 2);
+    }
+  }
+
+  // Each destination can belong to two opposite assignments. Use the same
+  // screen-space slots for drawing and clicks, including after camera rotation.
+  function splitSlots({ item, options }) {
+    const cells = new Map();
+    for (const option of options) {
+      [option.a, option.b].forEach((cell, i) => {
+        if (!R.inside(...cell)) return;
+        const key = R.key(...cell);
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push({ cell, piece: item.group[i], option });
+      });
+    }
+    return [...cells.values()].flatMap(entries => entries.map((entry, i) => {
+      const [x, y] = entry.cell;
+      const [cx, cy] = project(x + .5, y + .5);
+      const width = layout.unit / entries.length;
+      return { ...entry, x: cx + (i - (entries.length - 1) / 2) * width, y: cy, width };
+    }));
+  }
+
+  let hoveredPair = null;
+  function splitAt(event) {
+    if (!view.split) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.x, y = event.clientY - rect.y;
+    return splitSlots(view.split).find(slot =>
+      Math.abs(x - slot.x) <= slot.width / 2 && Math.abs(y - slot.y) <= layout.rowHeight / 2
+    )?.option || null;
+  }
+
+  function drawSplit(split) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const { piece, option, cell, x, y, width } of splitSlots(split)) {
+      const size = Math.min(width, layout.rowHeight) * .9;
+      const active = option === hoveredPair;
+      const falls = piece.kind !== "pawn" && !R.land(state, ...cell);
+      const color = option.color;
+      ctx.beginPath();
+      ctx.roundRect(x - size / 2, y - size / 2, size, size, size * .2);
+      ctx.fillStyle = falls ? "#692637" : active ? "#354f62" : "#102336";
+      ctx.fill();
+      ctx.strokeStyle = active ? "#ffffff" : color;
+      ctx.lineWidth = active ? 3 : 1.6;
+      ctx.stroke();
+      const scale = size / layout.unit;
+      if (piece.kind === "pawn") flyingPawn(piece, x, y, scale * 1.42);
+      else body(piece, x, y + size * .31, scale);
+      const r = size * .21;
+      const nx = x - size * .34, ny = y - size * .34;
+      circle(nx, ny, r, r, color, "#102336");
+      ctx.fillStyle = "#102336";
+      ctx.font = `bold ${Math.max(8, r * 1.55)}px system-ui`;
+      ctx.fillText(option.number, nx, ny);
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    if (!state || !layout) return;
+    const { unit: u } = layout;
+    backdrop();
+    // Draw the sky first so the front faces of floating tiles stay visible.
+    for (const solid of [false, true]) {
+      for (let y = 0; y < layout.rows; y++) for (let x = 0; x < layout.columns; x++) {
+        const cell = toBoardCell(x, y);
+        if (R.land(state, ...cell) === solid) terrain(...cell);
+      }
+    }
+
+    const drawBoundary = (a, b) => {
+      line(a, b, "#182f3bd9", 3.2);
+      line(a, b, "#c2d5e0bb", 1.2, true);
+    };
+    for (const x of [0, 4, 8]) drawBoundary(project(x, 0), project(x, 12));
+    for (const y of [0, 4, 8, 12]) drawBoundary(project(0, y), project(8, y));
+    if (view.showTiles) drawTiles();
+    for (const [x, y] of view.targets || []) {
+      if (!view.routes || R.land(state, x, y)) {
+        tint(x, y, "#ffd16640", "#392b18", 3.6);
+        tint(x, y, null, "#ffd166", 2);
+      }
+    }
+    for (const [x, y] of view.danger || []) {
+      if (!view.routes || R.land(state, x, y)) tint(x, y, "#ff795f85", "#ff957d", 2.5);
+    }
+    for (const [x, y] of view.marked || []) tint(x, y, "#b3f1ed88", "#e4fffa");
+    if (view.forecast) {
+      for (const p of state.pieces) {
+        if (p.kind === "pawn" && !p.frozen) tint(p.x, p.y, "#ffd16640", "#ffd166", 2);
+      }
+    }
+    const collisions = state.phase === "clashes" && !view.forecast ? R.playableClashes(state) : [];
+    for (const item of collisions) tint(item.x, item.y, "#ff795f85", "#ff957d", 2.5);
+    const cursor = hover || keyboard;
+    for (const x of R.cataclysmTargets(state)) {
+      const focused = cursor?.[0] === x;
+      for (let y = 0; y < R.height; y++) {
+        tint(x, y, focused ? "#ff4a24aa" : "#c82d2366", focused ? "#ffe39b" : "#ff9271", focused ? 3 : 1.5);
+      }
+    }
+    if (cursor) tint(...cursor, "#def0d62b", "#e4f0dbab");
+
+    if (view.selected) {
+      const { x, y, dir } = view.selected;
+      tint(x, y, "#ffd16652", "#392b18");
+      const corners = cellTop(x, y, .06);
+      corners.forEach(([px, py], i) => {
+        const dx = (i === 0 || i === 3 ? 1 : -1) * u * .18;
+        const dy = (i < 2 ? 1 : -1) * layout.rowHeight * .26;
+        line([px, py], [px + dx, py], "#ffe390", 3);
+        line([px, py], [px, py + dy], "#ffe390", 3);
+      });
+      if (dir != null) {
+        const [dx, dy] = R.directions[dir];
+        for (let i = 1; i < 3 && R.inside(x + dx * i, y + dy * i); i++) tint(x + dx * i, y + dy * i, "#c2e9db39", "#bee4d29a");
+      }
+    }
+    if (view.routes) drawRoutes(cursor);
+    const pieces = [...state.pieces].sort((a, b) => project(a.x, a.y)[1] - project(b.x, b.y)[1] || Number(a.kind === "pawn") - Number(b.kind === "pawn"));
+    pieceHits = [];
+    for (const p of pieces) {
+      const stack = R.at(state, p.x, p.y);
+      const offset = stack.length > 1 ? (stack.findIndex(item => item.id === p.id) - (stack.length - 1) / 2) * Math.min(.4, .8 / stack.length) : 0;
+      const [file, rank] = toCameraCell(p.x, p.y);
+      const [cx, cy] = toBoard(file + .5 + offset, rank + .5);
+      const [px, py] = project(cx, cy);
+      if (p.kind === "pawn") {
+        const scale = stack.length > 1 ? .65 : (p.dir + rotation) % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
+        flyingPawn(p, px, py, scale);
+      } else {
+        const scale = stack.length > 1 ? .79 : 1;
+        body(p, px, py, scale);
+        pieceHits.push({ position: [p.x, p.y], px, py, radius: u * scale * .19, height: u * scale * .71 });
+      }
+    }
+
+    if (view.routes) drawMarkers();
+    const danger = [...collisions.map(p => [p.x, p.y]), ...(view.danger || [])];
+    for (const [x, y] of danger) {
+      if (!R.land(state, x, y)) continue;
+      const [cx, cy] = toCameraCell(x, y);
+      const [px, py] = projectView(cx + .82, cy + .25);
+      const r = Math.max(3, layout.rowHeight * .14);
+      polygon([[px, py-r], [px+r, py], [px, py+r], [px-r, py]], "#ff795f", "#562331", 1.4);
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (view.split) drawSplit(view.split);
+    ctx.font = `700 ${Math.max(9, u * .21)}px system-ui`;
+    ctx.fillStyle = "#dce9f3de";
+    const label = ([x, y], numeric) => numeric ? String(y + 1) : "ABCDEFGH"[x];
+    const sideways = rotation % 2 === 1;
+    for (let x = 0; x < layout.columns; x++) {
+      const [px, py] = projectView(x + .5, layout.rows);
+      ctx.fillText(label(toBoardCell(x, 0), sideways), px, py + u * .2 + 11);
+    }
+    for (let y = 0; y < layout.rows; y++) {
+      const [px, py] = projectView(0, y + .5);
+      ctx.fillText(label(toBoardCell(0, y), !sideways), px - Math.max(13, u * .33), py);
+    }
+  }
+
+  function renderBoardArrows() {
+    arrowLayer.hidden = !view.launch && !view.maneuver;
+    arrowLayer.replaceChildren();
+    if (!layout) return;
+    if (view.maneuver) {
+      const { pieces, directions, turn } = view.maneuver;
+      const size = Math.min(26, layout.unit * .32, layout.rowHeight * .78);
+      for (const piece of pieces) {
+        const [x, y] = project(piece.x + .5, piece.y + .5);
+        for (const dir of directions) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "maneuver-arrow";
+          button.title = `Повернуть пешку ${R.coordinate(piece.x, piece.y)} ${dir < 0 ? "влево" : "вправо"}`;
+          button.setAttribute("aria-label", button.title);
+          button.style.left = `${x + dir * (layout.unit - size - 2) / 2}px`;
+          button.style.top = `${y - layout.rowHeight * .43}px`;
+          button.style.setProperty("--size", `${size}px`);
+          button.textContent = dir < 0 ? "↶" : "↷";
+          button.addEventListener("click", () => turn(piece.id, dir));
+          arrowLayer.append(button);
+        }
+      }
+      return;
+    }
+    if (!view.launch) return;
+    const { piece, options } = view.launch;
+    const center = project(piece.x + .5, piece.y + .5);
+    for (const dir of options) {
+      const [dx, dy] = R.directions[dir];
+      const along = project(piece.x + .5 + dx, piece.y + .5 + dy);
+      const angle = Math.atan2(along[1] - center[1], along[0] - center[0]);
+      const radius = Math.max(34, layout.unit * .69);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "launch-arrow";
+      button.title = `Запустить пешку · ${launchLabels[dir]}`;
+      button.setAttribute("aria-label", button.title);
+      button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;
+      button.style.top = `${clamp(center[1] + Math.sin(angle) * radius, 21, layout.h - 21)}px`;
+      button.style.setProperty("--angle", `${angle + Math.PI / 2}rad`);
+      const icon = document.createElement("span");
+      icon.textContent = "↑";
+      icon.setAttribute("aria-hidden", "true");
+      button.append(icon);
+      button.addEventListener("click", () => onLaunch(piece.id, dir));
+      arrowLayer.append(button);
+    }
+  }
+
+  function resize() {
+    const { width: w, height: h } = canvas.getBoundingClientRect();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * pixelRatio);
+    canvas.height = Math.round(h * pixelRatio);
+    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    const columns = rotation % 2 ? R.height : R.width;
+    const rows = rotation % 2 ? R.width : R.height;
+    // Leave room for the camera controls above and the coordinates and key below.
+    const maxWidth = columns * (h - 100) / (rows * .58 + .2);
+    const top = Math.max((w - maxWidth) / 2 < 100 ? 56 : 40, Math.ceil(maxWidth / columns * .42 + 7));
+    const available = h - top - 60;
+    const unit = Math.min((w - 56) / columns, available / (rows * .58 + .2));
+    const rowHeight = Math.min(unit * .86, (available - unit * .2) / rows);
+    layout = { w, h, unit, rowHeight, columns, rows,
+      x: (w - columns * unit) / 2, y: top + (available - rows * rowHeight - unit * .2) / 2 };
+    draw();
+    renderBoardArrows();
+  }
+
+  function hit(event) {
+    const rect = canvas.getBoundingClientRect();
+    const px = event.clientX - rect.x, py = event.clientY - rect.y;
+    const x = (px - layout.x) / layout.unit;
+    const y = (py - layout.y) / layout.rowHeight;
+    const position = toBoard(x, y).map(Math.floor);
+    if ((view.split || view.opening?.has(R.key(...position))) && R.inside(...position)) return position;
+    const center = project(position[0] + .5, position[1] + .5);
+    if (R.inside(...position) && Math.hypot(center[0] - px, center[1] - py) < layout.unit * .17) return position;
+    const figureHit = pieceHits.findLast(piece => Math.abs(px - piece.px) <= piece.radius && py <= piece.py && py >= piece.py - piece.height);
+    if (figureHit) return figureHit.position;
+    return R.inside(...position) ? position : null;
+  }
+
+  function showCoordinate() {
+    const current = hover || keyboard;
+    document.getElementById("coordinate").textContent = current ? R.coordinate(...current) : "";
+  }
+
+  canvas.addEventListener("pointermove", event => {
+    const next = hit(event);
+    const pair = splitAt(event);
+    if (String(next) === String(hover) && pair === hoveredPair) return;
+    hoveredPair = pair;
+    hover = next;
+    canvas.style.cursor = hover ? "pointer" : "default";
+    showCoordinate();
+    draw();
+  });
+  canvas.addEventListener("pointerleave", () => { hoveredPair = null; hover = null; showCoordinate(); draw(); });
+  canvas.addEventListener("click", event => {
+    const pair = splitAt(event);
+    if (pair) return view.split.play(pair.dir);
+    const position = hit(event);
+    if (position) onCell(...position);
+  });
+  canvas.addEventListener("blur", () => { keyboard = null; showCoordinate(); draw(); });
+  canvas.addEventListener("keydown", event => {
+    const dir = ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"].indexOf(event.key);
+    if (dir < 0 && !["Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    if (dir >= 0 && view.launch) {
+      const boardDirection = (dir - rotation + 4) % 4;
+      if (view.launch.options.includes(boardDirection)) onLaunch(view.launch.piece.id, boardDirection);
+      return;
+    }
+    keyboard ||= [3, 5];
+    hover = null;
+    if (dir < 0) {
+      const pair = view.split?.options.find(o => o.a[0] === keyboard[0] && o.a[1] === keyboard[1]);
+      if (pair) view.split.play(pair.dir);
+      else onCell(...keyboard);
+    }
+    else {
+      const [x, y] = toCameraCell(...keyboard);
+      const [dx, dy] = R.directions[dir];
+      keyboard = toBoardCell(clamp(x + dx, 0, layout.columns - 1), clamp(y + dy, 0, layout.rows - 1));
+      draw();
+    }
+    showCoordinate();
+  });
+  function rotate(step) {
+    rotation = (rotation + step + 4) % 4;
+    document.getElementById("controls").style.setProperty("--camera", rotation * 90 + "deg");
+    hoveredPair = null;
+    hover = null;
+    showCoordinate();
+    resize();
+  }
+  document.getElementById("rotate-left").addEventListener("click", () => rotate(-1));
+  document.getElementById("rotate-right").addEventListener("click", () => rotate(1));
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  return (next, highlights) => { state = next; view = highlights; draw(); renderBoardArrows(); };
+}
+
+const game={"draft":[["place","king",0,0],["place","rook",7,0],["place","king",1,11],["place","rook",6,11]],"moves":[{"turn":1,"active":0,"actions":[["startsMove",3],["moveTo",3,3,10],["moveTo",4,5,9],["launch",3,0],["launch",4,0],["endPawns"]],"comment":"Занимаю D9 и F8, чтобы преградить чёрным выход в нижнюю половину."},{"turn":2,"active":1,"actions":[["startsMove",3],["moveTo",1,1,2],["moveTo",2,7,3],["launch",1,2],["launch",2,2]],"comment":"Простреливаю оба фланга и готовлю переход ладьи на пятую горизонталь."},{"turn":3,"active":0,"actions":[["startsMove",2],["moveTo",3,4,9],["moveTo",4,5,7],["launch",3,0],["endPawns"],["resolve",5,7,3],["resolve",4,7,0]],"comment":"Двумя разлётами вывожу ладью на E7. Чёрные пока не успевают выстрелить с E5."},{"turn":4,"active":1,"actions":[["startsMove",2],["moveTo",1,2,1],["moveTo",2,6,2],["launch",1,1],["launch",2,3],["maneuver",[11],-1],["endPawns"]],"comment":"Поворачиваю пешку E3 к центру. На следующем марше она накроет E4 и E5."},{"turn":5,"active":0,"actions":[["startsMove",2],["moveTo",3,3,8],["moveTo",4,3,6],["launch",3,3],["endPawns"],["resolve",3,6,3]],"comment":"Увожу ладью к C7 и перехватываю пешку на B9, чтобы открыть королю левый проход."},{"turn":6,"active":1,"actions":[["startsMove",2],["moveTo",1,1,0],["moveTo",2,4,2],["launch",1,2],["maneuver",[10],1],["endPawns"],["resolve",1,8,0],["resolve",4,2,2]],"comment":"Закрываю B3 от прорыва ладьи и собираю пару на E5 для разлёта при входе на тайл. Пешка уже на E3, поэтому выдвигаю ладью на E4 через разлёт и перекрываю G."},{"turn":7,"active":0,"actions":[["startsMove",2],["moveTo",3,3,10],["moveTo",4,1,7],["launch",3,0],["launch",4,1],["maneuver",[15],-1],["endPawns"]],"comment":"Беру под контроль вертикаль D двумя пешками. На B8 ладья вне досягаемости выстрела с B4."},{"turn":8,"active":1,"actions":[["startsMove",2],["moveTo",1,2,1],["moveTo",2,4,5],["launch",1,2],["launch",2,2],["endPawns"],["resolve",4,6,0],["resolve",6,3,0]],"comment":"Взрываю затор на E7. Пешки B5 и C4 сужают выбор белой ладьи."},{"turn":9,"active":0,"actions":[["startsMove",2],["moveTo",3,4,11],["moveTo",4,2,6],["launch",3,0],["launch",4,3],["maneuver",[19],1],["endPawns"]],"comment":"Прикрываю ладью на C7 пешкой D7. Король с E12 посылает заслон к E8."},{"turn":10,"active":1,"actions":[["startsMove",2],["moveTo",1,1,2],["moveTo",2,5,4],["launch",1,2],["launch",2,3]],"comment":"На B7 белую ладью ждёт размен, на D7 придётся разлетаться. Занимаю D5 для встречи с белыми пешками."},{"turn":11,"active":0,"actions":[["startsMove",3],["moveTo",3,5,9],["moveTo",4,3,6],["launch",3,0],["endPawns"],["resolve",3,4,0],["endClashes"]],"comment":"Оставляю ладью в паре на D7. На C7 её ловит пешка, на E7 грозит запуск, а за взрыв с E7 можно ответить пешкой E8."},{"turn":12,"active":1,"actions":[["startsMove",2],["moveTo",1,1,4],["moveTo",2,7,4],["launch",2,2],["endPawns"],["resolve",1,4,2],["resolve",3,6,0]],"comment":"Вхожу королём на тайл через свою пешку B5. Разлётом сбрасываю чужую ладью на D6, а короля вывожу на B6."},{"turn":13,"active":0,"actions":[["startsMove",2],["moveTo",3,5,7],["endPawns"],["resolve",5,7,3]],"comment":"Использую свою пешку как ступеньку к E8. Рассчитываю пройти за пешкой E6 к чужому старту. Сохраняю северное направление пешки E6."},{"turn":14,"active":1,"actions":[["startsMove",2],["moveTo",1,0,4],["moveTo",2,5,4],["launch",1,1],["launch",2,2],["maneuver",[24],1],["endPawns"]],"comment":"Перекрываю пешками выходы через C7 и F8. На E6 у белых своя пешка, она помешает запуску."},{"turn":15,"active":0,"actions":[["startsMove",3],["moveTo",3,5,9],["launch",3,1],["endPawns"]],"comment":"Ухожу за второй шаг пешки F7 на F10. На H10 перехватываю чёрную пешку."},{"turn":16,"active":1,"actions":[["startsMove",3],["moveTo",1,1,5],["moveTo",2,4,6],["launch",2,2],["endPawns"],["resolve",1,5,2],["resolve",7,9,0]],"comment":"Захожу на B7 через свою пешку и простреливаю E10. У белого короля останется мало выходов в центр."},{"turn":17,"active":0,"actions":[["startsMove",2],["moveTo",3,3,9],["launch",3,0]],"comment":"На D10 обе чёрные вертикали проходят мимо. Пешкой D8 закрываю ладье вход на D7."},{"turn":18,"active":1,"actions":[["startsMove",2],["moveTo",1,0,7],["moveTo",2,4,4],["launch",1,1],["launch",2,2],["endPawns"]],"comment":"Ставлю пешку на C8 поперёк прохода, а на C9 запираю прямой путь к королю."},{"turn":19,"active":0,"actions":[["startsMove",3],["moveTo",3,5,8],["launch",3,0]],"comment":"Пробую прорваться через F9. Пешка F7 сдержит ладью на пятом ряду."},{"turn":20,"active":1,"actions":[["startsMove",3],["moveTo",1,2,8],["moveTo",2,7,4],["launch",2,2],["endPawns"],["resolve",2,8,3],["resolve",1,8,0],["resolve",4,7,1]],"comment":"Возвращаю короля на B8 двумя разлётами. На F8 ставлю преграду, на D9 оставляю угрозу коридору D10–D11."},{"turn":21,"active":0,"actions":[["startsMove",2],["moveTo",3,4,9],["launch",3,0]],"comment":"Увожу короля на E10 рядом с траекторией D9. Стреляю на E8, чтобы прикрыть выход в центр."},{"turn":22,"active":1,"actions":[["startsMove",2],["moveTo",1,2,8],["moveTo",2,7,2],["launch",1,2],["launch",2,2],["maneuver",[24],-1],["maneuver",[30],-1],["endPawns"]],"comment":"Поворачиваю пешки на D10 и D11 к правому краю. Королю придётся уйти из-под двойного прострела."},{"turn":23,"active":0,"actions":[["startsMove",3],["moveTo",3,5,7],["launch",3,1],["endPawns"],["resolve",7,7,0]],"comment":"Прорываюсь на F8 и взрываю пару H8, чтобы освободить правую вертикаль."},{"turn":24,"active":1,"actions":[["startsMove",3],["moveTo",1,0,7],["moveTo",2,6,4],["launch",1,1],["launch",2,2],["endPawns"]],"comment":"Ставлю ладью на G5, откуда можно выйти на E5 или H6. Пешка C8 отрежет обратную дорогу через E8."},{"turn":25,"active":0,"actions":[["startsMove",3],["moveTo",3,3,6],["launch",3,3],["endPawns"]],"comment":"Ставлю пешку на B7, чтобы король с A8 не мог выстрелить оттуда на D7."},{"turn":26,"active":1,"actions":[["startsMove",2],["moveTo",1,1,8],["moveTo",2,7,5],["launch",1,1],["launch",2,3],["maneuver",[40],-1],["endPawns"]],"comment":"На B9 меня прикрывает чужая пешка B7. Перекрёстным огнём с D9 и F6 закрываю D7 и E6."},{"turn":27,"active":0,"actions":[["startsMove",3],["moveTo",3,4,4],["launch",3,1],["endPawns"]],"comment":"Перехожу на E5 и закрываю ладье дорогу на F5 пешкой G5. После двух чёрных запусков смогу обрушить край."},{"turn":28,"active":1,"actions":[["startsMove",3],["moveTo",1,1,5],["moveTo",2,6,7],["launch",1,0],["endPawns"],["resolve",6,7,1]],"comment":"Разлёт выводит ладью на H8 без тридцатого запуска. Перекрываю B4 и готовлю обрушение на своём ходу."},{"turn":29,"active":0,"actions":[["startsMove",2],["moveTo",3,4,2],["launch",3,3]],"comment":"Готовлю подкрепление с E1. Пешка C3 не пускает чёрного короля на B3."},{"turn":30,"active":1,"actions":[["startsMove",2],["moveTo",1,2,6],["moveTo",2,7,9],["cataclysm",0],["launch",1,0],["launch",2,3],["maneuver",[46],1],["endPawns"],["resolve",3,5,0]],"comment":"Обрушиваю A, чтобы сохранить дорогу ладье к H12. Пешками перекрываю C4 и D4."},{"turn":31,"active":0,"actions":[["startsMove",2],["moveTo",3,4,0],["clone",3,4,1],["launch",3,1],["maneuver",[48],1],["endPawns"]],"comment":"Выставляю второго короля. Разворачиваю пешку по G, оставляя E свободной для выхода обоих королей."},{"turn":32,"active":1,"actions":[["startsMove",2],["moveTo",1,1,5],["moveTo",2,7,11],["clone",2,6,11],["launch",1,0],["launch",2,0],["endPawns"]],"comment":"Добавляю вторую ладью на G12 и посылаю вперёд пешки с обоих флангов."},{"turn":33,"active":0,"actions":[["startsMove",2],["moveTo",3,4,1],["endPawns"],["resolve",4,1,0]],"comment":"Развожу королей на E1 и E3. Оба уходят с линии пешек C3 и D3."},{"turn":34,"active":1,"actions":[["startsMove",3],["moveTo",1,1,6],["moveTo",2,7,9],["moveTo",49,5,9],["launch",49,0],["resolve",1,6,2],["resolve",7,9,0]],"comment":"Направляю короля к нижнему краю, ладьи поднимаю по H и F под прикрытием пешек."},{"turn":35,"active":0,"actions":[["startsMove",2],["moveTo",3,3,1],["moveTo",47,4,4],["launch",3,2],["launch",47,2],["endPawns"]],"comment":"Захожу клоном на C4 и ставлю пешки на C6 и D4, чтобы отрезать чёрного короля от центра. До C4 не хватает шага, поэтому занимаю E5 и закрываю проходы D4 и E7."},{"turn":36,"active":1,"actions":[["startsMove",2],["moveTo",1,2,8],["moveTo",2,6,7],["moveTo",49,5,7],["launch",1,0],["launch",2,1],["resolve",5,7,2]],"comment":"Продвигаюсь королём к D12. На F7 после разлёта остаётся заслон перед второй ладьёй. Вывожу клона на F9 под прикрытие пешки."},{"turn":37,"active":0,"actions":[["startsMove",3],["moveTo",3,1,2],["moveTo",47,3,3],["launch",3,2],["resolve",3,3,1]],"comment":"Пешкой B5 перекрываю B7, разлётом занимаю E4. Пешка C4 будет встречать встречный марш по C."},{"turn":38,"active":1,"actions":[["startsMove",2],["moveTo",1,3,9],["moveTo",2,7,8],["moveTo",49,5,10],["launch",1,0],["launch",49,0],["endPawns"],["resolve",7,8,0]],"comment":"Готовлю проход к D12, обе ладьи развожу по правому флангу."},{"turn":39,"active":0,"actions":[["startsMove",2],["moveTo",3,1,4],["moveTo",47,4,1],["launch",47,2],["endPawns"],["resolve",2,4,0],["resolve",1,4,2]],"comment":"Выхожу на B6 через пешку. Убираю встречную пару на C5, чтобы оставить себе проход на C7."},{"turn":40,"active":1,"actions":[["startsMove",2],["moveTo",1,3,11],["moveTo",2,5,7],["moveTo",49,6,11],["clone",1,3,10],["launch",1,3],["launch",49,3],["maneuver",[62],1],["endPawns"],["resolve",5,7,2]],"comment":"Выставляю второго короля на D11 и разворачиваю B12 навстречу белому королю. Ладью оставляю на F9."},{"turn":41,"active":0,"actions":[["startsMove",2],["moveTo",3,1,7],["moveTo",47,2,1],["launch",3,1],["launch",47,2],["maneuver",[64],1],["endPawns"],["resolve",4,11,0]],"comment":"Захожу на B8 и ставлю пешки на D8 и C4. Поворот D8 закрывает D9 и D10 от чёрных королей."},{"turn":42,"active":1,"actions":[["startsMove",2],["moveTo",1,5,11],["moveTo",61,1,10],["moveTo",2,6,7],["moveTo",49,7,10],["launch",1,0],["launch",2,3],["launch",49,0],["maneuver",[67],-1],["endPawns"],["resolve",1,10,2]],"comment":"Прячу клона на B12. Пешки B10 и E8 будут обстреливать девятый ряд с двух сторон."},{"turn":43,"active":0,"actions":[["startsMove",2],["moveTo",3,2,6],["moveTo",47,4,1],["launch",3,1],["launch",47,2],["endPawns"],["resolve",4,7,0]],"comment":"Прикрываю короля на C7 пешкой E7. Ладья не выстрелит с занятой клетки."},{"turn":44,"active":1,"actions":[["startsMove",2],["moveTo",1,5,9],["moveTo",61,2,10],["moveTo",2,7,6],["moveTo",49,6,9],["launch",61,0],["launch",49,0],["endPawns"],["resolve",5,9,2],["resolve",1,7,0],["resolve",7,6,0]],"comment":"Беру под огонь C7 и G7. Ладью с H7 разлётом выдвигаю к верхнему краю."},{"turn":45,"active":0,"actions":[["startsMove",3],["moveTo",3,1,4],["moveTo",47,4,3],["launch",3,2],["endPawns"],["resolve",4,3,0]],"comment":"Отвожу королей на B5 и E3. Оставляю пешки на E5 и B7 перед следующим рывком."},{"turn":46,"active":1,"actions":[["startsMove",2],["moveTo",1,4,9],["moveTo",61,3,9],["moveTo",2,6,4],["moveTo",49,5,8],["launch",1,1],["launch",61,0],["launch",2,0],["maneuver",[74],-1],["endPawns"],["resolve",5,8,0],["resolve",6,6,0],["resolve",2,7,0]],"comment":"Перекрываю G3 перед ладьёй и довожу счётчик до 29. После запуска белых рассчитываю сам выбрать край обрушения."},{"turn":47,"active":0,"actions":[["startsMove",2],["moveTo",3,2,3],["moveTo",47,3,1],["launch",3,1],["launch",47,3],["maneuver",[78],-1],["endPawns"]],"comment":"Увожу обоих королей с краёв. Пешка на E4 мешает ладье выйти на линию выстрела по C4. Поворачиваю B2 вниз, чтобы отрезать обход слева."},{"turn":48,"active":1,"actions":[["startsMove",2],["moveTo",1,3,9],["moveTo",2,7,3],["moveTo",49,7,7],["cataclysm",1],["launch",49,0],["endPawns"],["resolve",3,9,0],["resolve",7,3,2]],"comment":"Обрушиваю B. На C4 у белого короля остаётся только путь в свою пешку E4. Пешка D6 закрывает отход на D4."},{"turn":49,"active":0,"actions":[["startsMove",2],["moveTo",3,4,3],["moveTo",47,4,0],["launch",47,1],["resolve",4,3,0],["resolve",6,0,0]],"comment":"Оставляю пешку на E5 против прорыва ладьи и прячу королей на E3 и E1. Размениваю пешки G1 и оставляю заслон на E5."},{"turn":50,"active":1,"actions":[["startsMove",3],["moveTo",1,5,9],["moveTo",61,5,11],["moveTo",2,7,2],["moveTo",49,6,7],["launch",1,0],["launch",61,3],["endPawns"],["resolve",7,2,2],["resolve",6,7,3],["resolve",7,3,2],["resolve",5,7,3]],"comment":"Разлётами поднимаю вторую ладью на E8. На H3 оставляю пешку, чтобы не дать белым выстрелить по H5."},{"turn":51,"active":0,"actions":[["startsMove",3],["moveTo",3,2,1],["moveTo",47,5,2],["launch",3,2],["launch",47,3],["maneuver",[84],-1],["endPawns"]],"comment":"На G5 пешка блокирует чёрную ладью. На D3 перехватываю встречную пешку и оставляю себе выход на D2."},{"turn":52,"active":1,"actions":[["startsMove",3],["moveTo",1,3,8],["moveTo",61,5,8],["moveTo",2,7,7],["moveTo",49,2,6],["launch",1,0],["launch",61,0],["launch",49,1],["endPawns"],["resolve",3,2,0],["resolve",7,7,0],["resolve",3,6,0]],"comment":"Ладьёй контролирую узкий проход на C7. Пешки D6 и F4 вынуждают белых держаться ближе к E."},{"turn":53,"active":0,"actions":[["startsMove",3],["moveTo",3,4,0],["moveTo",47,3,1],["launch",3,2],["launch",47,1],["maneuver",[89],1],["endPawns"],["endClashes"]],"comment":"Веду две пешки по E и F. На F2 хочу остановить наступление встречной пешки F4. Оставляю чужую пару H2 замороженной, чтобы пешки не мешали движению по G."},{"turn":54,"active":1,"actions":[["startsMove",2],["moveTo",1,3,10],["moveTo",61,5,10],["moveTo",2,7,4],["moveTo",49,4,6],["launch",1,0],["launch",61,0],["launch",2,3],["launch",49,1],["endPawns"],["resolve",5,4,0],["resolve",5,1,0]],"comment":"Ставлю пешку на F4. Теперь под огнём D2 и F3, а к E4 быстро доберётся ладья с E7."},{"turn":55,"active":0,"actions":[["startsMove",2],["moveTo",3,3,1],["resolve",3,1,3],["endClashes"]],"comment":"Развожу королей на C2 и E2 через столкновение на D2. Пешка на E5 защищает от ладьи. Вывожу первого короля в укрытие на C2. Оставляю пару H2: она запирает ладье край."},{"turn":56,"active":1,"actions":[["startsMove",2],["moveTo",1,4,9],["moveTo",61,6,9],["moveTo",2,7,2],["moveTo",49,2,6],["launch",1,2],["launch",61,0],["launch",2,3],["launch",49,0],["endPawns"],["endClashes"]],"comment":"Ставлю пешку на D2, единственный выход короля C2. На F3 блокирую дорожку клону, ожидаю отход через E4."},{"turn":57,"active":0,"actions":[["startsMove",2],["moveTo",3,3,1],["moveTo",47,4,3],["launch",47,2],["resolve",3,1,0],["endClashes"]],"comment":"У первого короля вынужденный размен. Открываю D2 для отхода клона и закрываю проходы на E6 и E7."},{"turn":58,"active":1,"actions":[["startsMove",2],["moveTo",1,5,8],["moveTo",61,7,8],["moveTo",2,5,2],["moveTo",49,3,6],["launch",1,0],["launch",61,0],["endPawns"],["resolve",5,2,1],["resolve",3,6,3],["resolve",4,6,0],["resolve",5,7,0],["resolve",7,1,3]],"comment":"Ставлю пешку на E3 и перекрываю прямой выход белого короля наверх. Ожидаю разлёт с E6 или уход на C4."},{"turn":59,"active":0,"actions":[["startsMove",2],["moveTo",47,5,4],["launch",47,2],["endPawns"]],"comment":"Прорываюсь на F5 и посылаю пешку на F7, в сторону чёрного короля."},{"turn":60,"active":1,"actions":[["startsMove",3],["moveTo",1,3,9],["moveTo",61,7,11],["moveTo",2,4,2],["moveTo",49,4,5],["launch",1,0],["launch",61,0],["launch",49,1],["endPawns"],["resolve",4,2,2]],"comment":"Закрываю все выходы. С F5 путь через G5 ведёт в пешку H5, а через E5 ждут ладьи на E4 и E6."},{"turn":61,"active":0,"actions":[["startsMove",2],["moveTo",47,4,5],["endClashes"]],"comment":"Все три маршрута ведут под размен. Замораживаю ладью E6 и оставляю сопернику решение, пока мои пешки летят к королям."},{"turn":62,"active":1,"actions":[["startsMove",2],["moveTo",1,3,11],["moveTo",61,5,11],["moveTo",2,2,3],["launch",1,0],["launch",61,1],["launch",2,2],["endPawns"],["resolve",4,5,0]],"comment":"Увожу королей на D12 и F12, вне полёта белых пешек. Размениваю ладью на последнего короля на E6."}]};
+const $=id=>document.getElementById(id);
+const draw=createChessBoard($('board'),()=>{},()=>{});
+const R=ChessRules, state=R.create(), frames=[], ends=[0], names=['Белый','Чёрный'];
+function apply([method,...args]){
+ if(!R[method](state,...args)) throw Error('Ошибка хода '+state.turn+' · '+method);
+}
+function record(turn,position,events){
+ frames.push({turn,position:structuredClone({...position,log:[]}),events:events.slice()});
+}
+game.draft.forEach(apply);
+record(0,state,state.log.slice(1,5));
+const jump=$('jump'),bar=$('bar'),cuts=$('cuts');
+jump.add(new Option('Расстановка',0));
+let beforeSwitch=null;
+function capture(s){
+ if(s===state) beforeSwitch=structuredClone(s);
+}
+for(const {turn,active,actions} of game.moves){
+ if(state.active!==active||state.turn!==turn)throw Error('Неверная очередь');
+ const start=state.log.findLastIndex(e=>e.startsWith('Ход '+turn+'.'))+1;
+ if(state.log.length>start)record(turn,state,state.log.slice(start));
+ for(const action of actions){
+  if(action[0]==='cataclysm'){
+   const at=frames.length-1,button=document.createElement('button');
+   button.textContent=turn+' · '+'ABCDEFGH'[action[1]];
+   button.title='Перед обрушением на ходу '+turn;
+   button.onclick=()=>go(at);
+   button.dataset.turn=turn;cuts.append(button);
+  }
+  beforeSwitch=null;
+  const from=state.log.length;
+  apply(action);
+  const pos=beforeSwitch||state;
+  if(pos.log.length>from||beforeSwitch||pos.phase==='end')record(turn,pos,pos.log.slice(start));
+ }
+ ends.push(frames.length-1);
+ jump.add(new Option('Ход '+turn,turn));
+}
+const last=frames.length-1;
+bar.max=game.moves.length;
+let current=0,timer=null;
+if(!cuts.children.length) cuts.textContent='Обрушений не было';
+const result=state.winner==='draw'?'Ничья':state.winner===0?'Победа Белого':state.winner===1?'Победа Чёрного':'Лимит ходов';
+function show(index){
+ current=Math.max(0,Math.min(index,last));
+ const {position:s,turn,events}=frames[current],m=game.moves[turn-1];
+ mode(-1);
+ $('white').disabled=$('black').disabled=current===last;
+ const completed=current===ends[turn], c=s.cataclysm;
+ draw(s,{targets:[]});
+ $('progress').textContent=turn?'Ход '+turn+' / '+game.moves.length:'Старт';
+ $('counter').textContent=current===last?result: 'Запуски '+c.launches+' / 30   ·   '+'ABCDEFGH'[c.left]+'–'+'ABCDEFGH'[c.right];
+ bar.value=jump.value=turn;
+ $('prev').disabled=$('back').disabled=!current;
+ $('next').disabled=$('step').disabled=current===last;
+ $('first').disabled=!current;$('last').disabled=current===last;
+ $('heading').textContent=!turn?'Расстановка 2–2':current===last?result+' · '+turn:'Ход '+turn+' · '+names[m.active];
+ $('quote').textContent=!turn?'Агент играл за обе стороны по очереди. Он видел доску и проверял свои идеи в движке. Кнопки «Белый» и «Чёрный» покажут, как пройдут пешки выбранной стороны с текущих клеток.':
+  completed?names[m.active]+' · '+m.comment:R.sides[m.active]+' · ход продолжается';
+ $('detail').textContent=!turn?'Стартовые позиции':completed?'Партия №19 · ход '+turn:'Кадр '+(current-ends[turn-1])+' из '+(ends[turn]-ends[turn-1]);
+ pawnsOnBoard(s);
+ $('events').replaceChildren(...events.map(text=>{
+  const li=document.createElement('li');li.textContent=text;
+  if(/Катаклизм|побеждают|падает/.test(text))li.className='hot';
+  return li;
+ }));
+ for(const b of cuts.children)b.classList.toggle('on',+b.dataset.turn===turn);
+ if(current===last)stop();
+ if(!timer)$('play').textContent=current===last?'Повтор':'Авто';
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent=current===last?'Повтор':'Авто'}
+function go(j){stop();show(j)}
+function forward(){const t=frames[current].turn;return ends[t]===current?(ends[t+1]??last):ends[t]}
+$('prev').onclick=()=>go(ends[frames[current].turn-1]??0);
+$('next').onclick=()=>go(forward());
+$('step').onclick=()=>go(current+1);$('back').onclick=()=>go(current-1);
+$('first').onclick=()=>go(0);$('last').onclick=()=>go(last);
+bar.oninput=()=>go(ends[+bar.value]);jump.onchange=()=>go(ends[+jump.value]);
+$('play').onclick=()=>{
+ if(timer)return stop();
+ if(current===last)show(0);
+ $('play').textContent='Ⅱ Пауза';timer=setInterval(()=>show(forward()),2200);
+};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select')||e.altKey||e.ctrlKey||e.metaKey)return;
+ const key={ArrowLeft:'prev',ArrowRight:'next',' ':'play',Home:'first',End:'last'}[e.key];
+ if(key){e.preventDefault();$(key).click()}
+});
+function pawnsOnBoard(pos){
+ $('rank').replaceChildren(...R.sides.map((name,i)=>{
+  const row=document.createElement('div'), pawns=R.pawns(pos,i);
+  const figures=R.figures(pos,i).map(p=>(p.kind==='king'?'К':'Л')+R.coordinate(p.x,p.y)+(p.frozen?'❄':'')).join(' ');
+  const line=document.createElement('strong');
+  line.textContent=name+' · '+(figures||'нет фигур');
+  row.textContent='Пешек '+pawns.length+'  '+pawns.map(p=>R.coordinate(p.x,p.y)+'↑→↓←'[p.dir]+(p.frozen?'❄':'')).join(' ');
+  row.prepend(line,document.createElement('br'));return row;
+ }));
+}
+
+function mode(side){
+ ['real','white','black'].forEach((id,i)=>$(id).setAttribute('aria-pressed',String(i===side+1)));
+}
+function projectMarch(side){
+ stop();
+ const {position,turn}=frames[current];
+ const projected=structuredClone(position);
+ projected.phase='air';
+ projected.active=side;
+ R.air(projected);
+ mode(side);
+ draw(projected,{targets:[]});
+ $('heading').textContent='Прогноз · '+names[side];
+ $('quote').textContent='Только один «Марш» выбранного цвета на этой позиции. Фигуры остаются на месте, новых запусков нет. Нажмите «Партия», чтобы вернуться.';
+ $('detail').textContent=turn?'Кадр хода '+turn:'Стартовая позиция';
+ pawnsOnBoard(projected);
+ const lines=R.pawns(position,side).map(p=>{
+  const q=R.piece(projected,p.id);
+  const li=document.createElement('li');
+  li.textContent=R.coordinate(p.x,p.y)+' → '+(q?R.coordinate(q.x,q.y)+(q.frozen?' · заморозка':''):'за край');
+  if(q?.frozen)li.className='hot';
+  return li;
+ });
+ $('events').replaceChildren(...(lines.length?lines:['Пешек этого цвета на поле нет.']));
+}
+$('real').onclick=()=>go(current);
+$('white').onclick=()=>projectMarch(0);
+$('black').onclick=()=>projectMarch(1);
+for(const t of new Set([5,11,12,31,32,40,48,56,57,60,61,62])){
+ const button=document.createElement('button');
+ button.textContent='Ход '+t;
+ button.onclick=()=>go(ends[t]);
+ $('moments').append(button);
+}
+// Replay only the recorded prefix, then the explicitly checked variation.
+const branchStart = R.create();
+for (const [fn,...args] of [...game.draft, ...game.moves.slice(0,10).flatMap(m=>m.actions),
+ ...game.moves[10].actions.slice(0,-1), ['resolve',3,6,1]]) {
+ if(!R[fn](branchStart,...args)) throw Error('Ветка E7 · '+fn);
+}
+function variation(id,actions,note) {
+ const alt=structuredClone(branchStart);
+ for(const [fn,...args] of actions) {
+  if(!R[fn](alt,...args))throw Error('Ветка '+id+' · '+fn);
+ }
+ $(id).onclick=()=>{
+  go(ends[11]);
+  $('white').disabled=$('black').disabled=true;
+  $('real').setAttribute('aria-pressed','false');
+  draw(alt,{targets:[]});
+  $('heading').textContent='Вариант · '+$(id).textContent;
+  $('progress').textContent='Вариант 11';
+  $('counter').textContent='Запуски '+alt.cataclysm.launches+' / 30';
+  $('quote').textContent=note;
+  $('detail').textContent='Кнопка «Партия» вернёт к ходу 11.';
+  pawnsOnBoard(alt);
+  $('events').replaceChildren(...alt.log.slice(alt.log.lastIndexOf('Ход 11. Белые.')).map(text=>{
+   const li=document.createElement('li');li.textContent=text;return li;
+  }));
+ };
+}
+variation('split11',[],'Вместо ожидания Белый может сыграть «Разлёт» сам. Ладья выходит с D7 на E7. Пешка уходит на C7 под встречную пешку.');
+variation('hold12',[['startsMove',2],['moveTo',1,1,4],['moveTo',2,7,4],['launch',2,2],['endPawns'],['resolve',1,4,2],['resolve',2,6,0]],
+ 'Если Чёрный снова идёт ладьёй на H5, вместо сброса на D6 он может разменять две пешки на C7. Обе ладьи остаются в игре.');
+variation('trade13',[['startsMove',2],['moveTo',1,1,4],['moveTo',2,4,5],['launch',2,2],['resolve',1,4,2],['resolve',4,6,0],['resolve',2,6,0],['startsMove',2],['moveTo',3,5,7],['resolve',4,5,0],['resolve',5,7,3]],
+ 'Если Чёрный с E6 стреляет в ладью на E7 и разменивает её, Белый может ответить на ходу 13. Пешка E8 достигает E6. После размена обе ладьи потеряны. Это один из возможных ответов.');
+const trap=R.create();
+function enact(pos,line){
+ for(const [fn,...args] of line)if(!R[fn](pos,...args))throw Error('Ошибка варианта '+fn);
+}
+enact(trap,[...game.draft,...game.moves.slice(0,60).flatMap(m=>m.actions)]);
+for(const [x,y] of [[4,3],[4,5],[7,4]]){
+ const cell=R.coordinate(x,y);
+ const reply=[['startsMove',2],['moveTo',1,3,11],['moveTo',61,5,11]];
+ if(y!==3)reply.push(['moveTo',2,2,3]);
+ if(y!==5)reply.push(['moveTo',49,3,6]);
+ reply.push(['launch',1,0],['launch',61,1]);
+ if(y!==3)reply.push(['launch',2,2]);
+ reply.push(['endPawns'],['resolve',x,y,0]);
+ let position;
+ for(const d of [2,3]){
+  position=structuredClone(trap);
+  enact(position,[['startsMove',d],['moveTo',47,x,y],['endClashes']]);
+  const final=structuredClone(position);
+  enact(final,reply);
+  if(final.winner!==1)throw Error('Ошибка финала '+cell);
+ }
+ $('exit'+cell).onclick=()=>{
+  go(ends[61]);
+  $('white').disabled=$('black').disabled=true;
+  $('real').setAttribute('aria-pressed','false');
+  draw(position,{targets:[],marked:[[x,y]]});
+  $('heading').textContent='Ход 61 · '+cell+(y===5?' · в партии':' · вариант');
+  $('progress').textContent='Выход '+cell;
+  $('quote').textContent='При выборе двух или трёх шагов король останавливается на второй клетке. Здесь его ждёт '+(x===7?'пешка.':'ладья.')+' Белый может сразу разменять короля или оставить пару. Во втором случае выигрывает такой ответ Чёрного.';
+  $('detail').textContent='Проверенный ответ на ходу 62';
+  pawnsOnBoard(position);
+  const end=structuredClone(position);
+  enact(end,reply);
+  $('events').replaceChildren(...end.log.slice(position.log.length).map(text=>{
+   const li=document.createElement('li');li.textContent=text;return li;
+  }));
+ };
+}
+show(ends[Number(location.hash.slice(1))]??0);
+</script></body></html>
