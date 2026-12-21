@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Север — Юг · Партия 18 · ChessGame</title>
+<title>Белый — Чёрный · Партия 18 · ChessGame</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f0f3;background:#0a1420;font:15px/1.45 system-ui,sans-serif;color-scheme:dark}
 main{width:min(1210px,100%);height:100vh;height:100dvh;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,33vw,390px);gap:18px;grid-template-rows:minmax(0,1fr)}
@@ -48,7 +48,7 @@ aside{padding:12px 16px}h1{font-size:22px}.camera span{font-size:11px}.row{margi
 <nav aria-label="Перемотка по ходам"><div class="track"><output id="progress"></output><input type="range" min="0" value="0" id="bar" aria-label="Перемотка по ходам"></div>
 <div class="keys"><button id="prev" title="На ход назад (←)">← Назад</button><button id="play">Авто</button><button id="next" title="На ход вперёд (→)">Вперёд →</button></div></nav>
 </section>
-<aside><header>Партия 18 · Демо · 0.18</header><h1>Север — Юг</h1><div class="muted">Самостоятельная игра агентов · Исходное поле</div>
+<aside><header>Партия 18 · Демо · 0.18</header><h1>Белый — Чёрный</h1><div class="muted">Самостоятельная игра агентов · Исходное поле</div>
 <div class="row"><button id="first">Старт</button><select id="jump" aria-label="Перейти к ходу"></select><button id="last">Финал</button></div>
 <header>Катаклизмы</header><div class="row" id="cuts"></div>
 <header>Ключевые ходы</header><div class="row" id="moments"></div>
@@ -1289,7 +1289,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
 const game={"draft":[["place","king",0,0],["place","rook",7,0],["place","king",1,11],["place","rook",6,11]],"moves":[{"turn":1,"active":0,"actions":[["startsMove",3],["moveTo",3,3,10],["moveTo",4,5,9],["launch",3,0],["launch",4,0],["endPawns"]],"comment":"Занимаю оба прохода к центру и веду пешки на D9 и F8."},{"turn":2,"active":1,"actions":[["startsMove",2],["moveTo",1,1,1],["moveTo",2,7,2],["launch",1,2],["launch",2,2],["endPawns"]],"comment":"Занимаю обе длинные вертикали и оставляю королю развилку."},{"turn":3,"active":0,"actions":[["startsMove",3],["moveTo",3,5,11],["moveTo",4,5,7],["launch",3,0],["endPawns"],["resolve",5,7,3]],"comment":"Ладья контролирует E, король остаётся за второй волной пешек. Развожу ладью на E8 и пешку на G8. У ладьи будет выбор между центром и флангом."},{"turn":4,"active":1,"actions":[["startsMove",2],["moveTo",1,3,1],["moveTo",2,5,2],["launch",1,1],["launch",2,3],["endPawns"]],"comment":"Ставлю поперечный заслон перед выходом белой ладьи наверх."},{"turn":5,"active":0,"actions":[["startsMove",2],["moveTo",3,3,11],["moveTo",4,4,5],["launch",3,0],["launch",4,0],["endPawns"]],"comment":"Ставлю заслон на E4. Пешка D5 ограничит проход по четвёртой горизонтали на следующем марше."},{"turn":6,"active":1,"actions":[["startsMove",2],["moveTo",1,1,1],["moveTo",2,7,2],["launch",1,2],["launch",2,3],["endPawns"],["resolve",1,2,0],["endClashes"]],"comment":"Увожу короля с линии D и поддерживаю проходную на B. Выдвигаю вторую пешку на B4. Оставляю короля под своей пешкой вдали от ладьи."},{"turn":7,"active":0,"actions":[["startsMove",3],["moveTo",3,5,10],["moveTo",4,2,6],["launch",3,0],["launch",4,0],["endPawns"]],"comment":"Перехожу на левый фланг. Если король останется замороженным, попробую войти на его тайл через B4."},{"turn":8,"active":1,"actions":[["startsMove",3],["moveTo",2,7,5],["launch",2,2],["endPawns"],["resolve",3,2,0],["resolve",1,1,0]],"comment":"Ладья идёт к старту белых, а король укрывается на B1."},{"turn":9,"active":0,"actions":[["startsMove",3],["moveTo",3,3,9],["moveTo",4,4,5],["launch",3,0],["launch",4,0],["endPawns"]],"comment":"Пешка на B6 отрезала прямой путь. Иду в обход через E и держу короля подальше от H."},{"turn":10,"active":1,"actions":[["startsMove",2],["moveTo",1,1,2],["moveTo",2,7,7],["resolve",1,2,0],["resolve",7,7,2]],"comment":"Двойным разлётом вывожу ладью на H9 и возвращаю короля на B2."},{"turn":11,"active":0,"actions":[["startsMove",3],["moveTo",3,1,8],["moveTo",4,4,3],["launch",3,1],["endPawns"],["resolve",4,3,0]],"comment":"Разлётом выхожу на E3. Отсюда ладья может угрожать B2 через D2."},{"turn":12,"active":1,"actions":[["startsMove",3],["moveTo",1,1,3],["moveTo",2,7,11],["clone",2,6,11],["launch",2,3],["endPawns"],["resolve",1,8,0]],"comment":"Пешка с B8 берёт белого короля на марше. Завершаю партию разменом."}]};
 const $=id=>document.getElementById(id);
 const draw=createChessBoard($('board'),()=>{},()=>{});
-const R=ChessRules, state=R.create(), frames=[], ends=[0], names=['Север','Юг'];
+const R=ChessRules, state=R.create(), frames=[], ends=[0], names=['Белый','Чёрный'];
 function apply([method,...args]){
  if(!R[method](state,...args)) throw Error('Ошибка хода '+state.turn+' · '+method);
 }
@@ -1329,7 +1329,7 @@ const last=frames.length-1;
 bar.max=game.moves.length;
 let current=0,timer=null;
 if(!cuts.children.length) cuts.textContent='Обрушений не было';
-const result=state.winner==='draw'?'Ничья':state.winner===0?'Победа Севера':state.winner===1?'Победа Юга':'Лимит ходов';
+const result=state.winner==='draw'?'Ничья':state.winner===0?'Победа Белого':state.winner===1?'Победа Чёрного':'Лимит ходов';
 function show(index){
  current=Math.max(0,Math.min(index,last));
  const {position:s,turn,events}=frames[current],m=game.moves[turn-1];
@@ -1345,7 +1345,7 @@ function show(index){
  $('next').disabled=$('step').disabled=current===last;
  $('first').disabled=!current;$('last').disabled=current===last;
  $('heading').textContent=!turn?'Расстановка 2–2':current===last?result+' · '+turn:'Ход '+turn+' · '+names[m.active];
- $('quote').textContent=!turn?'Север и Юг выбирали каждый ход самостоятельно. Для сравнения выберите ход белых и переключайтесь между партиями №17 и №18.':
+ $('quote').textContent=!turn?'Белый и Чёрный выбирали каждый ход самостоятельно. Для сравнения выберите ход белых и переключайтесь между партиями №17 и №18.':
   completed?names[m.active]+' · '+m.comment:R.sides[m.active]+' · ход продолжается';
  $('detail').textContent=!turn?'Стартовые позиции':completed?'Партия №18 · ход '+turn:'Кадр '+(current-ends[turn-1])+' из '+(ends[turn]-ends[turn-1]);
  pawnsOnBoard(s);
