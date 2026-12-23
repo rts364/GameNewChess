@@ -29,7 +29,7 @@ node Playtests/referee.js /tmp/chess-19 status
 Пример первого хода на «Перевалах» для проверки судьи
 
 ```sh
-node Playtests/referee.js /tmp/chess-19 play '{"revision":0,"side":0,"actions":[["startsMove",3],["moveTo",3,2,9],["moveTo",4,5,9],["launch",3,0],["launch",4,0],["endPawns"]],"comment":"Занимаю два прохода."}'
+node Playtests/referee.js /tmp/chess-19 play '{"revision":0,"side":0,"actions":[["startsMove",3],["moveTo",3,2,9],["moveTo",4,5,9],["launch",3,0]],"comment":"Запускаю пешку с короля на C10."}'
 ```
 
 Для движения используй `startsMove(дистанция)` и `moveTo(id,x,y)`, для обрушения `cataclysm(x)`, для подкрепления `clone(id,x,y)` или `endTurn()`. Для пешек есть `launch(id,направление)`, `build(id)`, `maneuver([id],поворот)` (−1 влево, 1 вправо), `endPawns()`. Для столкновений есть `resolve(x,y,направление первого участника при разлёте)` и `endClashes()`. Пустые этапы могут пропускаться автоматически. Поле `rejected` показывает действие, на котором остановился ввод. Состояние и журнал лежат в `game.json`.
