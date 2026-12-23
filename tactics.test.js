@@ -83,7 +83,7 @@ test("07 • при выходе на H1 Искра сравнивает чет�
 
 test("Боковая атака с D7 на F7 доступна обоим цветам даже при узком поиске", () => {
   for (const side of [0, 1]) {
-    const s = R.create();
+    const s = R.create(undefined, "original");
     s.figuresFirst = false; // Position from version 0.7
     s.active = side;
     s.phase = "launch";
@@ -141,7 +141,7 @@ test("Слишком короткий поиск контакта возвращ
 });
 
 test("Взрыв обоих последних королей даёт ничью и не доказывает поражение", () => {
-  const s = R.create();
+  const s = R.create(undefined, "original");
   s.figuresFirst = false; // Position from version 0.7
   s.phase = "choose";
   s.nextId = 4;
@@ -158,7 +158,7 @@ test("Взрыв обоих последних королей даёт ничь�
 });
 
 test("После попадания пешки в короля Размен доступен без повторного движения", () => {
-  const s = R.create();
+  const s = R.create(undefined, "original");
   s.phase = "launch";
   s.nextId = 3;
   s.pieces = [

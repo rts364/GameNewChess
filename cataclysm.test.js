@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const R = require("./game-rules.js");
 
 function position(disabled = []) {
-  const s = R.create(disabled);
+  const s = R.create(disabled, "original");
   s.phase = "choose";
   s.pieces = [
     { id: 1, kind: "king", owner: 0, x: 1, y: 11 },

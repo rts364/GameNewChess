@@ -15,7 +15,7 @@ test("Партия 18 · снимки от расстановки до разм�
   const run = start(t);
   const html = fs.readFileSync(path.join(__dirname, "Replays/ChessGame-18.html"), "utf8");
   const { draft, moves } = JSON.parse(html.match(/^const game=(.*);$/m)[1]);
-  let view = run("init", { draft });
+  let view = run("init", { draft, field: "original" });
   const images = new Set([view.image]);
   for (const move of moves) {
     assert.equal(view.turn, move.turn);
@@ -38,10 +38,10 @@ test("Снимок обновляется после принятой части
   const run = start(t);
   const initial = run("init");
   assert.throws(() => run("init"));
-  const input = { revision: 0, side: 0, actions: [["startsMove", 3], ["moveTo", 3, 3, 10], ["endPawns"]] };
+  const input = { revision: 0, side: 0, actions: [["startsMove", 3], ["moveTo", 3, 2, 9], ["endPawns"]] };
   const current = run("play", input);
   assert.deepEqual(current.rejected, ["endPawns"]);
-  assert.match(current.position[0], /К D11/);
+  assert.match(current.position[0], /К C10/);
   assert.notDeepEqual(fs.readFileSync(initial.image), fs.readFileSync(current.image));
   assert.throws(() => run("play", input));
   assert.throws(() => run("play", { ...input, side: 1, revision: 1 }));
@@ -51,8 +51,8 @@ test("Снимок обновляется после принятой части
 test("Просмотр плана показывает маршрут и запуск, сохраняя исходную партию", t => {
   const run = start(t);
   const initial = run("init");
-  assert.deepEqual(initial.info.routes[3], ["B11→C11→D11"]);
-  const plan = { side: 0, revision: 0, actions: [["startsMove",3], ["moveTo",3,3,10], ["moveTo",4,5,9]] };
+  assert.deepEqual(initial.info.routes[3], ["C12→C11→C10"]);
+  const plan = { side: 0, revision: 0, actions: [["startsMove",3], ["moveTo",3,2,9], ["moveTo",4,5,9]] };
   const draft = run("preview", plan);
   assert.equal(draft.preview, true);
   assert.equal(draft.phase, "launch");
@@ -68,7 +68,7 @@ test("Просмотр плана показывает маршрут и зап�
 test("Пешка B8 на ходу 12 партии 18 останавливается на B9 до второй клетки", () => {
   const R = require("../game-rules");
   const boardInfo = require("./board-info");
-  const s = R.create();
+  const s = R.create(undefined, "original");
   const html = fs.readFileSync(path.join(__dirname, "Replays/ChessGame-18.html"), "utf8");
   const { draft, moves } = JSON.parse(html.match(/^const game=(.*);$/m)[1]);
   for (const [fn,...args] of [...draft, ...moves.slice(0,11).flatMap(m => m.actions)])

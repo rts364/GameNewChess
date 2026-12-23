@@ -35,13 +35,13 @@ const ChessRules = (() => {
 
   const demo = ["bridge"];
   const enabled = (s, id) => !s.disabled.includes(id);
-  function create(disabled = demo, field = "original") {
+  function create(disabled = demo, field) {
     const off = new Set(disabled);
     off.delete("move");
     if (off.has("launch") || off.has("march")) {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
-    if (!Object.hasOwn(fields, field)) field = "original";
+    if (!Object.hasOwn(fields, field)) field = "passes";
     return { figuresFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,

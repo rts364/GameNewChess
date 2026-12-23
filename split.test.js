@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const R = require("./game-rules.js");
 
 function position() {
-  const s = R.create();
+  const s = R.create(undefined, "original");
   s.phase = "clashes";
   s.active = 1;
   s.pieces = [

@@ -14,7 +14,7 @@
     return R.demo;
   }
   function savedField() {
-    try { return localStorage.getItem("chess.field"); } catch { return "original"; }
+    try { return localStorage.getItem("chess.field"); } catch { return null; }
   }
   let state = R.create(savedDeck(), savedField());
   let undo = [];

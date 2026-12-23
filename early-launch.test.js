@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const R = require("./game-rules.js");
 
 function draft(disabled = R.demo) {
-  const s = R.create(disabled);
+  const s = R.create(disabled, "original");
   for (const [kind, x, y] of [["king",0,0], ["rook",7,0], ["king",0,11], ["rook",6,11]])
     assert.ok(R.place(s, kind, x, y));
   return s;

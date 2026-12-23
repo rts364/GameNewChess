@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const R = require("./game-rules.js");
 
 function draft() {
-  const s = R.create();
+  const s = R.create(undefined, "original");
   for (const args of [["king",0,0], ["rook",4,0], ["king",1,11], ["rook",5,11]]) {
     assert.ok(R.place(s, ...args));
   }
@@ -73,7 +73,7 @@ for (const distance of R.distances) {
 }
 
 test("Ладья берёт последнего короля Разменом после Катаклизма без передачи хода", () => {
-  const s = R.create(["launch"]);
+  const s = R.create(["launch"], "original");
   s.phase = "choose";
   s.pieces = [
     { id: 1, owner: 0, kind: "king", x: 3, y: 11 },
@@ -93,7 +93,7 @@ test("Ладья берёт последнего короля Разменом �
 });
 
 test("Когда все фигуры заморожены, Разлёт не даёт нового движения", () => {
-  const s = R.create();
+  const s = R.create(undefined, "original");
   s.phase = "choose";
   s.pieces = [
     { id: 1, owner: 0, kind: "king", x: 1, y: 0, frozen: true },

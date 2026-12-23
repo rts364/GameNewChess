@@ -28,9 +28,12 @@ for (const [id, gaps] of Object.entries({ plain: 24, passes: 36, chasm: 48 })) {
   });
 }
 
-test("Прежние партии и неизвестный выбор открывают исходное поле", () => {
+test("Без сохранённого поля или при ошибке выбора открываются Перевалы", () => {
   assert.deepEqual(R.create(undefined, "invalid"), R.create());
-  assert.equal(R.create().field, "original");
+  assert.deepEqual(R.create(undefined, null), R.create());
+  assert.equal(R.create().field, "passes");
+  assert.deepEqual(R.create().board.map(row => row.join("")), R.fields.passes.rows);
+  for (const id of Object.keys(R.fields)) assert.equal(R.create(undefined, id).field, id);
 });
 
 for (const id of Object.keys(R.fields)) {
