@@ -35,14 +35,14 @@ const ChessRules = (() => {
 
   const demo = ["bridge"];
   const enabled = (s, id) => !s.disabled.includes(id);
-  function create(disabled = demo, field = "original") {
+  function create(disabled = demo, field) {
     const off = new Set(disabled);
     off.delete("move");
     if (off.has("launch") || off.has("march")) {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
-    if (!Object.hasOwn(fields, field)) field = "original";
-    return { figuresFirst: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+    if (!Object.hasOwn(fields, field)) field = "passes";
+    return { figuresFirst: true, singleOpeningLaunch: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
@@ -457,6 +457,9 @@ const ChessRules = (() => {
     return true;
   }
 
+  // Games saved before 0.19 allowed all figures to launch on turn one.
+  const singleLaunch = s => s.singleOpeningLaunch && s.turn === 1 && s.active === 0;
+
   function launchOptions(s, id) {
     const p = piece(s, id);
     if (!enabled(s, "launch") || s.phase !== "launch" || !p || p.owner !== s.active || p.kind === "pawn" || p.frozen || s.launchDone.includes(id) || at(s, p.x, p.y, id).length) return [];
@@ -484,6 +487,7 @@ const ChessRules = (() => {
     const [x, y] = step(p.x, p.y, dir);
     const pawn = add(s, s.active, "pawn", x, y, { dir });
     if (!enter(s, pawn, x, y)) enter(s, pawn, ...step(x, y, dir));
+    if (singleLaunch(s)) finishPawnsFlight(s);
   }
 
   function launch(s, id, dir) {
@@ -496,13 +500,15 @@ const ChessRules = (() => {
   function advanceLaunch(s) {
     // Each shot can freeze another launcher or change its legal directions.
     while (s.phase === "launch") {
-      const options = figures(s, s.active).map(p => ({ id: p.id, dirs: launchOptions(s, p.id) }));
+      const options = figures(s, s.active).map(p => ({ id: p.id, dirs: launchOptions(s, p.id) }))
+        .filter(item => item.dirs.length);
+      if (singleLaunch(s) && options.length > 1) return;
       const forced = options.find(item => item.dirs.length === 1);
       if (forced) {
         placePawn(s, forced.id, forced.dirs[0]);
         continue;
       }
-      if (options.some(item => item.dirs.length)) return;
+      if (options.length) return;
       if (immediateFlight(s)) return finishPawnsFlight(s);
       return reinforce(s);
     }
@@ -601,7 +607,7 @@ const ChessRules = (() => {
   return { immediateFlight, fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
     splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
-    cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, launchOptions, launch, endTurn };
+    cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, singleLaunch, launchOptions, launch, endTurn };
 })();
 
 if (typeof module !== "undefined") module.exports = ChessRules;
