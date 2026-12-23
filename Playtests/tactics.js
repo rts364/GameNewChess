@@ -444,7 +444,7 @@ function analyze(s, { width = 6, limit = 20000, root = 3500, guard = 0 } = {}) {
   return { forecast: forecast(s), options, variation };
 }
 
-module.exports = { analyze, forecast, trap, examine, kingThreat };
+module.exports = { analyze, forecast, trap, examine, kingThreat, turns };
 if (require.main === module) {
   const data = JSON.parse(require("node:fs").readFileSync(process.argv[2] || 0, "utf8"));
   const s = data.s ?? data;
