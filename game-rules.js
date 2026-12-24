@@ -43,7 +43,7 @@ const ChessRules = (() => {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
     if (!Object.hasOwn(fields, field)) field = "forks";
-    return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+    return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, sharedClones: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
@@ -385,8 +385,7 @@ const ChessRules = (() => {
     checkEnd(s);
     if (s.phase === "end") return true;
     if (stop || s.move.visited.length === s.move.distance) {
-      const canClone = enabled(s, "clone") && p.original && !p.cloned && piece(s, id) && !p.frozen && boardAt(s, x, y) === home(other(p.owner));
-      if (canClone) s.clones.push(p.id);
+      if (canClone(s, piece(s, id))) s.clones.push(p.id);
       s.move.done.push(id);
       s.move.id = null;
       s.move.visited = [];
@@ -461,9 +460,17 @@ const ChessRules = (() => {
     return true;
   }
 
+  // The shared supply stays spent even if the clone or its original dies.
+  const cloneOwner = (s, kind) => s.usedClones.findIndex(used => used.includes(kind));
+
+  function canClone(s, p) {
+    return enabled(s, "clone") && p?.original && p.owner === s.active && !p.cloned && !p.frozen
+      && boardAt(s, p.x, p.y) === home(other(p.owner)) && (!s.sharedClones || cloneOwner(s, p.kind) === -1);
+  }
+
   function cloneTargets(s, id) {
     const p = piece(s, id);
-    if (s.phase !== "reinforce" || !enabled(s, "clone") || !s.clones.includes(id) || !p || p.cloned || p.frozen) return [];
+    if (s.phase !== "reinforce" || !s.clones.includes(id) || !canClone(s, p)) return [];
     return directions.map((_, dir) => step(p.x, p.y, dir)).filter(([x, y]) => land(s, x, y) && !at(s, x, y).length);
   }
 
@@ -628,7 +635,7 @@ const ChessRules = (() => {
 
   return { immediateFlight, fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, start, defaultDraft, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
-    splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
+    splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneOwner, cloneTargets,
     cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, singleLaunch, launchOptions, launch, endTurn };
 })();
 

@@ -1,16 +1,18 @@
 function cloneReserve(state, side) {
   return ["king", "rook"].map(kind => {
-    const spent = state.usedClones[side].includes(kind);
-    const lost = state.phase !== "draft" && !ChessRules.figures(state, side).some(p => p.original && p.kind === kind);
-    const status = spent ? "клон выставлен" : lost ? "исходная фигура погибла" : "в запасе";
-    return { kind, available: !spent && !lost, label: ChessRules.kinds[kind] + " · " + status };
+    const owner = ChessRules.cloneOwner(state, kind);
+    const lost = state.phase !== "draft" && !state.pieces.some(p =>
+      p.original && p.kind === kind && (side == null || p.owner === side));
+    const status = owner >= 0 ? ChessRules.sides[owner] : lost ? "Недоступно" : "В запасе";
+    const reason = owner >= 0 ? "клона взяли " + status : lost ? "нет исходной фигуры" : "в запасе";
+    return { kind, available: owner < 0 && !lost, status, label: ChessRules.kinds[kind] + " · " + reason };
   });
 }
 
-function chessReserve(state, side) {
-  return cloneReserve(state, side).map(({ kind, available, label }) => {
-    return `<span class="reserve-piece${available ? "" : " used"}" title="${label}" aria-label="${label}">${kind === "king" ? "♚" : "♜"}</span>`;
-  }).join("");
+function chessReserve(state) {
+  const items = cloneReserve(state).map(({ kind, available, label, status }) =>
+    `<span class="reserve" title="${label}" aria-label="${label}"><span class="reserve-piece${available ? "" : " used"}">${kind === "king" ? "♚" : "♜"}</span>${status}</span>`);
+  return `<div class="shared-reserve">Общий резерв ${items.join("")}</div>`;
 }
 
 const ChessCards = (() => {
@@ -21,7 +23,7 @@ const ChessCards = (() => {
     ["Фигуры", [
       ["move", "Движение", "2 или 3 шага", "Все свободные фигуры идут на 2 или все на 3 клетки. Сначала короли, затем ладьи. Поворачивать можно, возвращаться нельзя. Столкновение завершает движение. В пропасть можно идти только вынужденно."],
       ["cataclysm", "Катаклизм", "30 запусков", "После движения при счётчике от 30 обрушьте крайнюю вертикаль. Фигуры погибают, пешки остаются. Каждая погибшая фигура уменьшает счётчик вдвое с округлением вниз."],
-      ["clone", "Подкрепление", "Клон у цели", "Если исходная фигура закончила движение на старте соперника, поставьте клона на соседнюю свободную клетку земли по стороне. Один клон каждого типа. Запускает пешки со следующего хода владельца."]
+      ["clone", "Подкрепление", "На двоих", "На двоих один клон короля и один клон ладьи за партию. Если исходная фигура закончила движение на старте соперника, поставьте её клона на соседнюю по стороне свободную клетку земли. Клон действует со следующего хода владельца."]
     ]],
     ["Пешки", [
       ["march", "Марш", "До 2 клеток", "Ранее запущенные пешки летят до двух клеток. Если пешка попадает в свою фигуру, обе замораживаются и эта фигура пропускает запуск."],
@@ -106,7 +108,7 @@ const ChessCards = (() => {
         const reserve = isBridge ? [] : cloneReserve(s, s.active);
         const remaining = reserve.filter(item => item.available).map(item => item.kind);
         const count = isBridge ? stock : remaining.length;
-        resource = isBridge ? "Осталось земли: " + count : "Осталось клонов: " + count + ". " + reserve.map(item => item.label).join(". ");
+        resource = isBridge ? "Осталось земли: " + count : "Доступно вашей стороне: " + count + ". " + reserve.map(item => item.label).join(". ");
         art.innerHTML = !isBridge && count ? pieceBadges(remaining)
           : `<span class="resource-count" data-count="${count}" aria-hidden="true">${count}</span>`;
         art.title = resource;
