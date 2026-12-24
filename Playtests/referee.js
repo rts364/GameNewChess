@@ -5,8 +5,8 @@ const R = require("../game-rules");
 const snapshot = require("./snapshot");
 const boardInfo = require("./board-info");
 
-const defaultDraft = [["place", "king", 0, 0], ["place", "rook", 7, 0],
-  ["place", "king", 1, 11], ["place", "rook", 6, 11]];
+const defaultDraft = [["place", "king", 1, 11], ["place", "rook", 6, 11],
+  ["place", "king", 0, 0], ["place", "rook", 7, 0]];
 const commands = new Set(["startsMove", "moveTo", "moveFigure", "clone", "endTurn",
   "cataclysm", "launch", "build", "maneuver", "endPawns", "resolve", "endClashes"]);
 

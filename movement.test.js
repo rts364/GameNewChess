@@ -4,7 +4,7 @@ const R = require("./game-rules.js");
 
 function draft() {
   const s = R.create(undefined, "original");
-  for (const args of [["king",0,0], ["rook",4,0], ["king",1,11], ["rook",5,11]]) {
+  for (const args of [["king",1,11], ["rook",5,11], ["king",0,0], ["rook",4,0]]) {
     assert.ok(R.place(s, ...args));
   }
   return s;
@@ -61,7 +61,7 @@ for (const distance of R.distances) {
     const routes = [...R.openingRoutes(s).values()];
     const path = routes.find(options => options.has(distance)).get(distance);
     assert.ok(R.startAt(s, ...path.at(-1)));
-    assert.ok(R.launch(s, 4, 2));
+    assert.ok(R.launch(s, 2, 2));
     if (s.phase === "pawns") assert.ok(R.endPawns(s));
     assert.equal(s.phase, "clashes");
     assert.ok(R.endClashes(s));

@@ -19,7 +19,7 @@ for (const [id, gaps] of Object.entries({ plain: 24, passes: 36, chasm: 48 })) {
       assert.deepEqual(row, [...row].reverse());
       assert.equal(row.join("").replaceAll("A", "B"), s.board[11-y].join("").replaceAll("A", "B"));
     }
-    for (const [kind, x, y] of [["king",0,0], ["rook",7,0], ["rook",7,11], ["king",0,11]])
+    for (const [kind, x, y] of [["rook",7,11], ["king",0,11], ["king",0,0], ["rook",7,0]])
       assert.ok(R.place(s, kind, x, y));
     assert.equal(s.phase, "choose");
     assert.ok(R.openingRoutes(s).size);

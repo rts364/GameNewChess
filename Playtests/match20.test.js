@@ -13,6 +13,7 @@ function play(s, actions) {
 
 function after(n) {
   const s = R.create(["bridge"], "passes");
+  delete s.ownDraft;
   play(s, draft);
   for (const m of moves.slice(0, n)) {
     assert.equal(s.turn, m.turn);

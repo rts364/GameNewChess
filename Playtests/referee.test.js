@@ -9,6 +9,7 @@ const R = require("../game-rules");
 function game18() {
   const s = R.create(undefined, "original");
   delete s.singleOpeningLaunch;
+  delete s.ownDraft;
   return s;
 }
 
@@ -47,7 +48,7 @@ test("Снимок обновляется после принятой части
   const run = start(t);
   const initial = run("init");
   assert.throws(() => run("init"));
-  const input = { revision: 0, side: 0, actions: [["startsMove", 3], ["moveTo", 3, 2, 9], ["endPawns"]] };
+  const input = { revision: 0, side: 0, actions: [["startsMove", 3], ["moveTo", 1, 2, 9], ["endPawns"]] };
   const current = run("play", input);
   assert.deepEqual(current.rejected, ["endPawns"]);
   assert.match(current.position[0], /К C10/);
@@ -62,19 +63,19 @@ test("Просмотр плана показывает маршрут и зап�
   const initial = run("init");
   assert.equal(initial.field, "passes");
   assert.deepEqual(initial.info.routes[3], ["C12→C11→C10"]);
-  const plan = { side: 0, revision: 0, actions: [["startsMove",3], ["moveTo",3,2,9], ["moveTo",4,5,9]] };
+  const plan = { side: 0, revision: 0, actions: [["startsMove",3], ["moveTo",1,2,9], ["moveTo",2,5,9]] };
   const draft = run("preview", plan);
   assert.equal(draft.preview, true);
   assert.equal(draft.phase, "launch");
-  assert.deepEqual(draft.info.launch[0], [3, [0,1,2,3]]);
+  assert.deepEqual(draft.info.launch[0], [1, [0,1,2,3]]);
   assert.notEqual(initial.image, draft.image);
   assert.deepEqual(run("status"), initial);
   const committed = run("play", plan);
   assert.equal(committed.revision, 1);
   assert.deepEqual(committed.position, draft.position);
   assert.deepEqual(committed.events, draft.events);
-  const next = run("play", { side: 0, revision: 1, actions: [["launch",3,0], ["launch",4,0]] });
-  assert.deepEqual(next.rejected, ["launch",4,0]);
+  const next = run("play", { side: 0, revision: 1, actions: [["launch",1,0], ["launch",2,0]] });
+  assert.deepEqual(next.rejected, ["launch",2,0]);
   assert.equal(next.turn, 2);
   assert.equal(next.side, 1);
   assert.equal(next.cataclysm.launches, 1);

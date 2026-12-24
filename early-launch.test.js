@@ -4,7 +4,7 @@ const R = require("./game-rules.js");
 
 function draft(disabled = R.demo) {
   const s = R.create(disabled, "original");
-  for (const [kind, x, y] of [["king",0,0], ["rook",7,0], ["king",0,11], ["rook",6,11]])
+  for (const [kind, x, y] of [["king",0,11], ["rook",6,11], ["king",0,0], ["rook",7,0]])
     assert.ok(R.place(s, kind, x, y));
   return s;
 }
@@ -16,24 +16,24 @@ function beforeMarch(s) {
 }
 
 for (const field of Object.keys(R.fields)) {
-  for (const id of [3, 4]) {
-    test(`${field} · белые запускают одну пешку с ${id === 3 ? "короля" : "ладьи"} на выбор`, () => {
+  for (const id of [1, 2]) {
+    test(`${field} · белые запускают одну пешку с ${id === 1 ? "короля" : "ладьи"} на выбор`, () => {
       const s = R.create(R.demo, field);
-      for (const args of [["king",0,0], ["rook",7,0], ["king",1,11], ["rook",6,11]])
+      for (const args of [["king",1,11], ["rook",6,11], ["king",0,0], ["rook",7,0]])
         assert.ok(R.place(s, ...args));
       assert.equal(R.launch(s, id, 0), false);
       assert.ok(R.startsMove(s, 2));
-      for (const figure of [3, 4]) {
+      for (const figure of [1, 2]) {
         const [path] = R.moveRoutes(s, figure).values();
         assert.ok(R.moveTo(s, figure, ...path.at(-1)));
       }
       assert.equal(R.endPawns(s), false);
-      assert.ok(R.launchOptions(s, 3).includes(0));
-      assert.ok(R.launchOptions(s, 4).includes(0));
+      assert.ok(R.launchOptions(s, 1).includes(0));
+      assert.ok(R.launchOptions(s, 2).includes(0));
       const { x, y } = R.piece(s, id);
       assert.ok(R.launch(s, id, 0));
       assert.equal(R.launch(s, id, 1), false);
-      const other = id === 3 ? 4 : 3;
+      const other = id === 1 ? 2 : 1;
       assert.deepEqual(R.launchOptions(s, other), []);
       assert.equal(R.launch(s, other, 0), false);
       assert.deepEqual(R.pawns(s, 0).map(p => [p.x,p.y]), [[x,y - 2]]);
@@ -53,9 +53,9 @@ for (const field of Object.keys(R.fields)) {
 test("Чёрные с первого хода и белые со второго запускают с обеих фигур", () => {
   const s = draft();
   beforeMarch(s);
-  assert.ok(R.launch(s, 3, 0));
+  assert.ok(R.launch(s, 1, 0));
   assert.ok(R.endPawns(s));
-  for (const [first, second, dir] of [[1, 2, 1], [3, 4, 0]]) {
+  for (const [first, second, dir] of [[3, 4, 1], [1, 2, 0]]) {
     beforeMarch(s);
     assert.ok(R.launch(s, first, dir));
     assert.equal(R.endPawns(s), false);
@@ -69,10 +69,10 @@ test("Чёрные с первого хода и белые со второго 
 test("Занятая фигура пропускает запуск, прогноз не добавляет пешек", () => {
   const s = draft();
   s.phase = "reinforce";
-  s.pieces.push({id:s.nextId++, owner:0, kind:"pawn", x:0, y:11, carrier:3, dir:0});
+  s.pieces.push({id:s.nextId++, owner:0, kind:"pawn", x:0, y:11, carrier:1, dir:0});
   assert.ok(R.endTurn(s));
-  assert.deepEqual(R.launchOptions(s, 3), []);
-  assert.ok(R.launch(s, 4, 0));
+  assert.deepEqual(R.launchOptions(s, 1), []);
+  assert.ok(R.launch(s, 2, 0));
   assert.deepEqual(R.pawns(s, 0).map(p => p.y), [9, 9]);
   const future = R.forecastPawns(s, 2);
   assert.deepEqual(R.pawns(future, 0).map(p => p.y), [7, 7]);
@@ -90,7 +90,7 @@ test("Прогноз во время запуска учитывает выбр�
   const s = draft();
   s.turn = 3;
   beforeMarch(s);
-  assert.ok(R.launch(s, 3, 0));
+  assert.ok(R.launch(s, 1, 0));
   const before = structuredClone(s);
   for (const [n, y] of [[1,9], [2,7], [3,7]]) {
     const future = R.forecastPawns(s, n);
@@ -107,9 +107,9 @@ test("Марш до запуска замораживает свою фигур�
     s.pieces.push({id:s.nextId++, owner:0, kind:"pawn", x:0, y:11-distance, dir:2});
     assert.ok(R.endTurn(s));
     assert.equal(s.phase, "launch");
-    assert.deepEqual(R.launchOptions(s, 3), []);
-    assert.equal(R.launch(s, 3, 0), false);
-    assert.ok(R.launch(s, 4, 0));
+    assert.deepEqual(R.launchOptions(s, 1), []);
+    assert.equal(R.launch(s, 1, 0), false);
+    assert.ok(R.launch(s, 2, 0));
     assert.deepEqual(R.clashes(s).map(c => c.type), ["split"]);
     assert.equal(R.at(s, 0, 11).length, 2);
     assert.equal(R.pawns(s, 0).length, 2);
@@ -123,9 +123,9 @@ test("Старые пешки проходят марш один раз, даж�
   s.pieces.push({id:s.nextId++, owner:0, kind:"pawn", x:2, y:8, dir:0});
   assert.ok(R.endTurn(s));
   assert.equal(R.piece(s, 5).y, 6);
-  assert.ok(R.launch(s, 3, 0));
+  assert.ok(R.launch(s, 1, 0));
   assert.deepEqual(R.pawns(R.forecastPawns(s, 1), 0).map(p => p.y), [6, 9]);
-  assert.ok(R.launch(s, 4, 0));
+  assert.ok(R.launch(s, 2, 0));
   assert.deepEqual(R.pawns(s, 0).map(p => p.y), [6, 9, 9]);
 });
 
@@ -134,11 +134,11 @@ test("Новая пешка сразу блокирует запуск свое�
     const s = draft();
     s.turn = 3;
     beforeMarch(s);
-    R.piece(s, 4).x = distance;
-    assert.ok(R.launch(s, 3, 1));
-    assert.equal(R.launch(s, 4, 0), false);
+    R.piece(s, 2).x = distance;
+    assert.ok(R.launch(s, 1, 1));
+    assert.equal(R.launch(s, 2, 0), false);
     assert.deepEqual(R.pawns(s, 0).map(p => [p.x, p.y]), [[distance, 11]]);
-    assert.equal(R.piece(s, 4).frozen, true);
+    assert.equal(R.piece(s, 2).frozen, true);
     assert.deepEqual(R.clashes(s).map(c => c.type), ["split"]);
     assert.equal(s.phase, "clashes");
   }
@@ -147,9 +147,9 @@ test("Новая пешка сразу блокирует запуск свое�
 test("Запуск за край сразу убирает пешку и расходует запуск", () => {
   const s = draft();
   beforeMarch(s);
-  assert.ok(R.launch(s, 3, 3));
+  assert.ok(R.launch(s, 1, 3));
   assert.deepEqual(R.pawns(s, 0), []);
-  assert.equal(R.launch(s, 4, 0), false);
+  assert.equal(R.launch(s, 2, 0), false);
   assert.equal(s.cataclysm.launches, 1);
   assert.equal(s.turn, 2);
 });
@@ -159,9 +159,9 @@ test("Король уходит с линии своего Марша и стр�
   s.pieces.push({ id: s.nextId++, owner: 0, kind: "pawn", x: 0, y: 9, dir: 2 });
   assert.ok(R.startAt(s, 1, 10, 2));
   assert.equal(R.piece(s, 5).y, 9);
-  assert.ok(R.moveTo(s, 4, 7, 10));
+  assert.ok(R.moveTo(s, 2, 7, 10));
   assert.equal(R.piece(s, 5).y, 11);
-  assert.ok(R.launch(s, 3, 0));
+  assert.ok(R.launch(s, 1, 0));
   assert.equal(R.piece(s, 6).x, 1);
   assert.equal(R.piece(s, 6).y, 8);
 });
