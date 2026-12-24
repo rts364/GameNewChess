@@ -214,3 +214,21 @@ dialog:has(.field-list) h2 { margin: 0 0 12px; }
   .field-option small { align-self: start; }
 }
 .deck-group label[hidden] { display: none; }
+
+#puzzles, .puzzle-list b { color: var(--gold); }
+.puzzle-list { display: grid; gap: 10px; clear: both; }
+.puzzle-list button { text-align: left; padding: 12px 15px; }
+.puzzle-list small { display: block; color: #c4d0d5; margin-top: 4px; }
+.puzzle-note { border-bottom: 1px solid var(--edge); padding-bottom: 10px; margin-bottom: 10px; }
+.puzzle-note p { margin: 0 0 6px; color: var(--blue); }
+.puzzle-note summary { cursor: pointer; color: var(--gold); }
+.puzzle-note .quiet { padding: 4px 0; }
+@media (max-width: 555px) {
+  .brand strong { display: none; }
+  .topbar { padding-inline: 6px; }
+}
+@media (max-width: 385px) {
+  .brand { display: none; }
+  .toolbar { width: 100%; justify-content: space-between; }
+  .toolbar button { font-size: 12px; padding-inline: 3px; }
+}
