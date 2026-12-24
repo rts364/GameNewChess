@@ -1,17 +1,38 @@
-.deck-open {
-  position: absolute;
-  right: 12px;
-  top: 8px;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  color: #b7cbd7;
-  background: transparent;
-  font-size: 20px;
-  line-height: 1;
+.card-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-top: 1px solid var(--edge);
+  background: #14212d;
 }
-.deck-open:hover { color: #ffd78c; }
+.card-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px;
+  color: #c7d7de;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.card-tools button:hover { color: var(--gold); background: #263745; }
+#toggle-cards::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+}
+#toggle-cards[aria-expanded="false"]::before { transform: translateY(-2px) rotate(135deg); }
+#deck-open { margin-left: auto; font-size: 20px; line-height: 1; }
+#launch-count { margin-left: auto; color: var(--gold); font-size: 13px; }
+@media (max-width: 370px) {
+  .card-tools { padding-inline: 5px; gap: 2px; }
+  .card-tools button, #launch-count { font-size: 12px; }
+}
 .deck-presets { display: flex; gap: 8px; margin: 14px 0; }
 .deck-presets button { flex: 1; }
 .deck-group { margin: 8px 0; padding: 4px 10px 8px; border: 1px solid #405463; border-radius: 8px; }
@@ -23,31 +44,10 @@
 .deck-note { font-size: 14px; }
 #freeze { color: #ffba97; }
 @media(max-width: 430px) { .deck-group small { display:none; } }
-#steps:not([hidden]) { display: flex; padding: 12px 12px 0; gap: 6px; }
-.turn-step {
-  flex: 1; display: grid; grid-template-columns: auto auto; justify-content: center;
-  align-items: center; gap: 4px; padding: 9px 2px; min-width: 0;
-  color: #b6c7d1; background: #12202b; border: 1px solid #324856; font-size: 13px;
-}
-.turn-step span {
-  width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center;
-  border: 1px solid currentColor; font: 600 11px/1 system-ui;
-}
-.turn-step small { grid-column: 1 / -1; font-size: 11px; }
-.turn-step[aria-current] { color: #ffda92; border-color: #e4b66e; background: #38342a; }
-.turn-step[aria-current] span { background: var(--gold); color: #182532; border: none; }
-.turn-step.done { color: #8bd7c5; }
-.turn-step:hover { border-color: var(--gold); }
-@media (max-width: 1000px) {
-  #steps:not([hidden]) { padding: 8px 6px 0; gap: 4px; }
-  .turn-step { font-size: 12px; }
-  .rule-card strong { font-size: 12px; }
-}
 .action-cards {
   position: relative;
-  padding: 12px 14px 15px;
+  padding: 0 12px 12px;
   background: #14212d;
-  border-top: 1px solid var(--edge);
 }
 .cards-phase h3 {
   display: flex;
@@ -63,12 +63,10 @@
   background: #354754;
   flex: 1;
 }
-.cards-phase:first-of-type h3 { margin-top: 0; padding-inline: 32px; }
+.cards-phase:first-of-type h3 { margin-top: 0; }
 .rule-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; }
-.rule-cards:has(> :nth-child(4)) {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
+.rule-cards:has(> :nth-child(4)) { gap: 4px; }
+.rule-cards:has(> :nth-child(4)) .rule-card { grid-template-rows: 24px auto 32px; }
 .rule-card {
   position: relative;
   display: grid;
@@ -158,11 +156,10 @@
 .rule-card.available { border-color: #f4c578; box-shadow: 0 0 0 1px #e6b968, 0 0 12px #ddb57233; }
 .rule-card:hover, .rule-card:focus-visible { border-color: #ffe1a0; filter: brightness(1.1); }
 .card-details { position: absolute; z-index: 3; left: 10px; right: 10px; pointer-events: none; font-size: 14px; padding: 12px; background: #233848; color: #f6f7ed; border: 1px solid #6a8796; box-shadow: 0 6px 18px #09111bbd; border-radius: 8px; }
-.sidebar { overflow: visible; }
+.sidebar { overflow: visible; min-height: 0; }
 .controls[data-phase="choose"] .actions, .controls[data-phase="launch"] .actions, .controls[data-phase="draft"] .actions, .controls[data-phase="pawns"] .actions { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .controls .choice-grid { grid-column: 1/-1; }
 .controls[data-phase="choose"] .choice { background: #693e3b; border-color: #bf7565; font-weight: 600; }
-.action-cards:not(:has(.cards-phase)) { min-height: 42px; }
 .controls .instruction { margin: 2px 0 9px; }
 .controls h2 { margin: 0; font-size: 24px; }
 .controls .primary { margin-top: 8px; }
@@ -173,7 +170,7 @@
   .controls { padding: 10px 14px; }
 }
 @media (max-width: 1100px) {
-  .rule-card small { font-size: 12px; }
+  .rule-card strong { font-size: 12px; }
 }
 @media (max-width: 430px) {
   .action-cards { padding-inline: 7px; }
@@ -196,9 +193,8 @@
   .controls .instruction { font-size: 15px; margin-bottom: 6px; }
   .controls .primary { padding-block: 6px; }
   .controls .action { padding-block: 4px; }
-  .action-cards { padding-block: 9px; }
+  .action-cards { padding-bottom: 9px; }
   .cards-phase h3 { margin: 7px 0 5px; }
-  .deck-open { top: 5px; }
   .rule-card { grid-template-rows: 23px auto 23px; }
 }
 .rule-card[data-id="cataclysm"] .card-art::before {
