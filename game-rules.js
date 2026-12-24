@@ -265,7 +265,8 @@ const ChessRules = (() => {
   }
 
   function splitOptions(s, clash) {
-    if (!clash || clash.type !== "split" || !enabled(s, "split") || !hasFigureOnTile(s, clash)) return [];
+    if (!clash || clash.type !== "split" || !enabled(s, "split")) return [];
+    if (s.splitRequiresFigure && !hasFigureOnTile(s, clash)) return []; // Партии до версии 0.25
     const { x, y, group } = clash;
     return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
       .filter(option => !raysMeet(s, ...group, option.a, option.b));
