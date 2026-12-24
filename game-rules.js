@@ -42,7 +42,7 @@ const ChessRules = (() => {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
     if (!Object.hasOwn(fields, field)) field = "passes";
-    return { figuresFirst: true, singleOpeningLaunch: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
+    return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
@@ -54,21 +54,24 @@ const ChessRules = (() => {
     return p;
   }
 
+  // Before 0.20 players placed the opposing pieces, so black received IDs 1 and 2.
+  const draftOwner = s => s.ownDraft ? s.active : other(s.active);
+
   function draftKinds(s) {
-    const placed = figures(s, other(s.active));
+    const placed = figures(s, draftOwner(s));
     return ["king", "rook"].filter(kind => !placed.some(p => p.kind === kind));
   }
 
   function canPlace(s, x, y) {
-    if (s.phase !== "draft" || boardAt(s, x, y) !== home(other(s.active))) return false;
+    if (s.phase !== "draft" || boardAt(s, x, y) !== home(draftOwner(s))) return false;
     const targetTile = tile({ x, y });
     return !s.pieces.some(p => tile(p) === targetTile);
   }
 
   function place(s, kind, x, y) {
     if (!draftKinds(s).includes(kind) || !canPlace(s, x, y)) return false;
-    add(s, other(s.active), kind, x, y, { original: true, cloned: false });
-    log(s, `${sides[s.active]} ставят фигуру «${kinds[kind]}» соперника на ${coordinate(x, y)}.`);
+    add(s, draftOwner(s), kind, x, y, { original: true, cloned: false });
+    log(s, `${sides[s.active]} ставят фигуру «${kinds[kind]}» на ${coordinate(x, y)}.`);
     s.draft++;
     if (s.draft === draftOrder.length) {
       s.active = 0;
