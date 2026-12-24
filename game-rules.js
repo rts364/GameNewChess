@@ -8,6 +8,7 @@ const ChessRules = (() => {
     return top.concat(top.slice().reverse().map(row => row.replaceAll("A", "B")));
   }
   const fields = {
+    duel: { name: "1×1", rows: symmetric(["AA", "G.", "GG", "G."]) },
     forks: { name: "Развилки", rows: symmetric(["AAA.", "G.GG", "G.G.", "G.G.", "GGGG", "G.G."]) },
     plain: { name: "Равнина", rows: symmetric(["AAAA", "G.G.", "GGGG", "G.G.", "GGGG", "G.G."]) },
     passes: { name: "Перевалы", rows: symmetric(["AAA.", "G.G.", ".GGG", ".G..", "GGGG", "G.G."]) },
@@ -19,23 +20,24 @@ const ChessRules = (() => {
   const sides = ["Белые", "Чёрные"];
   const kinds = { king: "король", rook: "ладья", pawn: "пешка" };
   const letters = "ABCDEFGH";
+  // Keep the same key stride for all boards and archived positions.
   const key = (x, y) => y * width + x;
-  const inside = (x, y) => x >= 0 && x < width && y >= 0 && y < height;
+  const inside = (s, x, y) => x >= 0 && x < s.board[0].length && y >= 0 && y < s.board.length;
   const coordinate = (x, y) => `${letters[x]}${y + 1}`;
   const step = (x, y, dir) => [x + directions[dir][0], y + directions[dir][1]];
   const other = side => 1 - side;
   const home = side => side === 0 ? "B" : "A";
-  const boardAt = (s, x, y) => inside(x, y) ? s.board[y][x] : null;
+  const boardAt = (s, x, y) => inside(s, x, y) ? s.board[y][x] : null;
   const land = (s, x, y) => Boolean(boardAt(s, x, y) && boardAt(s, x, y) !== ".");
   const at = (s, x, y, except) => s.pieces.filter(p => p.x === x && p.y === y && p.id !== except);
   const piece = (s, id) => s.pieces.find(p => p.id === id);
   const figures = (s, side) => s.pieces.filter(p => p.owner === side && p.kind !== "pawn");
   const pawns = (s, side) => s.pieces.filter(p => p.owner === side && p.kind === "pawn");
-  const draftOrder = [0, 0, 1, 1];
+  const draftOrder = field => field === "duel" ? [0, 1] : [0, 0, 1, 1];
   const log = (s, message) => s.log.push(message);
 
   const demo = ["bridge"];
-  const enabled = (s, id) => !s.disabled.includes(id);
+  const enabled = (s, id) => !(s.field === "duel" && id === "clone") && !s.disabled.includes(id);
   function create(disabled = demo, field) {
     const off = new Set(disabled);
     off.delete("move");
@@ -44,9 +46,9 @@ const ChessRules = (() => {
     }
     if (!Object.hasOwn(fields, field)) field = "forks";
     return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, sharedClones: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
-      cataclysm: { launches: 0, left: 0, right: width - 1 },
+      cataclysm: { launches: 0, left: 0, right: fields[field].rows[0].length - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
-      maneuverDirection: null, turnedPawns: [], winner: null, log: ["Началась расстановка 2–2."] };
+      maneuverDirection: null, turnedPawns: [], winner: null, log: [field === "duel" ? "Расстановка королей 1×1." : "Началась расстановка 2–2."] };
   }
 
   function add(s, owner, kind, x, y, extra = {}) {
@@ -60,7 +62,8 @@ const ChessRules = (() => {
 
   function draftKinds(s) {
     const placed = figures(s, draftOwner(s));
-    return ["king", "rook"].filter(kind => !placed.some(p => p.kind === kind));
+    const kinds = s.field === "duel" ? ["king"] : ["king", "rook"];
+    return kinds.filter(kind => !placed.some(p => p.kind === kind));
   }
 
   function canPlace(s, x, y) {
@@ -74,17 +77,19 @@ const ChessRules = (() => {
     add(s, draftOwner(s), kind, x, y, { original: true, cloned: false });
     log(s, `${sides[s.active]} ставят фигуру «${kinds[kind]}» на ${coordinate(x, y)}.`);
     s.draft++;
-    if (s.draft === draftOrder.length) {
+    const order = draftOrder(s.field);
+    if (s.draft === order.length) {
       s.active = 0;
       beginTurn(s);
     } else {
-      s.active = draftOrder[s.draft];
+      s.active = order[s.draft];
     }
     return true;
   }
 
   // Use the same placement rules and piece IDs for the browser and the referee.
   function defaultDraft(field) {
+    if (field === "duel") return [["place", "king", 0, 7], ["place", "king", 3, 0]];
     const [whiteKing, whiteRook, blackKing, blackRook] = field === "forks" ? [2, 5, 5, 2]
       : field === "original" ? [1, 6, 4, 1] : [1, 6, 6, 1];
     return [["place", "king", whiteKing, 11], ["place", "rook", whiteRook, 11],
@@ -130,9 +135,9 @@ const ChessRules = (() => {
   }
 
   function enter(s, p, x, y) {
-    if (!inside(x, y) || (p.kind !== "pawn" && !land(s, x, y))) {
+    if (!inside(s, x, y) || (p.kind !== "pawn" && !land(s, x, y))) {
       remove(s, [p.id]);
-      log(s, `${sides[p.owner]} · ${kinds[p.kind]} ${inside(x, y) ? "падает в пропасть" : "покидает поле"}.`);
+      log(s, `${sides[p.owner]} · ${kinds[p.kind]} ${inside(s, x, y) ? "падает в пропасть" : "покидает поле"}.`);
       return true;
     }
     delete p.carrier;
@@ -243,16 +248,16 @@ const ChessRules = (() => {
       (c.type !== "split" || splitOptions(s, c).length > 0));
   }
 
-  function raysMeet(a, b, pointA, pointB) {
+  function raysMeet(s, a, b, pointA, pointB) {
     if (a.kind !== "pawn" || b.kind !== "pawn") return false;
     const ray = new Set();
     let position = pointA;
-    while (inside(...position)) {
+    while (inside(s, ...position)) {
       ray.add(key(...position));
       position = step(...position, a.dir);
     }
     position = pointB;
-    while (inside(...position)) {
+    while (inside(s, ...position)) {
       if (ray.has(key(...position))) return true;
       position = step(...position, b.dir);
     }
@@ -263,7 +268,7 @@ const ChessRules = (() => {
     if (!clash || clash.type !== "split" || !enabled(s, "split") || !hasFigureOnTile(s, clash)) return [];
     const { x, y, group } = clash;
     return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
-      .filter(option => !raysMeet(...group, option.a, option.b));
+      .filter(option => !raysMeet(s, ...group, option.a, option.b));
   }
 
   function resolve(s, x, y, dir) {
@@ -360,7 +365,7 @@ const ChessRules = (() => {
     // A collision on land completes a move, even before the last step.
     function candidates(x, y, visited) {
       return directions.map((_, dir) => step(x, y, dir))
-        .filter(([a, b]) => inside(a, b) && !visited.includes(key(a, b)));
+        .filter(([a, b]) => inside(s, a, b) && !visited.includes(key(a, b)));
     }
     function canFinish(x, y, visited) {
       if (!land(s, x, y)) return false;
@@ -416,7 +421,7 @@ const ChessRules = (() => {
   }
 
   function moveTo(s, id, x, y) {
-    if (!inside(x, y)) return false;
+    if (!inside(s, x, y)) return false;
     const steps = moveRoutes(s, id).get(key(x, y));
     return !!steps && steps.every(([tx, ty]) => moveFigure(s, id, tx, ty));
   }
@@ -438,7 +443,7 @@ const ChessRules = (() => {
   }
 
   function startAt(s, x, y, distance) {
-    if (!inside(x, y)) return false;
+    if (!inside(s, x, y)) return false;
     const options = openingRoutes(s).get(key(x, y));
     if (!options) return false;
     // A shared endpoint leaves the card undecided. Use one legal route
@@ -494,7 +499,7 @@ const ChessRules = (() => {
     if (!enabled(s, "launch") || s.phase !== "launch" || !p || p.owner !== s.active || p.kind === "pawn" || p.frozen || s.launchDone.includes(id) || at(s, p.x, p.y, id).length) return [];
     return directions.map((_, dir) => dir).filter(dir => {
       let point = step(p.x, p.y, dir);
-      while (inside(...point)) {
+      while (inside(s, ...point)) {
         const occupants = at(s, ...point);
         if (occupants.length) return !occupants.some(q => q.kind === "pawn" && !q.frozen && q.dir === (dir + 2) % 4);
         point = step(...point, dir);

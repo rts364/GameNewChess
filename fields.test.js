@@ -39,8 +39,8 @@ test("Без сохранённого поля или при ошибке выб
 for (const id of Object.keys(R.fields)) {
   test(id + " • нет квадратов земли 2×2, включая стартовые ряды и стыки тайлов", () => {
     const s = R.create([], id);
-    for (let y = 0; y < R.height - 1; y++) {
-      for (let x = 0; x < R.width - 1; x++) {
+    for (let y = 0; y < s.board.length - 1; y++) {
+      for (let x = 0; x < s.board[0].length - 1; x++) {
         const square = [[x,y], [x+1,y], [x,y+1], [x+1,y+1]];
         assert.ok(square.some(([i, j]) => !R.land(s, i, j)), R.coordinate(x, y));
       }
@@ -63,7 +63,7 @@ test("Быстрый старт и ручная расстановка дост�
     assert.equal(s.phase, "choose");
     assert.equal(s.turn, 1);
     assert.equal(s.active, 0);
-    assert.deepEqual(s.pieces.map(p => p.kind), ["king", "rook", "king", "rook"]);
+    assert.deepEqual(s.pieces.map(p => p.kind), id === "duel" ? ["king", "king"] : ["king", "rook", "king", "rook"]);
     assert.ok(R.openingRoutes(s).size);
     assert.deepEqual(R.start(undefined, id, true), R.create(undefined, id));
   }
@@ -97,4 +97,39 @@ test("Развилки · после любого дебюта белых чёр
     checked++;
   }
   assert.ok(!budget.cut && checked > 0);
+});
+
+test("1×1 · два зеркальных тайла с минимумом пропастей и двумя королями", () => {
+  const s = R.start([], "duel");
+  assert.equal(s.board.length, 8);
+  assert.equal(s.board.flat().filter(c => c === ".").length, 8);
+  for (const [y, row] of s.board.entries()) {
+    assert.equal(row.length, 4);
+    assert.deepEqual(row, [...row].reverse());
+    assert.equal(row.join("").replaceAll("A", "B"), s.board[7-y].join("").replaceAll("A", "B"));
+  }
+  assert.deepEqual(s.pieces.map(p => [p.owner, p.kind, R.coordinate(p.x,p.y)]),
+    [[0, "king", "A8"], [1, "king", "D1"]]);
+  assert.equal(R.enabled(s, "clone"), false);
+  assert.equal(R.enabled(R.start(s.disabled, "forks"), "clone"), true);
+  assert.equal(s.cataclysm.right, 3);
+  assert.ok(R.startAt(s, 0, 5));
+  assert.equal(s.phase, "launch");
+  assert.ok(R.launch(s, 1, 0));
+  assert.deepEqual(R.pawns(s, 0).map(p => [p.x,p.y]), [[0,3]]);
+});
+
+test("1×1 · ручная расстановка и вылет пешки за D", () => {
+  const s = R.start([], "duel", true);
+  assert.equal(R.place(s, "rook", 0, 7), false);
+  assert.ok(R.place(s, "king", 0, 7));
+  assert.equal(s.active, 1);
+  assert.ok(R.place(s, "king", 3, 0));
+  assert.equal(s.active, 0);
+  assert.equal(R.startAt(s, 0, 8), false);
+  assert.ok(R.startAt(s, 2, 7));
+  assert.ok(R.launch(s, 1, 1));
+  assert.deepEqual(R.pawns(s, 0), []);
+  assert.equal(s.active, 1);
+  assert.ok(R.openingRoutes(s).size);
 });

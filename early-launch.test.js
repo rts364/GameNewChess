@@ -16,6 +16,7 @@ function beforeMarch(s) {
 }
 
 for (const field of Object.keys(R.fields)) {
+  if (field === "duel") continue; // Only one launcher, covered in fields.test.js.
   for (const id of [1, 2]) {
     test(`${field} · белые запускают одну пешку с ${id === 1 ? "короля" : "ладьи"} на выбор`, () => {
       const s = R.create(R.demo, field);

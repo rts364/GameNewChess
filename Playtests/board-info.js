@@ -15,7 +15,7 @@ function rays(s) {
     const line = [cell(p)];
     for (let n = 1; n <= 2; n++) {
       const x = p.x + n * dx, y = p.y + n * dy;
-      if (!R.inside(x, y)) { line.push("край"); break; }
+      if (!R.inside(s, x, y)) { line.push("край"); break; }
       line.push(R.coordinate(x, y));
     }
     const final = R.piece(projections[p.owner], p.id);
