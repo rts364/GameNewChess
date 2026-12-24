@@ -14,6 +14,7 @@ function play(s, actions) {
 function after(n) {
   const s = R.create(["bridge"], "plain");
   delete s.ownDraft;
+  delete s.sharedClones;
   play(s, draft);
   for (const m of moves.slice(0, n)) {
     assert.equal(s.turn, m.turn);
@@ -50,4 +51,14 @@ test("21 · без Разлёта на A4 король может пройти �
     ["resolve", 0, 3, 0], ["resolve", 0, 4, 0]]);
   assert.equal(s.turn, 20);
   assert.deepEqual(R.figures(s, 0).map(p => R.coordinate(p.x, p.y)), ["A4", "A3"]);
+});
+
+test("21 · с общим резервом белые уже не могут получить вторую ладью", () => {
+  const s = after(18);
+  s.sharedClones = true;
+  assert.equal(R.cloneOwner(s, "rook"), 1);
+  const result = trap(s, 2000000);
+  assert.equal(result.forced, true);
+  assert.equal(result.checked, 124);
+  assert.deepEqual(result.cells.sort(), ["A5", "C5"]);
 });
