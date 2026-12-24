@@ -45,17 +45,25 @@ const ChessCards = (() => {
   const tileBadge = '<span class="tile-badge" aria-hidden="true">♚♜</span>';
   const required = new Set(["march", "move", "launch", "cataclysm"]);
   const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
-  function mount(container, s) {
+  const steps = ["move", "march", "launch"];
+  function mount(container, progress, s) {
+    const stages = steps.filter(id => R.enabled(s, id));
+    progress.innerHTML = stages.map((id, i) => `<button type="button" class="turn-step" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
+        <span aria-hidden="true">${i + 1}</span><strong>${cards.get(id)[1]}</strong><small></small></button>`).join("");
+    const groups = [rows[0][1].concat(rows[1][1]), rows[2][1]]
+      .map(group => group.filter(([id]) => !steps.includes(id) && R.enabled(s, id)));
     container.innerHTML = `<button type="button" class="deck-open" title="Настроить карты" aria-label="Настроить карты">⚙</button>`
-      + rows.map(([name, group]) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
-        ${group.map(([id, title, caption]) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
+      + groups.map((group, i) =>
+        !group.length ? "" : `<section class="cards-phase"><h3>${i ? "Столкновения" : "Карты хода"}</h3><div class="rule-cards">
+        ${group.map(([id, title, caption]) => `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
           <strong>${title}</strong><span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%">${id === "split" ? splitBadge : id === "turn" ? tileBadge : ""}</span>
           <small>${caption}</small></button>`).join("")}</div></section>`).join("")
       + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
+    const buttons = [...progress.querySelectorAll("button"), ...container.querySelectorAll(".rule-card")];
     const details = container.querySelector(".card-details");
     let pinned = null;
     function show(button) {
-      for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
+      for (const card of buttons) card.setAttribute("aria-expanded", String(card === button));
       details.hidden = !button;
       container.dispatchEvent(new CustomEvent("cardpreview", { detail: needsFigure(button?.dataset.id) ? button.dataset.id : null }));
       if (!button) return;
@@ -66,7 +74,7 @@ const ChessCards = (() => {
       const top = bounds.top - box.top - details.offsetHeight - 6;
       details.style.top = (bounds.top - details.offsetHeight > 8 ? top : bounds.bottom - box.top + 6) + "px";
     }
-    for (const button of container.querySelectorAll(".rule-card")) {
+    for (const button of buttons) {
       button.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") show(button); });
       button.addEventListener("pointerleave", () => show(pinned));
       button.addEventListener("focus", () => show(button));
@@ -76,16 +84,34 @@ const ChessCards = (() => {
     }
   }
 
-  function render(container, s) {
-    if (!container.firstElementChild) mount(container, s);
+  function renderSteps(progress, s) {
+    const finished = ["pawns", "clashes"].includes(s.phase);
+    const step = ["choose", "move"].includes(s.phase) ? 0
+      : s.phase === "air" ? 1 : s.phase === "launch" ? 2 : -1;
+    const moved = ["reinforce", "cataclysm"].includes(s.phase);
+    progress.hidden = ["draft", "end"].includes(s.phase);
+    for (const [i, button] of [...progress.children].entries()) {
+      const current = i === step;
+      const done = finished || i < step || (i === 0 && moved);
+      button.classList.toggle("done", done);
+      if (current) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+      button.querySelector("span").textContent = done ? "✓" : i + 1;
+      const label = i === 0 ? (s.move?.distance ? s.move.distance + " шага" : "2 или 3 шага")
+        : i === 1 ? "Автоматически" : R.singleLaunch(s) ? "1 пешка" : "По 1 с фигуры";
+      button.querySelector("small").textContent = done ? "Выполнено" : label;
+    }
+  }
+
+  function render(container, progress, s) {
+    if (!container.firstElementChild) mount(container, progress, s);
+    renderSteps(progress, s);
     const available = new Set();
     if (R.buildTargets(s).length) available.add("bridge");
     if (R.maneuverTargets(s).length) available.add("turn");
     if (s.phase === "clashes") for (const clash of R.playableClashes(s)) {
       available.add(clash.type);
     }
-    if (["choose", "move"].includes(s.phase)) available.add("move");
-    if (s.phase === "launch") available.add("launch");
     if (s.phase === "cataclysm") available.add("cataclysm");
     if (s.phase === "reinforce") available.add("clone");
     for (const button of container.querySelectorAll(".rule-card")) {
@@ -116,10 +142,6 @@ const ChessCards = (() => {
         else if (!count) summary = "Клонов нет";
       }
       if (id === "turn" && s.phase === "pawns" && s.maneuverDirection) summary = s.maneuverDirection < 0 ? "Только влево" : "Только вправо";
-      if (id === "launch" && R.singleLaunch(s)) summary = "1 пешка за ход";
-      if (id === "march" && s.phase === "launch") summary = "Выполнено";
-      if ((id === "march" || id === "launch") && s.phase === "pawns") summary = "Выполнено";
-      if (id === "move" && s.move?.distance) summary = s.move.distance + " шага";
       button.querySelector("small").textContent = summary;
       button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", needsFigure(id) ? tileRule : "", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }

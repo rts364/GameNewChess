@@ -520,6 +520,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
 
   function resize() {
     const { width: w, height: h } = canvas.getBoundingClientRect();
+    // ResizeObserver may report a collapsed canvas during navigation.
+    if (w <= 56 || h <= 116) return;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(w * pixelRatio);
     canvas.height = Math.round(h * pixelRatio);
