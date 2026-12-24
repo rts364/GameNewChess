@@ -10,6 +10,7 @@ function game18() {
   const s = R.create(undefined, "original");
   delete s.singleOpeningLaunch;
   delete s.ownDraft;
+  s.splitRequiresFigure = true;
   return s;
 }
 

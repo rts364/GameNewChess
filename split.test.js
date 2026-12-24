@@ -16,23 +16,21 @@ function position() {
   return s;
 }
 
-test("D9 — чужая пара и своя пешка не дают права на Разлёт", () => {
+test("На D9 без своей фигуры доступен Разлёт чужой пары, но не Манёвр", () => {
   const s = position();
-  const before = structuredClone(s);
-  assert.deepEqual(R.splitOptions(s, R.clashes(s)[0]), []);
-  assert.deepEqual(R.playableClashes(s), []);
-  assert.equal(R.resolve(s, 3, 8, 1), false);
-  assert.deepEqual(s, before);
   s.phase = "pawns";
   assert.deepEqual(R.maneuverTargets(s), []);
   R.endPawns(s);
-  assert.equal(s.phase, "choose");
+  assert.equal(s.phase, "clashes");
+  assert.deepEqual(R.playableClashes(s), R.clashes(s));
+  assert.ok(R.resolve(s, 3, 8, 1));
+  assert.equal(s.winner, 1);
 });
 
-test("Своя ладья открывает обе карты, Разлёт может пересечь границу тайла", () => {
+test("Своя ладья нужна только для Манёвра, Разлёт может пересечь границу тайла", () => {
   const s = position();
   Object.assign(R.piece(s, 4), { x: 3, y: 7 });
-  assert.equal(R.playableClashes(s).length, 0);
+  assert.equal(R.playableClashes(s).length, 1);
   R.piece(s, 4).y = 9;
   s.phase = "pawns";
   assert.deepEqual(R.maneuverTargets(s).map(p => p.id), [5]);
@@ -43,7 +41,7 @@ test("Своя ладья открывает обе карты, Разлёт м�
   assert.equal(s.winner, 1);
 });
 
-test("Замороженный король открывает Разлёт своей пары, отключённая карта недоступна", () => {
+test("Разлёт своей пары с замороженным королём, отключённая карта недоступна", () => {
   const s = position();
   s.active = 0;
   s.disabled.push("split");
@@ -53,14 +51,14 @@ test("Замороженный король открывает Разлёт св
   assert.equal(R.piece(s, 1).y, 9);
 });
 
-test("После Размена последней своей фигуры на тайле Разлёт закрывается", () => {
+test("После Размена последней своей фигуры на тайле Разлёт остаётся доступен", () => {
   const s = position();
   Object.assign(R.piece(s, 4), { x: 1, y: 10, frozen: true });
   s.pieces.push({ id: 6, owner: 0, kind: "pawn", x: 1, y: 10, dir: 0, frozen: true });
   assert.equal(R.playableClashes(s).length, 2);
   assert.ok(R.resolve(s, 1, 10));
-  assert.equal(s.turn, 2);
-  assert.equal(R.clashes(s).length, 1);
+  assert.equal(s.phase, "clashes");
+  assert.ok(R.resolve(s, 3, 8, 1));
 });
 
 for (const type of ["blast", "resonance"]) {
@@ -101,12 +99,10 @@ test("Пешка первой в паре может вылететь за пр�
   assert.equal(R.piece(s, 1).x, 6);
 });
 
-test("Соперник может вытолкнуть последнего короля с B1, только получив доступ к тайлу", () => {
+test("Соперник может вытолкнуть последнего короля с B1 без своей фигуры на тайле", () => {
   const s = position();
   for (const id of [1, 2]) Object.assign(R.piece(s, id), { x: 1, y: 0 });
   s.cataclysm.launches = 17;
-  assert.equal(R.resolve(s, 1, 0, 0), false);
-  Object.assign(R.piece(s, 4), { x: 1, y: 3 });
   assert.ok(R.resolve(s, 1, 0, 0));
   assert.equal(R.piece(s, 1), undefined);
   assert.equal(R.piece(s, 2).y, 1);

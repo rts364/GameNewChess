@@ -132,7 +132,6 @@
   font: 17px/1 "Segoe UI Symbol", "DejaVu Sans", sans-serif;
 }
 .piece-badges { display: flex; gap: 2px; background: none; box-shadow: none; }
-[data-id="split"] .piece-badges { left: 4px; }
 [data-id="clone"] .piece-badges, .resource-count { right: 4px; }
 .piece-badges span, .resource-count {
   display: grid;
