@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("./game-rules.js");
 
-for (const [id, gaps] of Object.entries({ forks: 36, plain: 24, passes: 36, chasm: 48 })) {
+for (const [id, gaps] of Object.entries({ forks: 32, plain: 24, passes: 36, chasm: 48 })) {
   test(id + " • симметрия, связность земли и расстановка на обоих флангах", () => {
     const s = R.create([], id);
     const visited = new Set();
@@ -47,6 +47,15 @@ for (const id of Object.keys(R.fields)) {
     }
   });
 }
+
+test("Развилки · по рядам 5 и 8 можно пройти с C на F через D и E", () => {
+  for (const y of [4, 7]) {
+    const s = R.start();
+    Object.assign(R.movingFigure(s), { x: 2, y });
+    assert.ok(R.startsMove(s, 3));
+    assert.deepEqual(R.moveRoutes(s, 1).get(R.key(5, y)), [[3, y], [4, y], [5, y]]);
+  }
+});
 
 test("Быстрый старт и ручная расстановка доступны на каждом поле", () => {
   for (const id of Object.keys(R.fields)) {
