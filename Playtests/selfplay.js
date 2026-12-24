@@ -1,8 +1,6 @@
 // Run from the repository root with node Playtests/selfplay.js > match.json
 const R = require("../game-rules.js");
 const { analyze } = require("./tactics.js");
-const draft = [["place", "king", 1, 11], ["place", "rook", 6, 11],
-  ["place", "king", 0, 0], ["place", "rook", 7, 0]];
 const settings = { width: 3, root: 900, limit: 450, guard: 6000 };
 
 function choose(s, seen = new Map()) {
@@ -19,6 +17,7 @@ function choose(s, seen = new Map()) {
 
 function play() {
   const s = R.create(), moves = [], seen = new Map();
+  const draft = R.defaultDraft(s.field);
   function apply([fn, ...args]) {
     if (!R[fn](s, ...args)) throw Error(JSON.stringify([fn, ...args]));
   }

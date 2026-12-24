@@ -48,7 +48,7 @@ test("Снимок обновляется после принятой части
   const run = start(t);
   const initial = run("init");
   assert.throws(() => run("init"));
-  const input = { revision: 0, side: 0, actions: [["startsMove", 3], ["moveTo", 1, 2, 9], ["endPawns"]] };
+  const input = { revision: 0, side: 0, actions: [["startsMove", 2], ["moveTo", 1, 2, 9], ["endPawns"]] };
   const current = run("play", input);
   assert.deepEqual(current.rejected, ["endPawns"]);
   assert.match(current.position[0], /К C10/);
@@ -61,9 +61,9 @@ test("Снимок обновляется после принятой части
 test("Просмотр плана показывает маршрут и запуск, сохраняя исходную партию", t => {
   const run = start(t);
   const initial = run("init");
-  assert.equal(initial.field, "passes");
-  assert.deepEqual(initial.info.routes[3], ["C12→C11→C10"]);
-  const plan = { side: 0, revision: 0, actions: [["startsMove",3], ["moveTo",1,2,9], ["moveTo",2,5,9]] };
+  assert.equal(initial.field, "forks");
+  assert.deepEqual(initial.info.routes[2], ["C11→C10", "C11→D11", "B12→A12"]);
+  const plan = { side: 0, revision: 0, actions: [["startsMove",2], ["moveTo",1,2,9], ["moveTo",2,5,9]] };
   const draft = run("preview", plan);
   assert.equal(draft.preview, true);
   assert.equal(draft.phase, "launch");

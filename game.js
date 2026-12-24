@@ -16,7 +16,7 @@
   function savedField() {
     try { return localStorage.getItem("chess.field"); } catch { return null; }
   }
-  let state = R.create(savedDeck(), savedField());
+  let state = R.start(savedDeck(), savedField());
   let undo = [];
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverIds, message;
@@ -275,8 +275,8 @@
 
   function figureControls() {
     if (state.phase === "choose") {
-      const title = "Движение";
       const p = R.movingFigure(state);
+      const title = !p ? "Движение" : p.kind === "king" ? "Ход короля" : "Ход ладьи";
       if (!p) return { title, hint: "Нет свободных фигур.", actions: "",
         next: primary("Продолжить", () => commit(R.startsMove, R.distances[0])) };
       if (mode === "manual") {
@@ -290,7 +290,7 @@
       }
       const fall = [...opening.values()].some(options => !R.land(state, ...options.values().next().value.at(-1)));
       return { title,
-        hint: `Ходит ${R.kinds[p.kind]} с ${R.coordinate(p.x, p.y)}. Выберите клетку на 2 или 3 шага. Клетка «2/3» сохраняет оба варианта для следующей фигуры.`
+        hint: `Выберите клетку в 2 или 3 шагах от ${R.coordinate(p.x, p.y)}. ${[...opening.values()].some(o => o.size > 1) ? "На клетке «2/3» дистанцию задаст следующая фигура." : "Дистанция общая для всех ваших фигур."}`
           + (fall ? " На клетке пропасти фигура погибнет." : ""),
         actions: choice("Идти по шагам", () => select("manual"))
       };
@@ -301,7 +301,7 @@
       const manual = mode === "step";
       const forced = R.moveTargets(state, p.id).every(([x, y]) => !R.land(state, x, y));
       return {
-        title: "Движение",
+        title: p.kind === "rook" ? "Ход ладьи" : "Ход короля",
         hint: `Ходит ${R.kinds[p.kind]} с ${R.coordinate(p.x, p.y)}. Осталось шагов: ${left}. `
           + (forced ? "Нет хода по земле. Выберите пропасть — фигура погибнет." : manual ? "Выберите следующий шаг." : "Выберите конечную клетку. Кольцо — ход, ромб — столкновение."),
         actions: choice(manual ? "Показать конечные клетки" : "Идти по шагам", () => select(manual ? null : "step", p.id))
@@ -359,7 +359,9 @@
     if (s.phase === "launch" && mode !== "clone" && !R.launchOptions(s, selected).length) {
       selected = R.figures(s, s.active).find(p => R.launchOptions(s, p.id).length)?.id ?? null;
     }
-    $("turn").textContent = s.phase === "draft" ? "Драфт 2–2" : s.phase === "end" ? "Партия завершена" : `Ход ${s.turn}`;
+    $("goal").textContent = R.enabled(s, "clone") ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
+    const turn = s.phase === "draft" ? "Драфт 2–2" : s.phase === "end" ? "Партия завершена" : `Ход ${s.turn}`;
+    $("turn").textContent = R.fields[s.field].name + "  ·  " + turn;
     const badge = $("active-side");
     badge.dataset.side = s.phase === "end" ? "end" : String(s.active);
     badge.textContent = s.phase === "end"
@@ -376,7 +378,7 @@
     const current = panel();
     controls.dataset.phase = s.phase;
     controls.innerHTML = `<h2>${current.title}</h2><p class="instruction">${current.hint}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
-    ChessCards.render($("action-cards"), s);
+    ChessCards.render($("action-cards"), $("steps"), s);
     if (message) {
       const notice = document.createElement("p");
       notice.className = "message";
@@ -445,6 +447,7 @@
     box.innerHTML = `<h2>Новая партия</h2>
       <div class="field-heading">Поле <small>Пропасти отмечены тёмным</small></div>
       <div class="field-list" role="radiogroup" aria-label="Поле">${Object.entries(R.fields).map(fieldOption).join("")}</div>
+      <label class="manual-setup"><input type="checkbox" id="manual-draft"> Расставить фигуры вручную</label>
       <div class="field-heading">Карты партии</div>
       <div class="deck-presets"><button class="choice" id="demo">Демо · без моста</button><button class="choice" id="full">Все карты</button></div>
       ${ChessCards.rows.map(([name, cards]) => `<fieldset class="deck-group"><legend>${name}</legend>
@@ -481,14 +484,14 @@
       refresh();
     };
     $("confirm-restart").onclick = () => reset(inputs.filter(input => !input.checked).map(input => input.value),
-      box.querySelector("input[name=field]:checked").value);
+      box.querySelector("input[name=field]:checked").value, $("manual-draft").checked);
     dialog.showModal();
   }
 
-  function reset(disabled, field) {
+  function reset(disabled, field, manual) {
     if (dialog.open) dialog.close();
     previewCard = null;
-    state = R.create(disabled, field); undo = [];
+    state = R.start(disabled, field, manual); undo = [];
     try { localStorage.setItem("chess.field", state.field); } catch {}
     try { localStorage.setItem("chess.disabled", JSON.stringify(state.disabled)); } catch {}
     $("action-cards").replaceChildren();
@@ -516,8 +519,8 @@
   $("help").addEventListener("click", () => {
     $("dialog-content").innerHTML = `<h2>Как играть</h2>
       <p>Побеждает игрок, у которого остаётся хотя бы один король после гибели всех королей соперника.</p>
-      <p><strong>Расстановка.</strong> Сначала белые ставят своего короля и ладью, затем чёрные ставят своих. Выбирайте фигуры в любом порядке. Ставьте их на стартовые клетки своего края на разных тайлах 4×4. Первый ход делают белые.</p>
-      <p>Сначала ходят фигуры, затем пешки. Завершают ход столкновения. Красные действия обязательны и выполняются по порядку. Синие можно пропустить. Наведите курсор на карточку или нажмите её, чтобы прочитать правило.</p>
+      <p><strong>Расстановка.</strong> В начале партии фигуры уже на доске. Для ручной расстановки отметьте флажок в окне «Новая партия». Тогда сначала белые ставят своего короля и ладью, затем чёрные ставят своих. Выбирайте фигуры в любом порядке. Ставьте их на стартовые клетки своего края на разных тайлах 4×4. Первый ход делают белые.</p>
+      <p>Сначала ходят фигуры, затем пешки. Завершают ход столкновения. Индикатор показывает обязательные этапы хода. «Марш» выполняется автоматически, если в игре есть пешки. Красная карта обязательна, синие можно пропустить. Наведите курсор на этап или карту либо нажмите для просмотра правила.</p>
       <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. Клетка «2/3» оставляет следующей фигуре обе дистанции. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.</p>
       ${R.enabled(state,"cataclysm") ? "<p><strong>Катаклизм.</strong> Если после движения фигур на счётчике хотя бы 30 запусков, обрушьте одну крайнюю вертикаль. Фигуры погибнут, пешки продолжат полёт. Мосты здесь строить нельзя. Гибель каждого короля или ладьи, включая клона, уменьшает общий счётчик вдвое с округлением вниз.</p>" : ""}
       ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> В конце этапа фигур можно выставить клона рядом с исходной фигурой, завершившей движение на старте соперника. Каждую исходную фигуру можно клонировать один раз.</p>" : ""}

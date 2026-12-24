@@ -8,6 +8,7 @@ const ChessRules = (() => {
     return top.concat(top.slice().reverse().map(row => row.replaceAll("A", "B")));
   }
   const fields = {
+    forks: { name: "Развилки", rows: symmetric(["AAA.", "G.GG", "G.G.", "G.G.", "GGG.", "G.G."]) },
     plain: { name: "Равнина", rows: symmetric(["AAAA", "G.G.", "GGGG", "G.G.", "GGGG", "G.G."]) },
     passes: { name: "Перевалы", rows: symmetric(["AAA.", "G.G.", ".GGG", ".G..", "GGGG", "G.G."]) },
     chasm: { name: "Разлом", rows: symmetric(["AA..", ".G..", ".GGG", "GG..", ".GGG", ".G.."]) },
@@ -41,7 +42,7 @@ const ChessRules = (() => {
     if (off.has("launch") || off.has("march")) {
       for (const id of ["launch", "march", "bridge", "turn"]) off.add(id);
     }
-    if (!Object.hasOwn(fields, field)) field = "passes";
+    if (!Object.hasOwn(fields, field)) field = "forks";
     return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: width - 1 },
       phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
@@ -80,6 +81,24 @@ const ChessRules = (() => {
       s.active = draftOrder[s.draft];
     }
     return true;
+  }
+
+  // Use the same placement rules and piece IDs for the browser and the referee.
+  function defaultDraft(field) {
+    const [whiteKing, whiteRook, blackKing, blackRook] = field === "forks" ? [2, 5, 5, 2]
+      : field === "original" ? [1, 6, 4, 1] : [1, 6, 6, 1];
+    return [["place", "king", whiteKing, 11], ["place", "rook", whiteRook, 11],
+      ["place", "king", blackKing, 0], ["place", "rook", blackRook, 0]];
+  }
+
+  function start(disabled, field, manual = false) {
+    const s = create(disabled, field);
+    if (manual) return s;
+    for (const [, kind, x, y] of defaultDraft(s.field)) {
+      if (!place(s, kind, x, y)) throw Error("Ошибка расстановки на поле " + fields[s.field].name);
+    }
+    s.log = [`Поле «${fields[s.field].name}». Фигуры расставлены.`, s.log.at(-1)];
+    return s;
   }
 
   function remove(s, ids) {
@@ -608,7 +627,7 @@ const ChessRules = (() => {
   }
 
   return { immediateFlight, fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
-    create, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
+    create, start, defaultDraft, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
     splitOptions, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneTargets,
     cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, singleLaunch, launchOptions, launch, endTurn };
 })();

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a27">
   <title>ChessGame · Ознакомительная партия</title>
-  <link rel="stylesheet" href="game.css?v=fields1">
-  <link rel="stylesheet" href="game-cards.css?v=cataclysm1">
-  <script src="game-rules.js?v=turn19" defer></script>
-  <script src="game-board.js?v=turn18" defer></script>
-  <script src="game-cards.js?v=turn19" defer></script>
-  <script src="game.js?v=turn19" defer></script>
+  <link rel="stylesheet" href="game.css?v=turn21">
+  <link rel="stylesheet" href="game-cards.css?v=turn21">
+  <script src="game-rules.js?v=turn21" defer></script>
+  <script src="game-board.js?v=turn21" defer></script>
+  <script src="game-cards.js?v=turn21" defer></script>
+  <script src="game.js?v=turn21" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -24,7 +24,7 @@
   <main class="game-shell">
     <section class="table" aria-label="Игровое поле">
       <header class="table-header">
-        <div><p id="turn" class="eyebrow"></p><h1>Партия в небе</h1></div>
+        <div><p id="turn" class="eyebrow"></p><h1 id="goal">Уничтожьте последнего короля соперника</h1></div>
         <div class="board-tools">
           <div class="forecast" role="group" aria-label="Прогноз движения пешек">
             <button type="button" data-turns="1" aria-pressed="false" title="Пешки через 1 ход">1 ход</button>
@@ -46,11 +46,12 @@
        <output id="coordinate" class="coordinate" aria-hidden="true"></output>
         <div class="board-key" aria-label="Обозначения поля"><span><i class="key-land"></i>Земля</span><span><i class="key-gap"></i>Пропасть</span><span><i class="key-clash"></i>Столкновение</span></div>
       </div>
-      <div id="players" class="players" aria-label="Игроки и резерв фигур"></div>
     </section>
     <aside class="sidebar" aria-label="Управление партией">
+      <section id="steps" aria-label="Этапы хода"></section>
       <section id="controls" class="controls"></section>
       <section id="action-cards" class="action-cards" aria-label="Карточки действий"></section>
+      <div id="players" class="players" aria-label="Игроки и резерв фигур"></div>
       <section class="history" aria-label="Журнал партии">
         <h2>Журнал партии</h2>
         <ol id="history"></ol>

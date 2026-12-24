@@ -5,8 +5,6 @@ const R = require("../game-rules");
 const snapshot = require("./snapshot");
 const boardInfo = require("./board-info");
 
-const defaultDraft = [["place", "king", 1, 11], ["place", "rook", 6, 11],
-  ["place", "king", 0, 0], ["place", "rook", 7, 0]];
 const commands = new Set(["startsMove", "moveTo", "moveFigure", "clone", "endTurn",
   "cataclysm", "launch", "build", "maneuver", "endPawns", "resolve", "endClashes"]);
 
@@ -30,7 +28,7 @@ function referee(directory, command, input = {}) {
     fs.mkdirSync(directory, { recursive: true });
     if (fs.existsSync(file)) throw Error("Партия уже существует");
     const s = R.create(input.disabled, input.field);
-    const draft = input.draft ?? defaultDraft;
+    const draft = input.draft ?? R.defaultDraft(s.field);
     for (const [fn, ...args] of draft) {
       if (fn !== "place" || !R.place(s, ...args)) throw Error("Ошибка расстановки");
     }

@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("./game-rules.js");
 
-for (const [id, gaps] of Object.entries({ plain: 24, passes: 36, chasm: 48 })) {
+for (const [id, gaps] of Object.entries({ forks: 36, plain: 24, passes: 36, chasm: 48 })) {
   test(id + " • симметрия, связность земли и расстановка на обоих флангах", () => {
     const s = R.create([], id);
     const visited = new Set();
@@ -28,11 +28,11 @@ for (const [id, gaps] of Object.entries({ plain: 24, passes: 36, chasm: 48 })) {
   });
 }
 
-test("Без сохранённого поля или при ошибке выбора открываются Перевалы", () => {
+test("Без сохранённого поля или при ошибке выбора открываются Развилки", () => {
   assert.deepEqual(R.create(undefined, "invalid"), R.create());
   assert.deepEqual(R.create(undefined, null), R.create());
-  assert.equal(R.create().field, "passes");
-  assert.deepEqual(R.create().board.map(row => row.join("")), R.fields.passes.rows);
+  assert.equal(R.create().field, "forks");
+  assert.deepEqual(R.create().board.map(row => row.join("")), R.fields.forks.rows);
   for (const id of Object.keys(R.fields)) assert.equal(R.create(undefined, id).field, id);
 });
 
@@ -47,3 +47,45 @@ for (const id of Object.keys(R.fields)) {
     }
   });
 }
+
+test("Быстрый старт и ручная расстановка доступны на каждом поле", () => {
+  for (const id of Object.keys(R.fields)) {
+    const s = R.start(undefined, id);
+    assert.equal(s.phase, "choose");
+    assert.equal(s.turn, 1);
+    assert.equal(s.active, 0);
+    assert.deepEqual(s.pieces.map(p => p.kind), ["king", "rook", "king", "rook"]);
+    assert.ok(R.openingRoutes(s).size);
+    assert.deepEqual(R.start(undefined, id, true), R.create(undefined, id));
+  }
+  const s = R.start();
+  assert.equal(s.field, "forks");
+  assert.deepEqual(s.pieces.map(p => R.coordinate(p.x,p.y)), ["C12","F12","F1","C1"]);
+});
+
+test("Развилки · после любого дебюта белых чёрные могут продвинуть обе фигуры и дважды выстрелить вперёд на каждой дистанции", () => {
+  const { turns } = require("./Playtests/tactics");
+  const budget = { left: 10000 };
+  let checked = 0;
+  for (const { s } of turns(R.start(), budget)) {
+    if (s.phase === "end") {
+      assert.equal(s.winner, 1);
+      continue;
+    }
+    assert.equal(s.active, 1);
+    for (const distance of R.distances) {
+      // C and F are the direct routes. If one is blocked, use the nearby exit.
+      const blocked = R.pawns(s, 0).find(p => p.dir === 0)?.x;
+      const reply = structuredClone(s);
+      assert.ok(R.startsMove(reply, distance));
+      const x = distance === 2 ? 3 : 0;
+      assert.ok(R.moveTo(reply, 3, ...(blocked === 5 ? [7 - x, 1] : [5, distance])));
+      assert.ok(R.moveTo(reply, 4, ...(blocked === 2 ? [x, 1] : [2, distance])));
+      assert.ok(R.launch(reply, 3, 2));
+      assert.ok(R.launch(reply, 4, 2));
+      assert.equal(R.pawns(reply, 1).length, 2);
+    }
+    checked++;
+  }
+  assert.ok(!budget.cut && checked > 0);
+});
