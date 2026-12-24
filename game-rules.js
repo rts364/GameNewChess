@@ -8,7 +8,7 @@ const ChessRules = (() => {
     return top.concat(top.slice().reverse().map(row => row.replaceAll("A", "B")));
   }
   const fields = {
-    forks: { name: "Развилки", rows: symmetric(["AAA.", "G.GG", "G.G.", "G.G.", "GGG.", "G.G."]) },
+    forks: { name: "Развилки", rows: symmetric(["AAA.", "G.GG", "G.G.", "G.G.", "GGGG", "G.G."]) },
     plain: { name: "Равнина", rows: symmetric(["AAAA", "G.G.", "GGGG", "G.G.", "GGGG", "G.G."]) },
     passes: { name: "Перевалы", rows: symmetric(["AAA.", "G.G.", ".GGG", ".G..", "GGGG", "G.G."]) },
     chasm: { name: "Разлом", rows: symmetric(["AA..", ".G..", ".GGG", "GG..", ".GGG", ".G.."]) },
