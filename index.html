@@ -5,17 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a27">
   <title>ChessGame · Ознакомительная партия</title>
-  <link rel="stylesheet" href="game.css?v=duel24">
+  <link rel="stylesheet" href="game.css?v=puzzles1">
   <link rel="stylesheet" href="game-cards.css?v=cards23">
   <script src="game-rules.js?v=duel24" defer></script>
   <script src="game-board.js?v=duel24" defer></script>
   <script src="game-cards.js?v=shared23" defer></script>
-  <script src="game.js?v=duel24" defer></script>
+  <script src="game-puzzles.js?v=puzzles1" defer></script>
+  <script src="game.js?v=puzzles1" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-icon" aria-hidden="true">♜</span><strong>ChessGame</strong></div>
     <div class="toolbar">
+      <button id="puzzles" class="outline">Задачи</button>
       <button id="undo" class="quiet" disabled>Шаг назад</button>
       <button id="help" class="quiet">Правила</button>
       <button id="restart" class="outline">Новая партия</button>

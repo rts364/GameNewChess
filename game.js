@@ -56,10 +56,80 @@
     message = "";
   }
 
+  let puzzle = null, savedGame = null, hintOpen = false;
+  const solved = new Set();
+  for (const [i] of ChessPuzzles.list.entries()) {
+    try { if (localStorage.getItem("chess.puzzle." + i)) solved.add(i); } catch {}
+  }
+
+  function puzzleMenu() {
+    const box = $("dialog-content");
+    box.innerHTML = `<h2>Задачи</h2><p>Вы играете за белых. Решено ${solved.size} из ${ChessPuzzles.list.length}.</p>
+      <div class="puzzle-list">${ChessPuzzles.list.map((item, i) =>
+        `<button class="choice" data-puzzle="${i}"><b>${i + 1}. ${item.title}${solved.has(i) ? " ✓" : ""}</b><small>${item.goal}</small></button>`).join("")}
+        <button class="outline" id="resume">Вернуться к партии</button></div>`;
+    for (const button of box.querySelectorAll("[data-puzzle]")) {
+      button.onclick = () => startPuzzle(Number(button.dataset.puzzle));
+    }
+    $("resume").onclick = () => {
+      dialog.close();
+      if (!savedGame) return;
+      ({ state, undo } = savedGame);
+      savedGame = puzzle = null;
+      refreshMode();
+    };
+    dialog.showModal();
+  }
+
+  function refreshMode() {
+    previewCard = null;
+    cards.replaceChildren();
+    clearSelection();
+    render();
+  }
+
+  function startPuzzle(index) {
+    if (dialog.open) dialog.close();
+    savedGame ??= { state, undo };
+    puzzle = index;
+    hintOpen = false;
+    state = ChessPuzzles.start(index);
+    undo = [];
+    refreshMode();
+    window.scrollTo(0, 0);
+  }
+
+  function puzzlePanel(outcome) {
+    const item = ChessPuzzles.list[puzzle];
+    if (outcome === null) {
+      const current = panel();
+      const reply = puzzle === 1 && state.turn === 7 ? "<p>Чёрные ушли на B2 и запустили пешку на D2. Ваш второй ход.</p>" : "";
+      current.note = `<div class="puzzle-note"><p>${item.goal}</p>${reply}
+        <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${item.hint}</details>
+        ${choice("Начать заново", () => startPuzzle(puzzle))}</div>`;
+      return current;
+    }
+    const last = puzzle === ChessPuzzles.list.length - 1;
+    return {
+      title: outcome ? "Задача решена" : "Попробуйте ещё раз",
+      hint: outcome ? item.lesson : state.winner === 1
+        ? (puzzle === 1 ? "С B3 чёрные достали вашего короля на B5. Перекройте им путь." : "Ваш король погиб при столкновении.")
+        : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие.",
+      actions: choice("К списку задач", puzzleMenu),
+      next: !outcome ? primary("Повторить", () => startPuzzle(puzzle))
+        : last ? primary("Полная партия", setup) : primary("Следующая задача", () => startPuzzle(puzzle + 1))
+    };
+  }
+
   function commit(action, ...args) {
     const snapshot = structuredClone(state);
     if (!action(state, ...args)) return fail("Это действие сейчас недоступно.");
     undo.push(snapshot);
+    if (puzzle === 1) ChessPuzzles.reply(state);
+    if (puzzle !== null && ChessPuzzles.result(puzzle, state)) {
+      solved.add(puzzle);
+      try { localStorage.setItem("chess.puzzle." + puzzle, "1"); } catch {}
+    }
     clearSelection();
     if (action === R.moveFigure && state.phase === "move") mode = "step";
     $("announce").textContent = state.log.at(-1);
@@ -140,6 +210,7 @@
 
   function onCell(x, y) {
     if (forecastTurns) return closeForecast();
+    if (puzzle !== null && ChessPuzzles.result(puzzle, state) !== null) return;
     const s = state;
     const pieces = R.at(s, x, y);
     if (mode === "clone") return commit(R.clone, selected, x, y);
@@ -366,7 +437,9 @@
 
   function render() {
     const s = state;
-    opening = s.phase === "choose" ? R.openingRoutes(s) : null;
+    const outcome = puzzle === null ? null : ChessPuzzles.result(puzzle, s);
+    $("deck-open").hidden = puzzle !== null;
+    opening = outcome === null && s.phase === "choose" ? R.openingRoutes(s) : null;
     if (opening) selected = R.movingFigure(s)?.id;
     if (s.phase === "move" && mode !== "clone") selected = R.movingFigure(s).id;
     if (s.phase === "launch" && mode !== "clone" && !R.launchOptions(s, selected).length) {
@@ -385,9 +458,19 @@
       return `<div class="player${side === 1 ? " black" : ""}${s.active === side && s.phase !== "end" ? " active" : ""}"><span class="identity"><i class="mark"></i>${name}</span><span class="reserve">${reserve}</span></div>`;
     }).join("") + (R.enabled(s, "clone") ? chessReserve(s) : "");
     bindings = new Map();
-    const current = panel();
+    if (puzzle !== null) {
+      $("goal").textContent = ChessPuzzles.list[puzzle].title;
+      $("turn").textContent = `Задача ${puzzle + 1} из ${ChessPuzzles.list.length} · ${R.fields[s.field].name}`;
+      if (outcome !== null) {
+        badge.dataset.side = "end";
+        badge.textContent = outcome ? "Решено" : "Ход окончен";
+      }
+    }
+    const current = puzzle === null ? panel() : puzzlePanel(outcome);
     controls.dataset.phase = s.phase;
-    controls.innerHTML = `<h2>${current.title}</h2><p class="instruction">${current.hint}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
+    controls.innerHTML = `${current.note || ""}<h2>${current.title}</h2><p class="instruction">${current.hint}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
+    const hint = controls.querySelector("details");
+    if (hint) hint.ontoggle = () => { if (hint.isConnected) hintOpen = hint.open; };
     renderCards();
     if (message) {
       const notice = document.createElement("p");
@@ -406,6 +489,12 @@
 
   function renderBoard() {
     const s = state;
+    if (puzzle !== null && ChessPuzzles.result(puzzle, s) !== null) {
+      for (const button of forecastButtons) button.disabled = true;
+      $("tile-key").hidden = $("forecast-status").hidden = true;
+      drawBoard(s, { targets: [], danger: [], marked: [] });
+      return;
+    }
     const zone = previewCard || (s.phase === "pawns" && mode !== "build" && R.enabled(s, "turn") ? "turn"
       : s.phase === "clashes" && R.playableClashes(s).some(c => c.type === "split") ? "split" : null);
     const key = $("tile-key");
@@ -445,7 +534,7 @@
     const cells = [...field.rows.join("")];
     const holes = cells.filter(c => c === ".").length;
     return `<label class="field-option">
-      <input type="radio" name="field" value="${id}" ${state.field === id ? "checked" : ""}>
+      <input type="radio" name="field" value="${id}" ${(savedGame?.state ?? state).field === id ? "checked" : ""}>
       <span class="field-preview" style="--cols:${field.rows[0].length};--rows:${field.rows.length}" aria-hidden="true">${cells.map(c => `<i class="${c === "." ? "gap" : c}"></i>`).join("")}</span>
       <b>${field.name}</b><small>${holes} из ${cells.length}</small>
     </label>`;
@@ -453,7 +542,7 @@
 
   function setup() {
     const box = $("dialog-content");
-    const restarting = undo.length && state.phase !== "end";
+    const restarting = (savedGame?.undo ?? undo).length && (savedGame?.state ?? state).phase !== "end";
     box.innerHTML = `<h2>Новая партия</h2>
       <div class="field-heading">Поле <small>Пропасти отмечены тёмным</small></div>
       <div class="field-list" role="radiogroup" aria-label="Поле">${Object.entries(R.fields).map(fieldOption).join("")}</div>
@@ -486,7 +575,7 @@
       for (const input of inputs) input.checked = !disabled.includes(input.value);
       refresh();
     }
-    preset(state.disabled);
+    preset((savedGame?.state ?? state).disabled);
     $("demo").onclick = () => preset(R.demo);
     $("full").onclick = () => preset([]);
     for (const input of inputs) input.onchange = () => {
@@ -507,6 +596,7 @@
   function reset(disabled, field, manual) {
     if (dialog.open) dialog.close();
     previewCard = null;
+    savedGame = puzzle = null;
     state = R.start(disabled, field, manual); undo = [];
     try { localStorage.setItem("chess.field", state.field); } catch {}
     try { localStorage.setItem("chess.disabled", JSON.stringify(state.disabled)); } catch {}
@@ -522,6 +612,7 @@
     }
   });
   $("undo").addEventListener("click", stepBack);
+  $("puzzles").addEventListener("click", puzzleMenu);
   $("restart").addEventListener("click", setup);
   cards.addEventListener("cardpreview", event => {
     const card = event.detail;
