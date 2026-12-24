@@ -21,6 +21,10 @@
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverIds, message;
 
+  const cards = $("action-cards");
+  const toggleCards = $("toggle-cards");
+  try { cards.hidden = localStorage.getItem("chess.cardsHidden") === "true"; } catch {}
+
   let previewCard = null;
   let opening = null;
   let forecastTurns = 0;
@@ -351,6 +355,15 @@
     }
   }
 
+  function renderCards() {
+    toggleCards.setAttribute("aria-expanded", String(!cards.hidden));
+    toggleCards.textContent = cards.hidden ? "Показать карты" : "Скрыть карты";
+    const count = $("launch-count");
+    count.hidden = !cards.hidden || !R.enabled(state, "cataclysm");
+    if (!count.hidden) count.textContent = `Катаклизм · ${state.cataclysm.launches}/${R.launchLimit}`;
+    if (!cards.hidden) ChessCards.render(cards, state);
+  }
+
   function render() {
     const s = state;
     opening = s.phase === "choose" ? R.openingRoutes(s) : null;
@@ -378,7 +391,7 @@
     const current = panel();
     controls.dataset.phase = s.phase;
     controls.innerHTML = `<h2>${current.title}</h2><p class="instruction">${current.hint}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
-    ChessCards.render($("action-cards"), $("steps"), s);
+    renderCards();
     if (message) {
       const notice = document.createElement("p");
       notice.className = "message";
@@ -494,7 +507,7 @@
     state = R.start(disabled, field, manual); undo = [];
     try { localStorage.setItem("chess.field", state.field); } catch {}
     try { localStorage.setItem("chess.disabled", JSON.stringify(state.disabled)); } catch {}
-    $("action-cards").replaceChildren();
+    cards.replaceChildren();
     clearSelection(); render();
   }
 
@@ -507,20 +520,28 @@
   });
   $("undo").addEventListener("click", stepBack);
   $("restart").addEventListener("click", setup);
-  $("action-cards").addEventListener("cardpreview", event => {
+  cards.addEventListener("cardpreview", event => {
     const card = event.detail;
     if (previewCard === card) return;
     previewCard = card;
     renderBoard();
   });
-  $("action-cards").addEventListener("click", event => {
-    if (event.target.closest(".deck-open")) setup();
+  $("deck-open").addEventListener("click", setup);
+  toggleCards.addEventListener("click", () => {
+    cards.hidden = !cards.hidden;
+    try { localStorage.setItem("chess.cardsHidden", String(cards.hidden)); } catch {}
+    if (cards.hidden) {
+      cards.replaceChildren();
+      previewCard = null;
+      renderBoard();
+    }
+    renderCards();
   });
   $("help").addEventListener("click", () => {
     $("dialog-content").innerHTML = `<h2>Как играть</h2>
       <p>Побеждает игрок, у которого остаётся хотя бы один король после гибели всех королей соперника.</p>
       <p><strong>Расстановка.</strong> В начале партии фигуры уже на доске. Для ручной расстановки отметьте флажок в окне «Новая партия». Тогда сначала белые ставят своего короля и ладью, затем чёрные ставят своих. Выбирайте фигуры в любом порядке. Ставьте их на стартовые клетки своего края на разных тайлах 4×4. Первый ход делают белые.</p>
-      <p>Сначала ходят фигуры, затем пешки. Завершают ход столкновения. Индикатор показывает обязательные этапы хода. «Марш» выполняется автоматически, если в игре есть пешки. Красная карта обязательна, синие можно пропустить. Наведите курсор на этап или карту либо нажмите для просмотра правила.</p>
+      <p>Сначала ходят фигуры, затем пешки. Завершают ход столкновения. Красные карты обязательны, синие можно пропустить. «Марш» выполняется автоматически. Золотая рамка отмечает доступное действие. Чтобы прочитать правило, наведите курсор на карту или нажмите на неё. Кнопка «Скрыть карты» убирает памятку до нажатия «Показать карты».</p>
       <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. Клетка «2/3» оставляет следующей фигуре обе дистанции. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.</p>
       ${R.enabled(state,"cataclysm") ? "<p><strong>Катаклизм.</strong> Если после движения фигур на счётчике хотя бы 30 запусков, обрушьте одну крайнюю вертикаль. Фигуры погибнут, пешки продолжат полёт. Мосты здесь строить нельзя. Гибель каждого короля или ладьи, включая клона, уменьшает общий счётчик вдвое с округлением вниз.</p>" : ""}
       ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> В конце этапа фигур можно выставить клона рядом с исходной фигурой, завершившей движение на старте соперника. Каждую исходную фигуру можно клонировать один раз.</p>" : ""}

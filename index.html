@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a27">
   <title>ChessGame · Ознакомительная партия</title>
-  <link rel="stylesheet" href="game.css?v=turn21">
-  <link rel="stylesheet" href="game-cards.css?v=turn21">
+  <link rel="stylesheet" href="game.css?v=cards23">
+  <link rel="stylesheet" href="game-cards.css?v=cards23">
   <script src="game-rules.js?v=turn22" defer></script>
-  <script src="game-board.js?v=turn21" defer></script>
-  <script src="game-cards.js?v=turn21" defer></script>
-  <script src="game.js?v=turn21" defer></script>
+  <script src="game-board.js?v=cards23" defer></script>
+  <script src="game-cards.js?v=cards23" defer></script>
+  <script src="game.js?v=cards23" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -48,8 +48,12 @@
       </div>
     </section>
     <aside class="sidebar" aria-label="Управление партией">
-      <section id="steps" aria-label="Этапы хода"></section>
       <section id="controls" class="controls"></section>
+      <div class="card-tools">
+        <button type="button" id="toggle-cards" aria-controls="action-cards" aria-expanded="true">Скрыть карты</button>
+        <span id="launch-count" hidden></span>
+        <button type="button" id="deck-open" title="Настроить карты" aria-label="Настроить карты">⚙</button>
+      </div>
       <section id="action-cards" class="action-cards" aria-label="Карточки действий"></section>
       <div id="players" class="players" aria-label="Игроки и резерв фигур"></div>
       <section class="history" aria-label="Журнал партии">

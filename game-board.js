@@ -454,7 +454,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     if (view.split) drawSplit(view.split);
-    ctx.font = `700 ${Math.max(9, u * .21)}px system-ui`;
+    ctx.font = `700 ${clamp(u * .21, 9, 18)}px system-ui`;
     ctx.fillStyle = "#dce9f3de";
     const label = ([x, y], numeric) => numeric ? String(y + 1) : "ABCDEFGH"[x];
     const sideways = rotation % 2 === 1;
@@ -464,7 +464,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
     for (let y = 0; y < layout.rows; y++) {
       const [px, py] = projectView(0, y + .5);
-      ctx.fillText(label(toBoardCell(0, y), !sideways), px - Math.max(13, u * .33), py);
+      ctx.fillText(label(toBoardCell(0, y), !sideways), px - Math.min(px / 2, Math.max(13, u * .33)), py);
     }
   }
 
