@@ -93,7 +93,7 @@
   }
 
   function splitOutcome(p, cell) {
-    if (!R.inside(...cell)) return p.kind === "pawn" ? "за край" : "за край · гибель";
+    if (!R.inside(state, ...cell)) return p.kind === "pawn" ? "за край" : "за край · гибель";
     if (p.kind !== "pawn" && !R.land(state, ...cell)) return "падение";
     return R.at(state, ...cell).length ? "столкновение" : "";
   }
@@ -114,7 +114,7 @@
     switch (s.phase) {
       case "draft": {
         const cells = [];
-        for (const y of [0, R.height - 1]) for (let x = 0; x < R.width; x++) {
+        for (const y of [0, s.board.length - 1]) for (let x = 0; x < s.board[0].length; x++) {
           if (R.canPlace(s, x, y)) cells.push([x, y]);
         }
         return cells;
@@ -222,7 +222,7 @@
     const available = R.draftKinds(state);
     if (!available.includes(draftKind)) draftKind = available[0];
     return {
-      title: "Расстановка", hint: `Поставьте ${state.active === 0 ? "белую" : "чёрную"} фигуру ${available.length === 1 ? "на другой тайл" : "на стартовую клетку"} · ${state.draft + 1}/4`,
+      title: "Расстановка", hint: state.field === "duel" ? `Поставьте своего короля на стартовую клетку · ${state.draft + 1}/2` : `Поставьте ${state.active === 0 ? "белую" : "чёрную"} фигуру ${available.length === 1 ? "на другой тайл" : "на стартовую клетку"} · ${state.draft + 1}/4`,
       actions: available.map(kind => action(kind === "king" ? "Король" : "Ладья", "", symbols[kind], () => {
         draftKind = kind; message = ""; render();
       }, { chosen: draftKind === kind })).join("")
@@ -263,7 +263,7 @@
     const { item, options, play } = split;
     const [a, b] = item.group;
     const label = (p, cell) => {
-      const inside = R.inside(...cell);
+      const inside = R.inside(state, ...cell);
       const warning = splitOutcome(p, cell);
       const pawn = p.kind === "pawn" ? `<i style="--dir:${p.dir * 90}deg" aria-hidden="true"></i>` : "";
       return `<span>${pawn}${R.kinds[p.kind]} ${inside ? R.coordinate(...cell) : ""}${warning ? `<small>${warning}</small>` : ""}</span>`;
@@ -326,7 +326,7 @@
     const p = launchers.find(item => item.id === selected);
     return {
       title: R.singleLaunch(state) ? "Первый ход · одна пешка" : "Запуск после марша",
-      hint: R.singleLaunch(state)
+      hint: R.singleLaunch(state) && launchers.length > 1
         ? `Выберите короля или ладью и нажмите стрелку. Сейчас выбрана ${R.coordinate(p.x, p.y)}.`
         : `Выберите стрелку на ${R.coordinate(p.x, p.y)}. Пешка сразу летит на две клетки. Столкновение на первой клетке останавливает её.`,
       actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(null, q.id), { chosen: selected === q.id })).join("")
@@ -373,7 +373,7 @@
       selected = R.figures(s, s.active).find(p => R.launchOptions(s, p.id).length)?.id ?? null;
     }
     $("goal").textContent = R.enabled(s, "clone") ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
-    const turn = s.phase === "draft" ? "Драфт 2–2" : s.phase === "end" ? "Партия завершена" : `Ход ${s.turn}`;
+    const turn = s.phase === "draft" ? "Расстановка" : s.phase === "end" ? "Партия завершена" : `Ход ${s.turn}`;
     $("turn").textContent = R.fields[s.field].name + "  ·  " + turn;
     const badge = $("active-side");
     badge.dataset.side = s.phase === "end" ? "end" : String(s.active);
@@ -446,8 +446,8 @@
     const holes = cells.filter(c => c === ".").length;
     return `<label class="field-option">
       <input type="radio" name="field" value="${id}" ${state.field === id ? "checked" : ""}>
-      <span class="field-preview" aria-hidden="true">${cells.map(c => `<i class="${c === "." ? "gap" : c}"></i>`).join("")}</span>
-      <b>${field.name}</b><small>${holes} из 96</small>
+      <span class="field-preview" style="--cols:${field.rows[0].length};--rows:${field.rows.length}" aria-hidden="true">${cells.map(c => `<i class="${c === "." ? "gap" : c}"></i>`).join("")}</span>
+      <b>${field.name}</b><small>${holes} из ${cells.length}</small>
     </label>`;
   }
 
@@ -457,6 +457,7 @@
     box.innerHTML = `<h2>Новая партия</h2>
       <div class="field-heading">Поле <small>Пропасти отмечены тёмным</small></div>
       <div class="field-list" role="radiogroup" aria-label="Поле">${Object.entries(R.fields).map(fieldOption).join("")}</div>
+      <p class="deck-note" id="duel-note">1×1 · Два тайла, по одному королю. Без ладей и подкреплений.</p>
       <label class="manual-setup"><input type="checkbox" id="manual-draft"> Расставить фигуры вручную</label>
       <div class="field-heading">Карты партии</div>
       <div class="deck-presets"><button class="choice" id="demo">Демо · без моста</button><button class="choice" id="full">Все карты</button></div>
@@ -469,12 +470,17 @@
       <button class="primary" id="confirm-restart"></button>`;
     const inputs = [...box.querySelectorAll(".deck-group input[type=checkbox]")];
     const byId = Object.fromEntries(inputs.map(input => [input.value, input]));
+    for (const radio of box.querySelectorAll("input[name=field]")) radio.onchange = refresh;
     function refresh() {
+      const duel = box.querySelector("input[name=field]:checked").value === "duel";
+      $("duel-note").hidden = !duel;
+      byId.clone.disabled = duel;
+      byId.clone.closest("label").hidden = duel;
       const pawns = byId.launch.checked;
       byId.turn.disabled = byId.bridge.disabled = !pawns;
       $("freeze").hidden = ["split","blast","resonance"].every(id => byId[id].checked);
       const count = inputs.filter(input => input.checked && (!input.disabled || input === byId.move)).length;
-      $("confirm-restart").textContent = (restarting ? "Начать заново" : "Начать партию") + " · " + count + " из " + inputs.length;
+      $("confirm-restart").textContent = (restarting ? "Начать заново" : "Начать партию") + " · " + count + " из " + (inputs.length - Number(duel));
     }
     function preset(disabled) {
       for (const input of inputs) input.checked = !disabled.includes(input.value);
@@ -537,7 +543,8 @@
   $("help").addEventListener("click", () => {
     $("dialog-content").innerHTML = `<h2>Как играть</h2>
       <p>Побеждает игрок, у которого остаётся хотя бы один король после гибели всех королей соперника.</p>
-      <p><strong>Расстановка.</strong> В начале партии фигуры уже на доске. Для ручной расстановки отметьте флажок в окне «Новая партия». Тогда сначала белые ставят своего короля и ладью, затем чёрные ставят своих. Выбирайте фигуры в любом порядке. Ставьте их на стартовые клетки своего края на разных тайлах 4×4. Первый ход делают белые.</p>
+      ${state.field === "duel" ? "<p><strong>1×1.</strong> Белый король начинает на A8, чёрный на D1. При ручной расстановке сначала белые ставят короля на 8-й ряд, затем чёрные на 1-й. Белые ходят первыми.</p>" : `
+      <p><strong>Расстановка.</strong> В начале партии фигуры уже на доске. Для ручной расстановки отметьте флажок в окне «Новая партия». Тогда сначала белые ставят своего короля и ладью, затем чёрные ставят своих. Выбирайте фигуры в любом порядке. Ставьте их на стартовые клетки своего края на разных тайлах 4×4. Первый ход делают белые.</p>`}
       <p>Сначала ходят фигуры, затем пешки. Завершают ход столкновения. Красные карты обязательны, синие можно пропустить. «Марш» выполняется автоматически. Золотая рамка отмечает доступное действие. Чтобы прочитать правило, наведите курсор на карту или нажмите на неё. Кнопка «Скрыть карты» убирает памятку до нажатия «Показать карты».</p>
       <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. Клетка «2/3» оставляет следующей фигуре обе дистанции. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.</p>
       ${R.enabled(state,"cataclysm") ? "<p><strong>Катаклизм.</strong> Если после движения фигур на счётчике хотя бы 30 запусков, обрушьте одну крайнюю вертикаль. Фигуры погибнут, пешки продолжат полёт. Мосты здесь строить нельзя. Гибель каждого короля или ладьи, включая клона, уменьшает общий счётчик вдвое с округлением вниз.</p>" : ""}

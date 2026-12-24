@@ -3,6 +3,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
   const ctx = canvas.getContext("2d");
   let state, view = {}, hover = null, keyboard = null, layout;
   let pieceHits = [];
+  let boardWidth = R.width, boardHeight = R.height;
   let rotation = 0;
   const arrowLayer = document.getElementById("launch-arrows");
   const launchLabels = ["Север", "Восток", "Юг", "Запад"];
@@ -16,18 +17,18 @@ function createChessBoard(canvas, onCell, onLaunch) {
 
   function toCamera(x, y) {
     switch (rotation) {
-      case 1: return [R.height - y, x];
-      case 2: return [R.width - x, R.height - y];
-      case 3: return [y, R.width - x];
+      case 1: return [boardHeight - y, x];
+      case 2: return [boardWidth - x, boardHeight - y];
+      case 3: return [y, boardWidth - x];
       default: return [x, y];
     }
   }
 
   function toBoard(x, y) {
     switch (rotation) {
-      case 1: return [y, R.height - x];
-      case 2: return [R.width - x, R.height - y];
-      case 3: return [R.width - y, x];
+      case 1: return [y, boardHeight - x];
+      case 2: return [boardWidth - x, boardHeight - y];
+      case 3: return [boardWidth - y, x];
       default: return [x, y];
     }
   }
@@ -291,7 +292,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
   }
 
   function drawTiles() {
-    for (let x = 0; x < R.width; x += 4) for (let y = 0; y < R.height; y += 4) {
+    for (let x = 0; x < boardWidth; x += 4) for (let y = 0; y < boardHeight; y += 4) {
       const corners = [[x, y], [x + 4, y], [x + 4, y + 4], [x, y + 4]].map(c => project(...c));
       if (!R.hasFigureOnTile(state, { x, y })) {
         polygon(corners, "#08152950");
@@ -310,7 +311,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const cells = new Map();
     for (const option of options) {
       [option.a, option.b].forEach((cell, i) => {
-        if (!R.inside(...cell)) return;
+        if (!R.inside(state, ...cell)) return;
         const key = R.key(...cell);
         if (!cells.has(key)) cells.set(key, []);
         cells.get(key).push({ cell, piece: item.group[i], option });
@@ -379,8 +380,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
       line(a, b, "#182f3bd9", 3.2);
       line(a, b, "#c2d5e0bb", 1.2, true);
     };
-    for (const x of [0, 4, 8]) drawBoundary(project(x, 0), project(x, 12));
-    for (const y of [0, 4, 8, 12]) drawBoundary(project(0, y), project(8, y));
+    for (let x = 0; x <= boardWidth; x += 4) drawBoundary(project(x, 0), project(x, boardHeight));
+    for (let y = 0; y <= boardHeight; y += 4) drawBoundary(project(0, y), project(boardWidth, y));
     if (view.showTiles) drawTiles();
     for (const [x, y] of view.targets || []) {
       if (!view.routes || R.land(state, x, y)) {
@@ -402,7 +403,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const cursor = hover || keyboard;
     for (const x of R.cataclysmTargets(state)) {
       const focused = cursor?.[0] === x;
-      for (let y = 0; y < R.height; y++) {
+      for (let y = 0; y < boardHeight; y++) {
         tint(x, y, focused ? "#ff4a24aa" : "#c82d2366", focused ? "#ffe39b" : "#ff9271", focused ? 3 : 1.5);
       }
     }
@@ -420,7 +421,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       });
       if (dir != null) {
         const [dx, dy] = R.directions[dir];
-        for (let i = 1; i < 3 && R.inside(x + dx * i, y + dy * i); i++) tint(x + dx * i, y + dy * i, "#c2e9db39", "#bee4d29a");
+        for (let i = 1; i < 3 && R.inside(state, x + dx * i, y + dy * i); i++) tint(x + dx * i, y + dy * i, "#c2e9db39", "#bee4d29a");
       }
     }
     if (view.routes) drawRoutes(cursor);
@@ -526,8 +527,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
     canvas.width = Math.round(w * pixelRatio);
     canvas.height = Math.round(h * pixelRatio);
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    const columns = rotation % 2 ? R.height : R.width;
-    const rows = rotation % 2 ? R.width : R.height;
+    const columns = rotation % 2 ? boardHeight : boardWidth;
+    const rows = rotation % 2 ? boardWidth : boardHeight;
     // Leave room for the camera controls above and the coordinates and key below.
     const maxWidth = columns * (h - 100) / (rows * .58 + .2);
     const top = Math.max((w - maxWidth) / 2 < 100 ? 56 : 40, Math.ceil(maxWidth / columns * .42 + 7));
@@ -546,12 +547,12 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const x = (px - layout.x) / layout.unit;
     const y = (py - layout.y) / layout.rowHeight;
     const position = toBoard(x, y).map(Math.floor);
-    if ((view.split || view.opening?.has(R.key(...position))) && R.inside(...position)) return position;
+    if ((view.split || view.opening?.has(R.key(...position))) && R.inside(state, ...position)) return position;
     const center = project(position[0] + .5, position[1] + .5);
-    if (R.inside(...position) && Math.hypot(center[0] - px, center[1] - py) < layout.unit * .17) return position;
+    if (R.inside(state, ...position) && Math.hypot(center[0] - px, center[1] - py) < layout.unit * .17) return position;
     const figureHit = pieceHits.findLast(piece => Math.abs(px - piece.px) <= piece.radius && py <= piece.py && py >= piece.py - piece.height);
     if (figureHit) return figureHit.position;
-    return R.inside(...position) ? position : null;
+    return R.inside(state, ...position) ? position : null;
   }
 
   function showCoordinate() {
@@ -586,7 +587,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       if (view.launch.options.includes(boardDirection)) onLaunch(view.launch.piece.id, boardDirection);
       return;
     }
-    keyboard ||= [3, 5];
+    keyboard ||= [boardWidth / 2 - 1, boardHeight / 2 - 1];
     hover = null;
     if (dir < 0) {
       const pair = view.split?.options.find(o => o.a[0] === keyboard[0] && o.a[1] === keyboard[1]);
@@ -613,5 +614,17 @@ function createChessBoard(canvas, onCell, onLaunch) {
   document.getElementById("rotate-right").addEventListener("click", () => rotate(1));
   new ResizeObserver(resize).observe(canvas);
   resize();
-  return (next, highlights) => { state = next; view = highlights; draw(); renderBoardArrows(); };
+  return (next, highlights) => {
+    state = next;
+    view = highlights;
+    if (boardWidth !== state.board[0].length || boardHeight !== state.board.length) {
+      boardWidth = state.board[0].length;
+      boardHeight = state.board.length;
+      hover = keyboard = hoveredPair = null;
+      showCoordinate();
+      return resize();
+    }
+    draw();
+    renderBoardArrows();
+  };
 }
