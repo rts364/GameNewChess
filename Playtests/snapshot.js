@@ -18,17 +18,23 @@ function snapshot(state) {
   canvas.addEventListener = () => {};
   const draw = createBoard(canvas);
   draw(state, { targets: [] });
-  const ctx = canvas.getContext("2d");
+  // Keep the entire first rank below the status strip, including the crowns.
+  const header = 40;
+  const frame = createCanvas(canvas.width, canvas.height + header);
+  const ctx = frame.getContext("2d");
+  ctx.drawImage(canvas, 0, header);
   ctx.fillStyle = "#102336";
-  ctx.fillRect(0, 0, canvas.width, 40);
+  ctx.fillRect(0, 0, canvas.width, header);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 20px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   const sides = ["Белый", "Чёрный"];
   const status = state.phase === "end"
     ? (state.winner === "draw" ? "Ничья" : "Победил " + sides[state.winner])
     : sides[state.active];
-  ctx.fillText(`Ход ${state.turn}  ·  ${status}      |      Запуски  ${state.cataclysm.launches} / ${R.launchLimit}`, canvas.width / 2, 20);
-  return canvas.toBuffer("image/png");
+  ctx.fillText(`Ход ${state.turn}  ·  ${status}      |      Запуски  ${state.cataclysm.launches} / ${R.launchLimit}`, canvas.width / 2, header / 2);
+  return frame.toBuffer("image/png");
 }
 
 module.exports = snapshot;
