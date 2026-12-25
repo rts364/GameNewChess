@@ -16,12 +16,12 @@ const ChessPuzzles = (() => {
       field: "chasm", pieces: [[0, "king", "B5"], [1, "king", "A1"]]
     },
     {
-      title: "Спаситесь взрывом",
-      goal: "За один ход освободите короля на C8. Размен на его клетке смертелен.",
-      hint: "Взрыв убирает пешки по всей вертикали. Сохраните пару на C5 и подведите третью пешку через «Разлёт».",
-      lesson: "«Разлёт» с B5 добавил третью пешку на C5. Взрыв снял чёрную пешку с C8, оставив короля в живых.",
-      field: "forks", pieces: [[0, "king", "C8"], [0, "rook", "A8"], [1, "king", "F2"],
-        [1, "pawn", "C8", 2], [0, "pawn", "B7", 0], [0, "pawn", "C5", 0], [1, "pawn", "C5", 3]]
+      title: "Ударьте взрывом",
+      goal: "Уничтожьте чёрного короля на C2 за один ход. Ваш король на F8 заморожен.",
+      hint: "Взрыв достаёт короля по всей вертикали. Сохраните пару на C5 и подведите третью пешку через «Разлёт».",
+      lesson: "«Разлёт» с B5 добавил третью пешку на C5. Взрыв уничтожил чёрного короля на C2. Белый король на F8 остался вне линии взрыва.",
+      field: "forks", pieces: [[0, "king", "F8"], [0, "rook", "A8"], [1, "king", "C2"],
+        [1, "pawn", "F8", 2], [0, "pawn", "B7", 0], [0, "pawn", "C5", 0], [1, "pawn", "C5", 3]]
     }
   ];
 
@@ -56,10 +56,7 @@ const ChessPuzzles = (() => {
   }
 
   function result(index, s) {
-    if (index === 2) {
-      const king = R.figures(s, 0).find(p => p.kind === "king");
-      if (king && !king.frozen) return true;
-    } else if (s.winner === 0) return true;
+    if (s.winner === 0) return true;
     if (s.phase === "end" || s.active === 1) return false;
     return null;
   }
