@@ -12,6 +12,7 @@ function game18() {
   delete s.ownDraft;
   s.splitRequiresFigure = true;
   s.legacyManeuver = true;
+  s.legacyClashes = true;
   return s;
 }
 

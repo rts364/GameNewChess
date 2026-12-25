@@ -8,7 +8,7 @@ const { analyze, forecast, trap, examine } = require("./Playtests/tactics.js");
 const html = fs.readFileSync(__dirname + "/Playtests/Replays/ChessGame-04-06.html", "utf8");
 const games = JSON.parse(html.split("const games=")[1].split(";\nconst el=")[0]);
 function position(game, turn) {
-  return structuredClone(games.find(g => g.n === game).frames.findLast(f => f.turn === turn - 1).s);
+  return { ...structuredClone(games.find(g => g.n === game).frames.findLast(f => f.turn === turn - 1).s), legacyClashes: true };
 }
 function play(s, line) {
   for (const actions of line) {
@@ -69,7 +69,7 @@ test("Ограниченный поиск не доказывает победу
 const rematch = JSON.parse(fs.readFileSync(__dirname + "/Playtests/Replays/ChessGame-07.html", "utf8")
   .split("const games=")[1].split(";\nconst el=")[0])[0];
 function rematchPosition(turn) {
-  return structuredClone(rematch.frames.findLast(f => f.turn === turn - 1).s);
+  return { ...structuredClone(rematch.frames.findLast(f => f.turn === turn - 1).s), legacyClashes: true };
 }
 
 test("07 • при выходе на H1 Искра сравнивает четыре запуска и сохраняет пешку", () => {
@@ -111,7 +111,7 @@ const { kingThreat } = require("./Playtests/tactics.js");
 const automatic = JSON.parse(fs.readFileSync(__dirname + "/Playtests/Replays/ChessGame-08.html", "utf8")
   .split("const games=")[1].split(";\nconst el=")[0])[0];
 function autoPosition(turn) {
-  return structuredClone(automatic.frames.findLast(f => f.turn === turn - 1).s);
+  return { ...structuredClone(automatic.frames.findLast(f => f.turn === turn - 1).s), legacyClashes: true };
 }
 
 test("07 и 08 • проверка находит жертву клона и ладьи даже при малом основном лимите", () => {

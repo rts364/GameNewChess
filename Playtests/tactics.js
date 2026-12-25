@@ -159,7 +159,7 @@ function projected(s, side) {
     const future = R.forecastPawns(s, n);
     for (const c of R.playableClashes(future)) {
       if (c.type === "split") continue;
-      for (const p of c.group) {
+      for (const p of R.clashVictims(future, c)) {
         if (p.kind === "pawn" || seen.has(p.id)) continue;
         seen.add(p.id);
         const weight = p.kind === "king" ? 14 : 5;

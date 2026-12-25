@@ -46,16 +46,16 @@ test("Только северный запуск спасает от контр�
   }
 });
 
-test("Спасение через разлёт и взрыв, размен проигрывает", () => {
+test("Победа через разлёт и взрыв, размен проигрывает", () => {
   const s = P.start(2);
   assert.ok(R.startAt(s, 0, 4));
   assert.ok(R.launch(s, 2, 1));
   const lost = structuredClone(s);
-  assert.ok(R.resolve(lost, 2, 7));
+  assert.ok(R.resolve(lost, 5, 7));
   assert.equal(P.result(2, lost), false);
   assert.ok(R.resolve(s, 1, 4, 3));
   assert.equal(P.result(2, s), null);
   assert.ok(R.resolve(s, 2, 4));
   assert.equal(P.result(2, s), true);
-  assert.equal(R.piece(s, 1).frozen, false);
+  assert.equal(s.winner, 0);
 });
