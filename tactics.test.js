@@ -100,7 +100,7 @@ test("Боковая атака с D7 на F7 доступна обоим цве
 
 test("07 • после изменения запусков сохраняется выигрыш жертвой клона", () => {
   const s = rematchPosition(22);
-  const { options } = analyze(s, { width: 5, root: 2500, limit: 4200 });
+  const { options } = analyze(s, { width: 5, root: 2500, limit: 10000 });
   assert.equal(options[0].result, "win");
   assert.match(options[0].move, /F11/);
   assert.equal(play(s, options[0].line).winner, 1);

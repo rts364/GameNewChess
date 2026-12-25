@@ -19,13 +19,12 @@
   let state = R.start(savedDeck(), savedField());
   let undo = [];
   let bindings = new Map();
-  let selected, draftKind, mode, clash, maneuverIds, message;
+  let selected, draftKind, mode, clash, maneuverId, message;
 
   const cards = $("action-cards");
   const toggleCards = $("toggle-cards");
   try { cards.hidden = localStorage.getItem("chess.cardsHidden") === "true"; } catch {}
 
-  let previewCard = null;
   let opening = null;
   let forecastTurns = 0;
   const forecastButtons = document.querySelectorAll(".forecast button");
@@ -52,7 +51,7 @@
     draftKind = null;
     mode = R.maneuverTargets(state).length ? "maneuver" : null;
     clash = null;
-    maneuverIds = [];
+    maneuverId = null;
     message = "";
   }
 
@@ -82,7 +81,6 @@
   }
 
   function refreshMode() {
-    previewCard = null;
     cards.replaceChildren();
     clearSelection();
     render();
@@ -153,7 +151,7 @@
   function select(kind, id = null) {
     mode = kind;
     selected = id;
-    maneuverIds = [];
+    maneuverId = null;
     message = "";
     render();
   }
@@ -196,16 +194,10 @@
         return routes ? [...routes.values()].map(path => path.at(-1)) : R.moveTargets(s, selected);
       case "pawns":
         if (mode === "build") return R.buildTargets(s).map(p => [p.x, p.y]);
-        return maneuverCandidates().map(p => [p.x, p.y]);
+        return R.maneuverTargets(s).map(p => [p.x, p.y]);
       default:
         return [];
     }
-  }
-
-  function maneuverCandidates() {
-    const reference = R.piece(state, maneuverIds[0]);
-    return R.maneuverTargets(state).filter(p => !reference || (Math.floor(reference.x / 4) === Math.floor(p.x / 4)
-      && Math.floor(reference.y / 4) === Math.floor(p.y / 4)));
   }
 
   function onCell(x, y) {
@@ -225,10 +217,10 @@
           const target = R.buildTargets(s).find(p => p.x === x && p.y === y);
           return target ? commit(R.build, target.id) : fail("Выберите свою пешку над подсвеченной пропастью.");
         }
-        const target = maneuverCandidates().find(p => p.x === x && p.y === y);
+        const target = R.maneuverTargets(s).find(p => p.x === x && p.y === y);
         if (!target) return fail("Для манёвра выберите подсвеченную пешку.");
         mode = "maneuver";
-        maneuverIds = maneuverIds.includes(target.id) ? maneuverIds.filter(id => id !== target.id) : [...maneuverIds, target.id];
+        maneuverId = maneuverId === target.id ? null : target.id;
         message = "";
         return render();
       }
@@ -304,19 +296,16 @@
     const build = R.buildTargets(state).length;
     const maneuver = R.maneuverTargets(state).length;
     const directions = R.maneuverDirections(state);
-    const lockedDirection = state.maneuverDirection;
-    const side = dir => dir < 0 ? "влево" : "вправо";
     const menu = (R.enabled(state, "bridge") ? action("Мост", `Земля в запасе: ${state.stock[state.active]} из 2`, "▧", () => mode === "build" ? select(maneuver ? "maneuver" : null) : select("build"), { chosen: mode === "build", disabled: !build }) : "")
-      + (R.enabled(state, "turn") ? action("Манёвр", "Поворот пешек на 90°", "↶", () => select(mode === "maneuver" ? null : "maneuver"), { chosen: mode === "maneuver", disabled: !maneuver }) : "");
-    const options = mode === "maneuver" && maneuverIds.length ? `<div class="choice-grid">${directions.map(dir => choice(dir < 0 ? "Влево" : "Вправо", () => commit(R.maneuver, maneuverIds, dir), { disabled: !maneuverIds.length })).join("")}</div>` : "";
+      + (R.enabled(state, "turn") ? action("Манёвр", "Одна пешка на 90° за ход", "↶", () => select(mode === "maneuver" ? null : "maneuver"), { chosen: mode === "maneuver", disabled: !maneuver }) : "");
+    const options = mode === "maneuver" && maneuverId != null ? `<div class="choice-grid">${directions.map(dir => choice(dir < 0 ? "Влево" : "Вправо", () => commit(R.maneuver, [maneuverId], dir))).join("")}</div>` : "";
     let hint = "Запуски завершены. Можно перейти дальше.";
     if (build) hint = "Под пешкой над пропастью можно построить мост.";
     if (mode === "build") hint = "Выберите подсвеченную пешку над пропастью.";
-    else if (lockedDirection != null && maneuver) hint = `В этом ходу оставшиеся подсвеченные пешки можно повернуть только ${side(lockedDirection)}.`;
-    else if (mode === "maneuver") hint = maneuverIds.length
-      ? "Кнопки в панели поворачивают выбранные пешки, стрелка на поле — одну пешку."
+    else if (mode === "maneuver") hint = maneuverId != null
+      ? "Выберите направление поворота или нажмите на другую пешку."
       : "Нажмите стрелку у пешки, чтобы повернуть её на 90°.";
-    else if (maneuver) hint = "Можно повернуть подсвеченные пешки.";
+    else if (maneuver) hint = "Можно повернуть одну подсвеченную пешку.";
     return { title: "Действия пешек", hint, actions: menu + options, next: primary("Завершить этап", () => commit(R.endPawns)) };
   }
 
@@ -491,12 +480,10 @@
     const s = state;
     if (puzzle !== null && ChessPuzzles.result(puzzle, s) !== null) {
       for (const button of forecastButtons) button.disabled = true;
-      $("tile-key").hidden = $("forecast-status").hidden = true;
+      $("forecast-status").hidden = true;
       drawBoard(s, { targets: [], danger: [], marked: [] });
       return;
     }
-    const showManeuverTiles = previewCard === "turn" || (s.phase === "pawns" && mode !== "build" && R.enabled(s, "turn"));
-    const key = $("tile-key");
     const status = $("forecast-status");
     const available = s.phase !== "end" && s.pieces.some(p => p.kind === "pawn");
     for (const button of forecastButtons) {
@@ -506,13 +493,10 @@
     status.hidden = !forecastTurns;
     if (forecastTurns) {
       const future = R.forecastPawns(s, forecastTurns);
-      key.hidden = true;
       status.textContent = `Ход ${future.turn} · ${R.sides[future.active]} · Без новых запусков и поворотов`;
       drawBoard(future, { forecast: true });
       return;
     }
-    key.hidden = !showManeuverTiles || ["draft", "end"].includes(s.phase);
-    key.textContent = "Манёвр · свой король или ладья";
     const routes = opening ? new Map([...opening].map(([cell, options]) => [cell, options.values().next().value]))
       : s.phase === "move" && mode !== "step" ? R.moveRoutes(s, selected) : null;
     const cells = targets(routes);
@@ -520,13 +504,14 @@
       ? cells.filter(([x, y]) => !R.land(s, x, y) || R.at(s, x, y).length) : [];
     const launchOptions = mode !== "clone" ? R.launchOptions(s, selected) : [];
     const currentPiece = R.piece(s, selected);
-    drawBoard(s, { showTiles: !key.hidden, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
+    const markedPawn = R.piece(s, maneuverId);
+    drawBoard(s, { split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? { piece: currentPiece, options: launchOptions } : null,
       maneuver: mode === "maneuver" ? {
         pieces: R.maneuverTargets(s), directions: R.maneuverDirections(s),
         turn: (id, dir) => commit(R.maneuver, [id], dir)
       } : null,
-      marked: maneuverIds.map(id => R.piece(s, id)).filter(Boolean).map(p => [p.x, p.y]) });
+      marked: markedPawn ? [[markedPawn.x, markedPawn.y]] : [] });
   }
 
   function fieldOption([id, field]) {
@@ -594,7 +579,6 @@
 
   function reset(disabled, field, manual) {
     if (dialog.open) dialog.close();
-    previewCard = null;
     savedGame = puzzle = null;
     state = R.start(disabled, field, manual); undo = [];
     try { localStorage.setItem("chess.field", state.field); } catch {}
@@ -613,19 +597,12 @@
   $("undo").addEventListener("click", stepBack);
   $("puzzles").addEventListener("click", puzzleMenu);
   $("restart").addEventListener("click", setup);
-  cards.addEventListener("cardpreview", event => {
-    const card = event.detail;
-    if (previewCard === card) return;
-    previewCard = card;
-    renderBoard();
-  });
   $("deck-open").addEventListener("click", setup);
   toggleCards.addEventListener("click", () => {
     cards.hidden = !cards.hidden;
     try { localStorage.setItem("chess.cardsHidden", String(cards.hidden)); } catch {}
     if (cards.hidden) {
       cards.replaceChildren();
-      previewCard = null;
       renderBoard();
     }
     renderCards();
@@ -639,9 +616,9 @@
       <p><strong>Фигуры.</strong> Выберите конечную клетку первой фигуры. Цифра на ней задаёт дистанцию для всех фигур в этом ходу. Клетка «2/3» оставляет следующей фигуре обе дистанции. Сначала ходят короли, затем ладьи. Наведите курсор на конечную клетку, чтобы увидеть путь. Нажмите на неё, чтобы пройти весь маршрут. Для ручного выбора поворотов нажмите «Идти по шагам». Если на выбранную дистанцию есть путь по земле, в том числе до столкновения, идти в пропасть нельзя. Когда шага по земле нет, фигура падает и погибает.</p>
       ${R.enabled(state,"cataclysm") ? "<p><strong>Катаклизм.</strong> Если после движения фигур на счётчике хотя бы 30 запусков, обрушьте одну крайнюю вертикаль. Фигуры погибнут, пешки продолжат полёт. Мосты здесь строить нельзя. Гибель каждого короля или ладьи, включая клона, уменьшает общий счётчик вдвое с округлением вниз.</p>" : ""}
       ${R.enabled(state,"clone") ? "<p><strong>Подкрепление.</strong> В конце этапа фигур можно выставить клона рядом с исходной фигурой, завершившей движение на старте соперника. На двоих один клон короля и один клон ладьи за партию. Если белые клонировали ладью, чёрные уже не смогут клонировать свою, даже если белый клон погибнет. Пропуск сохраняет возможность для обоих игроков.</p>" : ""}
-      ${R.enabled(state,"march") ? '<p><strong>Пешки.</strong> Сначала ранее запущенные пешки летят до двух клеток. При попадании своей пешки фигура замораживается и пропускает запуск. В первый ход белые запускают только одну пешку с короля или ладьи на выбор. Начиная с первого хода чёрных, запускайте по пешке с каждой свободной фигуры, кроме только что выставленных клонов. Каждая новая пешка сразу летит до двух клеток.' + (R.enabled(state,"bridge") ? ' Над пропастью можно построить мост.' : '') + (R.enabled(state,"turn") ? ' Пешку можно повернуть навстречу другой. Запрет на встречный полёт по свободной линии действует только при запуске.' : '') + '</p>' : ''}
+      ${R.enabled(state,"march") ? '<p><strong>Пешки.</strong> Сначала ранее запущенные пешки летят до двух клеток. При попадании своей пешки фигура замораживается и пропускает запуск. В первый ход белые запускают только одну пешку с короля или ладьи на выбор. Начиная с первого хода чёрных, запускайте по пешке с каждой свободной фигуры, кроме только что выставленных клонов. Каждая новая пешка сразу летит до двух клеток.' + (R.enabled(state,"bridge") ? ' Над пропастью можно построить мост.' : '') + (R.enabled(state,"turn") ? ' Один раз за ход можно повернуть одну свою свободную пешку на любом тайле на 90° влево или вправо. Можно повернуть её навстречу другой пешке. Запрет на встречный полёт по свободной линии действует только при запуске.' : '') + '</p>' : ''}
       ${R.enabled(state,"march") ? "<p><strong>Прогноз.</strong> Кнопки над полем показывают положение известных пешек после марша через один, два или три хода. Один ход — очередь одной стороны. Учитываются уже выбранные направления. Будущие запуски, повороты и передвижения фигур могут изменить результат.</p>" : ""}
-      <p><strong>Бирюзовая рамка</strong> со знаками ♚♜ на карте означает, что на тайле нужна ваша фигура. На поле рамка отмечает тайлы 4×4 с вашим королём или ладьёй. Только там работает «Манёвр». Наведите курсор на его карту, чтобы увидеть эти тайлы. «Разлёт» действует на всём поле. Разделить можно и свою, и чужую пару. Нажатие на подсвеченное столкновение сразу разыгрывает его. Если есть несколько вариантов разлёта, нажмите на любую фигуру нужной пары. При «Разлёте» можно вытолкнуть за край любого участника пары, в том числе чужого. Пешка покинет поле, король или ладья погибнет. Фигура над пропастью погибнет.</p>
+      <p>«Разлёт» действует на всём поле. Разделить можно и свою, и чужую пару. Нажатие на подсвеченное столкновение сразу разыгрывает его. Если есть несколько вариантов разлёта, нажмите на любую фигуру нужной пары. При «Разлёте» можно вытолкнуть за край любого участника пары, в том числе чужого. Пешка покинет поле, король или ладья погибнет. Фигура над пропастью погибнет.</p>
       <p><strong>Столкновения.</strong> Объекты на одной клетке замораживаются. В конце хода можно разыграть любую доступную карту столкновения. Если ладья вошла на клетку чужого короля, можно сразу сыграть «Размен». Освобождённая фигура в этот ход больше не движется.</p>`;
     dialog.showModal();
   });

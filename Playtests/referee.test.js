@@ -11,6 +11,7 @@ function game18() {
   delete s.singleOpeningLaunch;
   delete s.ownDraft;
   s.splitRequiresFigure = true;
+  s.legacyManeuver = true;
   return s;
 }
 
@@ -75,8 +76,10 @@ test("Просмотр плана показывает маршрут и зап�
   assert.equal(committed.revision, 1);
   assert.deepEqual(committed.position, draft.position);
   assert.deepEqual(committed.events, draft.events);
-  const next = run("play", { side: 0, revision: 1, actions: [["launch",1,0], ["launch",2,0]] });
-  assert.deepEqual(next.rejected, ["launch",2,0]);
+  const launched = run("play", { side: 0, revision: 1, actions: [["launch",1,0], ["launch",2,0]] });
+  assert.deepEqual(launched.rejected, ["launch",2,0]);
+  assert.deepEqual(launched.info.maneuver, [5]);
+  const next = run("play", { side: 0, revision: launched.revision, actions: [["endPawns"]] });
   assert.equal(next.turn, 2);
   assert.equal(next.side, 1);
   assert.equal(next.cataclysm.launches, 1);

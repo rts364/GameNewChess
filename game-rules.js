@@ -213,16 +213,23 @@ const ChessRules = (() => {
 
   function maneuverTargets(s) {
     if (s.phase !== "pawns" || !enabled(s, "turn")) return [];
-    return pawns(s, s.active).filter(p => !p.frozen && !s.turnedPawns.includes(p.id) && hasFigureOnTile(s, p));
+    if (!maneuverDirections(s).length) return [];
+    const free = pawns(s, s.active).filter(p => !p.frozen);
+    if (!s.legacyManeuver) return free;
+    // Партии до версии 0.26
+    return free.filter(p => !s.turnedPawns.includes(p.id) && hasFigureOnTile(s, p));
   }
 
   function maneuverDirections(s) {
+    if (!s.legacyManeuver) return s.turnedPawns.length ? [] : [-1, 1];
     return s.maneuverDirection == null ? [-1, 1] : [s.maneuverDirection];
   }
 
   function maneuver(s, ids, rotation) {
+    if (!Array.isArray(ids) || (!s.legacyManeuver && ids.length !== 1)) return false;
     const allowed = maneuverTargets(s).filter(p => ids.includes(p.id));
-    if (!maneuverDirections(s).includes(rotation) || !allowed.length || allowed.length !== ids.length || new Set(allowed.map(tile)).size !== 1) return false;
+    if (!maneuverDirections(s).includes(rotation) || !allowed.length || allowed.length !== ids.length) return false;
+    if (s.legacyManeuver && new Set(allowed.map(tile)).size !== 1) return false;
     for (const p of allowed) p.dir = (p.dir + rotation + 4) % 4;
     s.maneuverDirection = rotation;
     s.turnedPawns.push(...ids);

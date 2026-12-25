@@ -16,10 +16,10 @@ function position() {
   return s;
 }
 
-test("На D9 без своей фигуры доступен Разлёт чужой пары, но не Манёвр", () => {
+test("На D9 без своей фигуры доступен Разлёт чужой пары и доступен Манёвр на B9", () => {
   const s = position();
   s.phase = "pawns";
-  assert.deepEqual(R.maneuverTargets(s), []);
+  assert.deepEqual(R.maneuverTargets(s).map(p => p.id), [5]);
   R.endPawns(s);
   assert.equal(s.phase, "clashes");
   assert.deepEqual(R.playableClashes(s), R.clashes(s));
@@ -27,7 +27,7 @@ test("На D9 без своей фигуры доступен Разлёт чу�
   assert.equal(s.winner, 1);
 });
 
-test("Своя ладья нужна только для Манёвра, Разлёт может пересечь границу тайла", () => {
+test("Разлёт может пересечь границу тайла", () => {
   const s = position();
   Object.assign(R.piece(s, 4), { x: 3, y: 7 });
   assert.equal(R.playableClashes(s).length, 1);

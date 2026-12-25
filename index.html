@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a27">
   <title>ChessGame · Ознакомительная партия</title>
-  <link rel="stylesheet" href="game.css?v=puzzles1">
-  <link rel="stylesheet" href="game-cards.css?v=split25">
-  <script src="game-rules.js?v=split25" defer></script>
-  <script src="game-board.js?v=duel24" defer></script>
-  <script src="game-cards.js?v=split25" defer></script>
+  <link rel="stylesheet" href="game.css?v=maneuver26">
+  <link rel="stylesheet" href="game-cards.css?v=maneuver26">
+  <script src="game-rules.js?v=maneuver26" defer></script>
+  <script src="game-board.js?v=maneuver26" defer></script>
+  <script src="game-cards.js?v=maneuver26" defer></script>
   <script src="game-puzzles.js?v=puzzles1" defer></script>
-  <script src="game.js?v=split25" defer></script>
+  <script src="game.js?v=maneuver26" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -43,7 +43,6 @@
       <div class="arena">
         <canvas id="board" tabindex="0" aria-label="Поле. Стрелки выбирают клетку, Enter выполняет действие."></canvas>
         <div id="launch-arrows" class="launch-arrows" aria-label="Направления запуска" hidden></div>
-       <span id="tile-key" hidden></span>
         <output id="forecast-status" hidden></output>
        <output id="coordinate" class="coordinate" aria-hidden="true"></output>
         <div class="board-key" aria-label="Обозначения поля"><span><i class="key-land"></i>Земля</span><span><i class="key-gap"></i>Пропасть</span><span><i class="key-clash"></i>Столкновение</span></div>

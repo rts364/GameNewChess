@@ -15,6 +15,7 @@ function after(n) {
   const s = R.create(["bridge"], "plain");
   delete s.ownDraft;
   s.splitRequiresFigure = true;
+  s.legacyManeuver = true;
   delete s.sharedClones;
   play(s, draft);
   for (const m of moves.slice(0, n)) {

@@ -291,20 +291,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.restore();
   }
 
-  function drawTiles() {
-    for (let x = 0; x < boardWidth; x += 4) for (let y = 0; y < boardHeight; y += 4) {
-      const corners = [[x, y], [x + 4, y], [x + 4, y + 4], [x, y + 4]].map(c => project(...c));
-      if (!R.hasFigureOnTile(state, { x, y })) {
-        polygon(corners, "#08152950");
-        continue;
-      }
-      const [cx, cy] = project(x + 2, y + 2);
-      const inset = corners.map(([u, v]) => [u + Math.sign(cx - u) * 3, v + Math.sign(cy - v) * 3]);
-      polygon(inset, "#58ffda12", "#103e44", 4);
-      polygon(inset, null, "#68ffe0", 2);
-    }
-  }
-
   // Each destination can belong to two opposite assignments. Use the same
   // screen-space slots for drawing and clicks, including after camera rotation.
   function splitSlots({ item, options }) {
@@ -382,7 +368,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
     };
     for (let x = 0; x <= boardWidth; x += 4) drawBoundary(project(x, 0), project(x, boardHeight));
     for (let y = 0; y <= boardHeight; y += 4) drawBoundary(project(0, y), project(boardWidth, y));
-    if (view.showTiles) drawTiles();
     for (const [x, y] of view.targets || []) {
       if (!view.routes || R.land(state, x, y)) {
         tint(x, y, "#ffd16640", "#392b18", 3.6);

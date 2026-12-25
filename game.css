@@ -69,7 +69,7 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(19px, 2.45c
   position: absolute; bottom: 10px; left: 10px; padding: 5px 8px; border-radius: 5px;
   color: var(--gold); background: #111d28ed; font-size: 12px; pointer-events: none;
 }
-.arena:has(#tile-key:not([hidden]), #forecast-status:not([hidden])) .board-key { display: none; }
+.arena:has(#forecast-status:not([hidden])) .board-key { display: none; }
 .arena:has(#forecast-status:not([hidden])) .coordinate { display: none; }
 @media (max-width: 520px) {
   .forecast button { height: 36px; font-size: 12px; padding: 0 5px; }
@@ -171,12 +171,6 @@ dialog p { margin-top: 8px; color: #c4d0d5; }
   .brand-icon { width: 25px; height: 25px; font-size: 16px; }
 }
 
-#tile-key {
-  position: absolute; bottom: 10px; left: 10px; padding: 5px 8px; border-radius: 6px;
-  pointer-events: none; background: #102636ed; color: #83ffe5; font-size: 13px;
-  font-weight: 700; border: 2px solid #68ffe0;
-}
-
 .split-pair { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 5px; }
 .split-pair b { background: var(--pair); color: #102336; border-radius: 50%; width: 23px; line-height: 23px; }
 .split-pair i { display: inline-block; position: relative; width: 18px; height: 18px; vertical-align: middle; transform: rotate(calc(var(--dir) + var(--camera, 0deg))); margin-right: 3px; }
@@ -184,9 +178,6 @@ dialog p { margin-top: 8px; color: #c4d0d5; }
 .split-pair i::before { inset: 0 4px 8px; border-radius: 50%; }
 .split-pair i::after { inset: 8px 2px 0; clip-path: polygon(35% 0, 65% 0, 85% 75%, 100% 75%, 100% 100%, 0 100%, 0 75%, 15% 75%); }
 .split-pair small { display: block; color: #ffad98; }
-@media (max-width: 430px) {
-  #tile-key { left: 5px; font-size: 11px; padding-inline: 4px; }
-}
 
 dialog:has(.field-list) { width: 550px; max-height: 92dvh; }
 dialog:has(.field-list) h2 { margin: 0 0 12px; }

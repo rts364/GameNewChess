@@ -39,11 +39,8 @@ for (const field of Object.keys(R.fields)) {
       assert.equal(R.launch(s, other, 0), false);
       assert.deepEqual(R.pawns(s, 0).map(p => [p.x,p.y]), [[x,y - 2]]);
       assert.equal(s.cataclysm.launches, 1);
-      // On Chasm the pawn crosses the tile boundary and cannot maneuver.
-      if (field !== "chasm") {
-        assert.ok(R.maneuver(s, [5], 1));
-        assert.ok(R.endPawns(s));
-      }
+      assert.ok(R.maneuver(s, [5], 1));
+      assert.ok(R.endPawns(s));
       assert.equal(s.turn, 2);
       assert.equal(s.active, 1);
       assert.equal(s.phase, "choose");
