@@ -29,7 +29,7 @@ const ChessCards = (() => {
       ["march", "Марш", "До 2 клеток", "Ранее запущенные пешки летят до двух клеток. Если пешка попадает в свою фигуру, обе замораживаются и эта фигура пропускает запуск."],
       ["launch", "Запуск", "По 1 с фигуры", "В первый ход белые запускают одну пешку с фигуры на выбор. Далее каждая свободная фигура запускает по пешке. Пешка сразу летит до двух клеток, останавливаясь при столкновении. Встречный запуск по свободной линии запрещён."],
       ["bridge", "Мост", "Земля под пешкой", "Положите землю под своей пешкой над пропастью. Нельзя замыкать квадрат земли 2×2, даже на стыке тайлов."],
-      ["turn", "Манёвр", "Поворот на 90°", "Поверните свои свободные пешки на тайлах с вашим королём или ладьёй. Каждую — один раз на 90°, все в одну сторону. Можно повернуть пешку навстречу другой."]
+      ["turn", "Манёвр", "1 пешка за ход", "Один раз за ход можно повернуть одну свою свободную пешку на любом тайле на 90° влево или вправо. Можно повернуть её навстречу другой пешке."]
     ]],
     ["Столкновения", [
       ["split", "Разлёт", "Один игрок", "На любой клетке поля разведите два объекта одного цвета (даже чужие) на соседние клетки в противоположных направлениях. За край можно вытолкнуть любого участника пары. Король или ладья при этом погибнет. Пути двух пешек после разлёта не должны пересекаться."],
@@ -37,19 +37,16 @@ const ChessCards = (() => {
       ["resonance", "Размен", "Разные игроки", "Уберите с клетки оба объекта — свой и соперника. Это могут быть фигуры или пешки."]
     ]]
   ];
-  const needsFigure = id => id === "turn";
-  const tileRule = "Только на тайле со своим королём или ладьёй";
   function pieceBadges(kinds) {
     return `<span class="piece-badges" aria-hidden="true">${kinds.map(kind =>
       `<span>${kind === "king" ? "♚" : "♜"}</span>`).join("")}</span>`;
   }
-  const tileBadge = '<span class="tile-badge" aria-hidden="true">♚♜</span>';
   const required = new Set(["march", "move", "launch", "cataclysm"]);
   const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
   function mount(container, s) {
     container.innerHTML = rows.map(([name, group]) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
         ${group.map(([id, title, caption]) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
-          <strong>${title}</strong><span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%">${id === "turn" ? tileBadge : ""}</span>
+          <strong>${title}</strong><span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%"></span>
           <small>${caption}</small></button>`).join("")}</div></section>`).join("")
       + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
     const details = container.querySelector(".card-details");
@@ -57,7 +54,6 @@ const ChessCards = (() => {
     function show(button) {
       for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
       details.hidden = !button;
-      container.dispatchEvent(new CustomEvent("cardpreview", { detail: needsFigure(button?.dataset.id) ? button.dataset.id : null }));
       if (!button) return;
       const [, title, , rule] = cards.get(button.dataset.id);
       details.textContent = title + " · " + rule;
@@ -115,11 +111,11 @@ const ChessCards = (() => {
         else if (count === 1) summary = "Клон · " + R.kinds[remaining[0]];
         else if (!count) summary = "Клонов нет";
       }
-      if (id === "turn" && s.phase === "pawns" && s.maneuverDirection) summary = s.maneuverDirection < 0 ? "Только влево" : "Только вправо";
+      if (id === "turn" && s.phase === "pawns" && s.turnedPawns.length) summary = "Уже сыграно";
       if (id === "launch" && R.singleLaunch(s)) summary = "1 пешка за ход";
       if (id === "move" && s.move?.distance) summary = s.move.distance + " шага";
       button.querySelector("small").textContent = summary;
-      button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", needsFigure(id) ? tileRule : "", active ? "Доступно" : ""].filter(Boolean).join(". "));
+      button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
   return { render, rows };

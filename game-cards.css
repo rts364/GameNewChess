@@ -116,20 +116,12 @@
 .rule-card[data-id="march"] .card-art::before {
   background: url("march.png") 78% center / cover no-repeat;
 }
-.tile-badge, .resource-count, .piece-badges {
+.resource-count, .piece-badges {
   position: absolute;
   bottom: 4px;
   background: #10202ef5;
   box-shadow: 0 1px 4px #07111bcc;
   pointer-events: none;
-}
-.tile-badge {
-  left: 4px;
-  padding: 1px 3px 2px;
-  border: 1px solid #efb75b;
-  border-radius: 5px;
-  color: #ffda84;
-  font: 17px/1 "Segoe UI Symbol", "DejaVu Sans", sans-serif;
 }
 .piece-badges { display: flex; gap: 2px; background: none; box-shadow: none; }
 [data-id="clone"] .piece-badges, .resource-count { right: 4px; }
