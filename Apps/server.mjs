@@ -12,7 +12,7 @@ import boardInfo from "../Playtests/board-info.js";
 import snapshot from "../Playtests/snapshot.js";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const uri = "ui://chessgame/board-v1.html";
+const uri = "ui://chessgame/board-v2.html";
 const sdk = buildSync({entryPoints:[fileURLToPath(new URL("./widget.js", import.meta.url))],
   write:false, bundle:true, minify:true, format:"iife"}).outputFiles[0].text;
 const scripts = ["game-rules.js","game-board.js","game-cards.js","game-puzzles.js"].map(read);
@@ -47,7 +47,7 @@ function details(s) {
 function result(g, inspect=false) {
   const {s, game, revision} = g;
   const content = [{type:"text",text: inspect ? instructions + (s.turn===2 && s.phase==="choose" ? "\n"+rules : "") :
-    s.phase==="end" ? "Партия завершена." : s.active ? "Продолжай ход чёрных." : "Белые ходят на новой доске."}];
+    s.phase==="end" ? "Партия завершена." : s.active ? "Продолжай ход чёрных." : "Ход белых. Доска обновляется автоматически."}];
   if (inspect) content.push({type:"image",mimeType:"image/png",data:snapshot(s).toString("base64")});
   return {content,structuredContent:{game,revision,turn:s.turn,side:s.active,phase:s.phase,
     winner:s.winner ?? null, ...(inspect ? details(s) : {})},
@@ -115,7 +115,7 @@ function createMcp() {
     uri,mimeType:RESOURCE_MIME_TYPE,text:html,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}
   }]}));
   const annotations = {readOnlyHint:false,destructiveHint:false,openWorldHint:false};
-  registerAppTool(mcp,"chess_start",{description:"Начни партию ChessGame. Человек белыми на доске, ChatGPT чёрными. Жди хода белых.",
+  registerAppTool(mcp,"chess_start",{description:"Начни партию ChessGame. Человек белыми на доске, ChatGPT чёрными. Жди хода белых. На сообщение «Твой ход» вызови chess_position для этой партии, проверь chess_preview и сыграй через chess_black. Не открывай доску повторно.",
     inputSchema:{},annotations,_meta:view},async()=>{
     if (games.size>=100) return failure("Слишком много партий.");
     const g={game:randomUUID(),revision:0,time:Date.now(),s:R.start(R.demo),plan:""};
@@ -125,9 +125,13 @@ function createMcp() {
   registerAppTool(mcp,"chess_resume",{description:"Повторно открой последнюю подтверждённую доску по идентификатору партии.",
     inputSchema:{game:z.uuid()},annotations:{...annotations,readOnlyHint:true},_meta:view},
     async({game})=>games.has(game) ? result(games.get(game)) : failure("Партия не найдена."));
+  const widgetOnly={ui:{visibility:["app"]},"openai/visibility":"private","openai/widgetAccessible":true};
+  registerAppTool(mcp,"chess_sync",{description:"Обновить позицию на открытой доске.",
+    inputSchema:{game:z.uuid()},annotations:{...annotations,readOnlyHint:true},_meta:widgetOnly},
+    async({game})=>games.has(game) ? result(games.get(game)) : failure("Партия не найдена."));
   registerAppTool(mcp,"chess_white",{description:"Передать завершённый ход человека с доски.",
     inputSchema:{...identity,actions:z.array(action).min(1).max(64)},annotations,
-    _meta:{ui:{visibility:["app"]},"openai/visibility":"private","openai/widgetAccessible":true}},
+    _meta:widgetOnly},
     async data=>play(data,0));
   mcp.registerTool("chess_position",{description:"Перед ходом чёрных получи снимок, координаты и доступные действия.",
     inputSchema:{game:z.uuid()},annotations:{...annotations,readOnlyHint:true}},async({game})=>
@@ -138,9 +142,9 @@ function createMcp() {
       "steps показывает позиции после каждого хода. При неполном ходе или ошибке расчёт остановится. Индексы rejected с нуля.",
     inputSchema:{...identity,actions:batch,replies:z.array(batch).max(2).optional()},
     annotations:{...annotations,readOnlyHint:true}},async data=>preview(data));
-  registerAppTool(mcp,"chess_black",{description:"Сделай ход чёрных после chess_position и проверки через chess_preview. Сначала объяви короткий замысел. Передай действия по порядку. При частичном ходе продолжай.",
+  mcp.registerTool("chess_black",{description:"Сделай ход чёрных после chess_position и проверки через chess_preview. Сначала объяви короткий замысел. Передай действия по порядку. При частичном ходе продолжай.",
     inputSchema:{...identity,plan:z.string().min(1).max(400),actions:z.array(action).min(1).max(64)},
-    annotations,_meta:view},async data=>play(data,1));
+    annotations},async data=>play(data,1));
   return mcp;
 }
 

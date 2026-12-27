@@ -21,7 +21,11 @@
     if (!R[name](state, ...args)) throw Error("Действие недоступно.");
     clearSelection();
     render();
-  }, render);
+  }, render, position => {
+    state = structuredClone(position);
+    clearSelection();
+    render();
+  });
   let undo = [];
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverId, message;
