@@ -16,7 +16,12 @@
   function savedField() {
     try { return localStorage.getItem("chess.field"); } catch { return null; }
   }
-  let state = R.start(savedDeck(), savedField());
+  let state = window.chessOpponent ? R.start(R.demo) : R.start(savedDeck(), savedField());
+  const opponent = window.chessOpponent?.(() => state, ([name, ...args]) => {
+    if (!R[name](state, ...args)) throw Error("Действие недоступно.");
+    clearSelection();
+    render();
+  }, render);
   let undo = [];
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverId, message;
@@ -121,9 +126,11 @@
   }
 
   function commit(action, ...args) {
+    if (opponent && state.active) return;
     const snapshot = structuredClone(state);
     if (!action(state, ...args)) return fail("Это действие сейчас недоступно.");
-    undo.push(snapshot);
+    if (opponent) opponent.record([Object.keys(R).find(name => R[name] === action), ...args]);
+    else undo.push(snapshot);
     if (puzzle === 1) ChessPuzzles.reply(state);
     if (puzzle !== null && ChessPuzzles.result(puzzle, state)) {
       solved.add(puzzle);
@@ -202,6 +209,7 @@
   }
 
   function onCell(x, y) {
+    if (opponent && state.active) return;
     if (forecastTurns) return closeForecast();
     if (puzzle !== null && ChessPuzzles.result(puzzle, state) !== null) return;
     const s = state;
@@ -479,12 +487,13 @@
       return item;
     }));
     $("undo").disabled = !undo.length;
+    opponent?.render();
     renderBoard();
   }
 
   function renderBoard() {
     const s = state;
-    if (puzzle !== null && ChessPuzzles.result(puzzle, s) !== null) {
+    if ((opponent && s.active) || (puzzle !== null && ChessPuzzles.result(puzzle, s) !== null)) {
       for (const button of forecastButtons) button.disabled = true;
       $("forecast-status").hidden = true;
       drawBoard(s, { targets: [], danger: [], marked: [] });
@@ -602,7 +611,7 @@
   });
   $("undo").addEventListener("click", stepBack);
   $("puzzles").addEventListener("click", puzzleMenu);
-  $("restart").addEventListener("click", setup);
+  if (!opponent) $("restart").addEventListener("click", setup);
   $("deck-open").addEventListener("click", setup);
   toggleCards.addEventListener("click", () => {
     cards.hidden = !cards.hidden;
