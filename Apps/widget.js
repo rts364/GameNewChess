@@ -12,7 +12,7 @@ app.ontoolresult = result => {
   const {game,revision}=result.structuredContent;
   const {state,plan}=result._meta;
   const prompt="Твой ход в ChessGame. Вызови chess_position для партии "+game+
-    ", проверь позицию и сыграй чёрными через chess_black до передачи хода белым.";
+    ", проверь план через chess_preview и сыграй чёрными через chess_black до передачи хода белым.";
   let pending=false, sent=false;
   async function submit(){
     if(pending) return;
