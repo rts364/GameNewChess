@@ -1,7 +1,7 @@
 import http from "node:http";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -13,7 +13,7 @@ import snapshot from "../Playtests/snapshot.js";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const uri = "ui://chessgame/board-v1.html";
-const sdk = buildSync({entryPoints:[new URL("./widget.js", import.meta.url).pathname],
+const sdk = buildSync({entryPoints:[fileURLToPath(new URL("./widget.js", import.meta.url))],
   write:false, bundle:true, minify:true, format:"iife"}).outputFiles[0].text;
 const scripts = ["game-rules.js","game-board.js","game-cards.js","game-puzzles.js"].map(read);
 scripts.push("function mountBoard(ChessRules){\n" + read("game.js") + "\n}", sdk);
