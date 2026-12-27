@@ -21,7 +21,14 @@
     if (!R[name](state, ...args)) throw Error("Действие недоступно.");
     clearSelection();
     render();
-  }, render);
+  }, render, {
+    draw: drawBoard,
+    restore(next) {
+      state = structuredClone(next);
+      clearSelection();
+      render();
+    }
+  });
   let undo = [];
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverId, message;
@@ -126,7 +133,7 @@
   }
 
   function commit(action, ...args) {
-    if (opponent && state.active) return;
+    if (opponent && (state.active || opponent.locked)) return;
     const snapshot = structuredClone(state);
     if (!action(state, ...args)) return fail("Это действие сейчас недоступно.");
     if (opponent) opponent.record([Object.keys(R).find(name => R[name] === action), ...args]);
@@ -209,7 +216,7 @@
   }
 
   function onCell(x, y) {
-    if (opponent && state.active) return;
+    if (opponent && (state.active || opponent.locked)) return;
     if (forecastTurns) return closeForecast();
     if (puzzle !== null && ChessPuzzles.result(puzzle, state) !== null) return;
     const s = state;
