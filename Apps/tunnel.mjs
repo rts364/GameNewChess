@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { execSync, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 
-process.chdir(fileURLToPath(new URL("../", import.meta.url)));
+
 const version = "2026.12.2";
 const hashes = {
   "cloudflared-darwin-amd64.tgz":"f64432dc7b116f78f70853900cc2bb2fd8bc2d9b38acd704b23dcdce2cacfa97",
@@ -49,30 +49,48 @@ async function check(url) {
   return result.result?.tools?.some(tool=>tool.name==="chess_start");
 }
 
+// Keep the secret outside the versioned app. A new hostname gets a new secret.
+export function permanentAddress(domain, directory) {
+  const host=domain.trim().toLowerCase().replace(/^https:\/\//,"").replace(/\/$/,"");
+  if(!/^[a-z0-9][a-z0-9-]{0,62}\.ngrok-free\.(dev|app)$/.test(host))
+    throw Error("Укажите личный домен ngrok-free.dev или ngrok-free.app без пути.");
+  mkdirSync(directory,{recursive:true,mode:0o700});
+  const file=join(directory,host+".id");
+  if(!existsSync(file)) writeFileSync(file,randomUUID(),{flag:"wx",mode:0o600});
+  const id=readFileSync(file,"utf8").trim();
+  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))
+    throw Error("Повреждён идентификатор ChessGame для ngrok.");
+  return {origin:"https://"+host,endpoint:"/"+id+"/mcp"};
+}
+
 async function start() {
+  process.chdir(fileURLToPath(new URL("../", import.meta.url)));
   if (!existsSync("node_modules/@modelcontextprotocol/ext-apps"))
     execSync("npm ci --no-fund --no-audit",{stdio:"inherit"});
   const {server} = await import("./server.mjs");
+  const stable=process.env.CHESSGAME_NGROK_DOMAIN ?
+    permanentAddress(process.env.CHESSGAME_NGROK_DOMAIN,
+      join(process.env.LOCALAPPDATA || homedir(),"ChessGame","connections")) : null;
   const dir = mkdtempSync(join(tmpdir(),"chessgame-"));
-  const endpoint = "/"+randomUUID()+"/mcp";
+  const endpoint = stable?.endpoint ?? "/"+randomUUID()+"/mcp";
   const game = server(endpoint);
   let child;
   try {
-    const command = await binary(dir);
+    const command = stable ? "ngrok" : await binary(dir);
     await new Promise((resolve,reject)=>game.once("error",reject).listen(0,"127.0.0.1",resolve));
     const local = "http://127.0.0.1:"+game.address().port;
     if (!await check(local+endpoint)) throw Error("Локальная проверка MCP не прошла.");
-    console.log("Сервер готов. Подключаю Cloudflare…");
-    child = spawn(command,["tunnel","--no-autoupdate","--url",local],{cwd:dir,stdio:["ignore","ignore","pipe"]});
+    console.log("Сервер готов. Подключаю "+(stable ? "ngrok" : "Cloudflare")+"…");
+    const args=stable ? ["http",local,"--url="+stable.origin,"--inspect=false","--log=stderr"] :
+      ["tunnel","--no-autoupdate","--url",local];
+    child = spawn(command,args,{cwd:dir,stdio:["ignore","ignore","pipe"]});
     let log="", checking=false, stopped=false, timedOut=false;
     const stop = ()=>{stopped=true;child.kill();};
     process.once("SIGINT",stop);
     process.once("SIGTERM",stop);
     const timeout = setTimeout(()=>{ timedOut=true; stop(); },90000);
     try {
-      child.stderr.on("data",chunk=>{
-        log=(log+chunk).slice(-4096);
-        const host=log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com\b/)?.[0];
+      function verify(host) {
         if (!host || checking || stopped) return;
         checking=true;
         const url=host+endpoint;
@@ -86,7 +104,12 @@ async function start() {
             await wait(1500);
           }
         })();
+      }
+      child.stderr.on("data",chunk=>{
+        log=(log+chunk).slice(-4096);
+        if(!stable) verify(log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com\b/)?.[0]);
       });
+      if(stable) verify(stable.origin);
       const code=await new Promise((resolve,reject)=>child.once("error",reject).once("exit",resolve));
       if (timedOut) throw Error("За 90 секунд не удалось подтвердить внешний адрес MCP.");
       if (code!==0 && code!==null) throw Error(log.trim().split("\n").at(-1));
@@ -96,4 +119,8 @@ async function start() {
     rmSync(dir,{recursive:true,force:true});
   }
 }
-start().catch(e=>{console.error("Запуск не удался.",e.message);process.exitCode=1;});
+if (["update.mjs","tunnel.mjs"].includes(basename(process.argv[1] || ""))) start().catch(e=>{
+  console.error("Запуск не удался.",e.code==="ENOENT" && e.path==="ngrok" ?
+    "Установите ngrok и перезапустите окно запуска." : e.message);
+  process.exitCode=1;
+});

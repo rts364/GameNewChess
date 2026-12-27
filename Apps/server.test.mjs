@@ -95,3 +95,17 @@ test("chess_preview · три хода, запрет встречного зап
   assert.deepEqual(last.info.launch.find(([id])=>id===4),[4,[0,2,3]]);
   assert.deepEqual(await resume(),before);
 });
+
+test("ngrok · секрет остаётся при перезапуске и меняется вместе с доменом",async t=>{
+  const {permanentAddress}=await import("./tunnel.mjs");
+  const {mkdtempSync,rmSync}=await import("node:fs");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const dir=mkdtempSync(join(tmpdir(),"chess-domain-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const first=permanentAddress("https://my-test.ngrok-free.dev/",dir);
+  assert.deepEqual(permanentAddress("my-test.ngrok-free.dev",dir),first);
+  assert.match(first.endpoint,/^\/[0-9a-f-]{36}\/mcp$/);
+  assert.notEqual(permanentAddress("another.ngrok-free.app",dir).endpoint,first.endpoint);
+  assert.throws(()=>permanentAddress("test.ngrok-free.dev.example.org",dir));
+});
