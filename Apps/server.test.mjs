@@ -14,6 +14,8 @@ test("Apps SDK · белые из виджета, снимок и продолж
   await client.connect(new StreamableHTTPClientTransport(new URL(base+"/test/mcp")));
   const {tools}=await client.listTools();
   const uri=tools.find(t=>t.name==="chess_start")._meta.ui.resourceUri;
+  assert.ok(!tools.find(t=>t.name==="chess_black")._meta?.ui?.resourceUri);
+  assert.deepEqual(tools.find(t=>t.name==="chess_sync")._meta.ui.visibility,["app"]);
   const [widget]=(await client.readResource({uri})).contents;
   assert.match(widget.mimeType,/mcp-app/);
   assert.match(widget.text,/mountBoard/);
@@ -33,11 +35,16 @@ test("Apps SDK · белые из виджета, снимок и продолж
   const partial=await black(1,["startsMove",2],["moveTo",3,99,99]);
   assert.equal(partial.structuredContent.phase,"move");
   const next=await black(2,["moveTo",3,5,2],["moveTo",4,2,2],["launch",3,2],["launch",4,1],["endPawns"],["startsMove",2]);
+  const sync=await call("chess_sync",{game,revision:1});
+  assert.deepEqual(sync._meta.state,next._meta.state);
+  assert.equal(sync._meta.replay.before.phase,"choose");
+  assert.deepEqual(sync._meta.replay.batches.map(b=>[b.revision,b.actions.length]),[[2,1],[3,5]]);
+  assert.ok(!(await call("chess_sync",{game,revision:3}))._meta);
   assert.equal(next.structuredContent.turn,3);
   assert.equal(next._meta.state.phase,"choose");
   assert.equal(next._meta.state.active,0);
   const resumed=await call("chess_resume",{game});
-  assert.deepEqual(resumed._meta,next._meta);
+  assert.deepEqual(resumed._meta,sync._meta);
 });
 
 test("chess_preview · три хода, запрет встречного запуска и неизменность партии", async t=>{

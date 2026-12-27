@@ -12,7 +12,7 @@ import boardInfo from "../Playtests/board-info.js";
 import snapshot from "../Playtests/snapshot.js";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const uri = "ui://chessgame/board-v1.html";
+const uri = "ui://chessgame/board-v2.html";
 const sdk = buildSync({entryPoints:[fileURLToPath(new URL("./widget.js", import.meta.url))],
   write:false, bundle:true, minify:true, format:"iife"}).outputFiles[0].text;
 const scripts = ["game-rules.js","game-board.js","game-cards.js","game-puzzles.js"].map(read);
@@ -47,7 +47,7 @@ function details(s) {
 function result(g, inspect=false) {
   const {s, game, revision} = g;
   const content = [{type:"text",text: inspect ? instructions + (s.turn===2 && s.phase==="choose" ? "\n"+rules : "") :
-    s.phase==="end" ? "Партия завершена." : s.active ? "Продолжай ход чёрных." : "Белые ходят на новой доске."}];
+    s.phase==="end" ? "Партия завершена." : s.active ? "Продолжай ход чёрных." : "Белые ходят на открытой доске. Не вызывай chess_resume без просьбы игрока."}];
   if (inspect) content.push({type:"image",mimeType:"image/png",data:snapshot(s).toString("base64")});
   return {content,structuredContent:{game,revision,turn:s.turn,side:s.active,phase:s.phase,
     winner:s.winner ?? null, ...(inspect ? details(s) : {})},
@@ -99,9 +99,16 @@ function play(data, side) {
   const g = games.get(data.game);
   if (!g || g.revision !== data.revision || g.s.active !== side || g.s.phase === "end")
     return failure("Устаревшая доска или чужая очередь. Проверь chess_position.");
-  const {s} = simulate(g.s,data.actions);
+  const {s,accepted} = simulate(g.s,data.actions);
   if (s===g.s || (!side && !s.active && s.phase!=="end"))
     return failure("Ход не принят. Проверь chess_position и повтори с текущей позиции.");
+  if (side) {
+    // Only the last black turn is needed for animation, even after a suspended iframe resumes.
+    g.replay ??= {before:g.s, batches:[]};
+    g.replay.batches.push({revision:g.revision+1,plan:data.plan,actions:data.actions.slice(0,accepted)});
+  } else {
+    g.replay=null;
+  }
   g.s=s;
   g.revision++;
   g.time=Date.now();
@@ -110,7 +117,7 @@ function play(data, side) {
 }
 
 function createMcp() {
-  const mcp = new McpServer({name:"ChessGame",version:"1.0.0"});
+  const mcp = new McpServer({name:"ChessGame",version:"2.0.0"});
   registerAppResource(mcp,"Развилки",uri,{},async()=>({contents:[{
     uri,mimeType:RESOURCE_MIME_TYPE,text:html,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}
   }]}));
@@ -124,7 +131,24 @@ function createMcp() {
   });
   registerAppTool(mcp,"chess_resume",{description:"Повторно открой последнюю подтверждённую доску по идентификатору партии.",
     inputSchema:{game:z.uuid()},annotations:{...annotations,readOnlyHint:true},_meta:view},
-    async({game})=>games.has(game) ? result(games.get(game)) : failure("Партия не найдена."));
+    async({game})=>{
+      const g=games.get(game);
+      if(!g) return failure("Партия не найдена.");
+      const response=result(g);
+      response._meta.replay=g.replay;
+      return response;
+    });
+  registerAppTool(mcp,"chess_sync",{description:"Сверить версию открытой доски и получить принятые действия.",
+    inputSchema:identity,annotations:{...annotations,readOnlyHint:true},
+    _meta:{ui:{visibility:["app"]},"openai/visibility":"private","openai/widgetAccessible":true}},
+    async({game,revision})=>{
+      const g=games.get(game);
+      if(!g) return failure("Партия не найдена.");
+      if(g.revision===revision) return {content:[],structuredContent:{game,revision}};
+      const response=result(g);
+      response._meta.replay=g.replay;
+      return response;
+    });
   registerAppTool(mcp,"chess_white",{description:"Передать завершённый ход человека с доски.",
     inputSchema:{...identity,actions:z.array(action).min(1).max(64)},annotations,
     _meta:{ui:{visibility:["app"]},"openai/visibility":"private","openai/widgetAccessible":true}},
@@ -138,9 +162,9 @@ function createMcp() {
       "steps показывает позиции после каждого хода. При неполном ходе или ошибке расчёт остановится. Индексы rejected с нуля.",
     inputSchema:{...identity,actions:batch,replies:z.array(batch).max(2).optional()},
     annotations:{...annotations,readOnlyHint:true}},async data=>preview(data));
-  registerAppTool(mcp,"chess_black",{description:"Сделай ход чёрных после chess_position и проверки через chess_preview. Сначала объяви короткий замысел. Передай действия по порядку. При частичном ходе продолжай.",
+  mcp.registerTool("chess_black",{description:"Сделай ход чёрных после chess_position и проверки через chess_preview. Сначала объяви короткий замысел. Передай действия по порядку. При частичном ходе продолжай.",
     inputSchema:{...identity,plan:z.string().min(1).max(400),actions:z.array(action).min(1).max(64)},
-    annotations,_meta:view},async data=>play(data,1));
+    annotations},async data=>play(data,1));
   return mcp;
 }
 

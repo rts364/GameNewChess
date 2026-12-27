@@ -10,3 +10,36 @@ body {min-height:0}
   .sidebar {min-height:0}
   .history ol {max-height:65px}
 }
+.topbar{padding:0 12px;gap:8px;min-height:44px;height:auto;flex-wrap:wrap}
+.toolbar{gap:4px;flex-wrap:wrap}
+.toolbar button{padding:6px 9px}
+.sync-status{font:12px system-ui;color:var(--gold);letter-spacing:0}
+.sync-status:empty{display:none}
+#controls summary{color:var(--blue);font-size:13px;margin-top:12px;cursor:pointer}
+#controls>button.outline{margin-top:12px}
+#controls p:last-child{font-size:14px}
+@media(min-width:620px){
+  .game-shell{grid-template-columns:minmax(0,1fr) clamp(232px,32vw,340px);gap:10px;padding:8px}
+  .sidebar{min-height:0;align-self:start}
+  .controls{padding:10px 12px}
+  .controls h2{font-size:21px}
+  .table-header{margin-bottom:6px}
+  .arena{min-height:0;height:clamp(355px,65vw,565px)}
+  .history ol{max-height:90px}
+}
+body.full{display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.full .game-shell{flex:1;min-height:0;width:100%;margin:0 auto}
+.full .table{align-self:stretch;display:flex;flex-direction:column;min-height:0;min-width:0}
+.full .arena{flex:1;height:auto;min-height:0}
+.full .sidebar{align-self:stretch;min-height:0;overflow-y:auto}
+.full .history ol{max-height:27dvh}
+@media(max-width:619px){
+  .brand,.toolbar button{font-size:12px}
+  .brand-icon{display:none}
+  .toolbar button{padding:5px}
+  .topbar{padding:4px 8px;gap:4px}
+  .arena{height:clamp(295px,89vw,455px);min-height:0}
+  .controls{padding:8px 10px}
+  .controls h2{font-size:19px}
+  .full .game-shell{grid-template-rows:minmax(0,1fr) min(32dvh,270px)}
+}

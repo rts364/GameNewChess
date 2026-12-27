@@ -411,13 +411,31 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
     if (view.routes) drawRoutes(cursor);
     const pieces = [...state.pieces].sort((a, b) => project(a.x, a.y)[1] - project(b.x, b.y)[1] || Number(a.kind === "pawn") - Number(b.kind === "pawn"));
+    const motion = view.motion;
+    if (motion) {
+      for (const p of motion.before.pieces) {
+        if (!R.piece(state, p.id)) pieces.push(p);
+      }
+    }
     pieceHits = [];
     for (const p of pieces) {
       const stack = R.at(state, p.x, p.y);
       const offset = stack.length > 1 ? (stack.findIndex(item => item.id === p.id) - (stack.length - 1) / 2) * Math.min(.4, .8 / stack.length) : 0;
       const [file, rank] = toCameraCell(p.x, p.y);
       const [cx, cy] = toBoard(file + .5 + offset, rank + .5);
-      const [px, py] = project(cx, cy);
+      let [px, py] = project(cx, cy);
+      if (motion) {
+        ctx.save();
+        const { before, launcher, t } = motion;
+        const old = R.piece(before, p.id) || launcher;
+        if (!R.piece(state, p.id)) ctx.globalAlpha *= 1-t;
+        else if (!old) ctx.globalAlpha *= t;
+        else if (old.x !== p.x || old.y !== p.y) {
+          const [sx, sy] = project(old.x + .5, old.y + .5);
+          px = sx + (px-sx)*t;
+          py = sy + (py-sy)*t - Math.sin(Math.PI*t)*u*(p.kind === "pawn" ? .19 : .07);
+        }
+      }
       if (p.kind === "pawn") {
         const scale = stack.length > 1 ? .65 : (p.dir + rotation) % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
         flyingPawn(p, px, py, scale);
@@ -426,6 +444,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
         body(p, px, py, scale);
         pieceHits.push({ position: [p.x, p.y], px, py, radius: u * scale * .19, height: u * scale * .71 });
       }
+      if (motion) ctx.restore();
     }
 
     if (view.routes) drawMarkers();

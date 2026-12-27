@@ -1,78 +1,245 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 
-const app = new App({name:"ChessGame",version:"1.0.0"},{});
+const app = new App({name:"ChessGame",version:"2.0.0"},{});
 const controls=document.getElementById("controls");
-const actions=[];
+const toolbar=document.querySelector(".toolbar");
+const R=ChessRules;
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function button(parent,label,click,style="outline"){
+  const b=document.createElement("button");
+  b.className=style;
+  b.textContent=label;
+  b.onclick=click;
+  parent.append(b);
+  return b;
+}
+const expand=button(toolbar,"На весь экран",async()=>{
+  const mode=document.body.classList.contains("full") ? "inline" : "fullscreen";
+  try {
+    const actual=await app.requestDisplayMode({mode},{timeout:4000});
+    if(actual.mode!==mode) throw Error();
+    display(actual.mode);
+  } catch {
+    // Older ChatGPT hosts use the native bridge.
+    try {
+      if(!window.openai?.requestDisplayMode) throw Error();
+      const response=await window.openai.requestDisplayMode({mode});
+      display(response?.mode ?? mode);
+    } catch {
+      expand.textContent="Режим недоступен";
+    }
+  }
+});
+function display(mode){
+  document.body.classList.toggle("full",mode==="fullscreen");
+  expand.textContent=mode==="fullscreen" ? "В чат" : "На весь экран";
+}
+app.onhostcontextchanged=ctx=>{if(ctx.displayMode) display(ctx.displayMode);};
+window.addEventListener("openai:set_globals",e=>{
+  if(e.detail?.globals?.displayMode) display(e.detail.globals.displayMode);
+});
+
+function animationSteps(s,{command,args}){
+  if(command==="moveTo"){
+    const [id,x,y]=args;
+    const route=R.moveRoutes(s,id).get(R.key(x,y));
+    return route.map(([tx,ty])=>["moveFigure",id,tx,ty]);
+  }
+  if(command==="maneuver") return [[command,[args[0]],args[1]]];
+  return [[command,...args]];
+}
+
 let mounted=false;
 controls.textContent="Получаю позицию…";
-
-app.ontoolresult = result => {
-  if (mounted || !result._meta?.state) return;
+app.ontoolresult=result=>{
+  if(mounted || !result._meta?.state) return;
   mounted=true;
-  const {game,revision}=result.structuredContent;
-  const {state,plan}=result._meta;
+  const {game}=result.structuredContent;
+  let revision=result.structuredContent.revision;
+  let state=result._meta.state, plan=result._meta.plan;
+  let board, redraw, timer, syncing=false, sending=false, playing=false, skip=false;
+  let hint="", manual=false, replay=result._meta.replay, failures=0;
+  const actions=[];
   const prompt="Твой ход в ChessGame. Вызови chess_position для партии "+game+
-    ", проверь план через chess_preview и сыграй чёрными через chess_black до передачи хода белым.";
-  let pending=false, sent=false;
+    ", проверь план через chess_preview и сыграй чёрными через chess_black до передачи хода белым. Оставь открытую доску.";
+  const waiting=()=>state.active===1 && state.phase!=="end";
+  const refresh=button(toolbar,"Обновить",()=>sync(true));
+  refresh.title="Получить последнюю позицию партии";
+  const repeat=button(toolbar,"Повтор хода",()=>animate(replay,true));
+  const status=document.createElement("span");
+  status.setAttribute("role","status");
+  status.className="sync-status";
+  document.querySelector(".brand").append(status);
+
+  function schedule(){
+    clearTimeout(timer);
+    if(waiting() && !document.hidden && failures<4)
+      timer=setTimeout(()=>sync(),failures ? 5000 : 2400);
+  }
+
+  async function animate(record,all=false,from=0){
+    if(!record || playing || (all && syncing)) return;
+    playing=true;
+    skip=false;
+    const s=structuredClone(record.before);
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches && !all;
+    refresh.disabled=repeat.disabled=true;
+    document.getElementById("turn").textContent="Развилки · Ход "+s.turn;
+    const badge=document.getElementById("active-side");
+    badge.dataset.side="1";
+    badge.textContent="Ход чёрных";
+    for(const button of document.querySelectorAll(".forecast button")) button.disabled=true;
+    controls.innerHTML="<h2></h2><p></p><p class='instruction'></p>";
+    const [idea,label]=controls.querySelectorAll("p");
+    controls.querySelector("h2").textContent="Ход "+s.turn+" · Чёрные";
+    button(controls,"Пропустить",()=>{skip=true;});
+    try {
+      for(const batch of record.batches){
+        const show=all || batch.revision>from;
+        if(show && !reduced){
+          idea.textContent=batch.plan;
+          board.draw(s,{});
+          await wait(950);
+        }
+        for(const action of batch.actions){
+          for(const [command,...args] of animationSteps(s,action)){
+            if(skip || document.hidden) return;
+            const before=structuredClone(s);
+            if(!R[command](s,...args)) throw Error("Действие не воспроизведено");
+            if(!show || reduced) continue;
+            const launcher=command==="launch" ? R.piece(before,args[0]) : null;
+            label.textContent=command==="moveFigure" ?
+              R.coordinate(R.piece(before,args[0]).x,R.piece(before,args[0]).y)+" → "+R.coordinate(args[1],args[2]) :
+              s.log.slice(before.log.length).join(" ");
+            const duration=command==="moveFigure" ? 335 : 530;
+            const start=performance.now();
+            while(!skip && !document.hidden){
+              const t=Math.min(1,(performance.now()-start)/duration);
+              board.draw(s,{motion:{before,launcher,t:t*t*(3-2*t)}});
+              if(t===1) break;
+              await new Promise(requestAnimationFrame);
+            }
+          }
+        }
+      }
+    } catch {
+      status.textContent="Показана итоговая позиция";
+    } finally {
+      playing=false;
+      refresh.disabled=repeat.disabled=false;
+      board.restore(state);
+    }
+  }
+
+  async function sync(user=false){
+    if(syncing || playing || sending) return;
+    syncing=true;
+    clearTimeout(timer);
+    refresh.disabled=true;
+    try {
+      const result=await app.callServerTool({name:"chess_sync",arguments:{game,revision}},{timeout:12000});
+      if(result.isError) throw Error();
+      failures=0;
+      status.textContent="";
+      const next=result.structuredContent.revision;
+      if(next>revision && !sending){
+        if(!result._meta?.state) throw Error();
+        const from=revision;
+        state=result._meta.state;
+        plan=result._meta.plan;
+        replay=result._meta.replay;
+        revision=next;
+        actions.length=0;
+        hint="";
+        manual=false;
+        if(replay) await animate(replay,false,from);
+        else board.restore(state);
+      } else if(user) status.textContent="Доска актуальна";
+    } catch {
+      failures++;
+      status.textContent="Нет связи · Обновить";
+      if(failures>=4 && waiting()) controls.textContent="Нажми «Обновить» или попроси в чате chess_resume для этой партии.";
+    } finally {
+      syncing=false;
+      refresh.disabled=false;
+      schedule();
+    }
+  }
+
   async function submit(){
-    if(pending) return;
-    pending=true;
+    if(sending || playing || !actions.length) return;
+    sending=true;
     controls.textContent="Передаю ход…";
     try {
-      if(!sent) {
-        const response=await app.callServerTool({name:"chess_white",arguments:{game,revision,actions}});
-        if(response.isError) {
-          controls.textContent="Доска устарела или ход не принят. Открой последнюю доску партии.";
-          return;
-        }
-        sent=true;
-        if(response.structuredContent.phase==="end") {
-          controls.textContent="Партия завершена. Результат сохранён.";
-          return;
-        }
+      const result=await app.callServerTool({name:"chess_white",arguments:{game,revision,actions}});
+      if(result.isError || !result._meta?.state) throw Error();
+      revision=result.structuredContent.revision;
+      state=result._meta.state;
+      actions.length=0;
+      replay=null;
+      board.restore(state);
+      if(!waiting()) return;
+      try {
+        const response=await app.sendMessage({role:"user",content:[{type:"text",text:prompt}]},{timeout:15000});
+        if(response.isError) throw Error();
+      } catch {
+        manual=true;
+        redraw();
       }
-      const response=await app.sendMessage({role:"user",content:[{type:"text",text:prompt}]});
-      if(response.isError) throw Error();
-      controls.textContent="Ход передан. Следующая доска появится в ответе ChatGPT.";
     } catch {
-      if(sent){
-        controls.textContent="Ход сохранён. Отправь в чат следующее сообщение";
-        const text=document.createElement("p");
-        text.textContent=prompt;
-        controls.append(text);
-      } else {
-        controls.textContent="Нет подтверждения от сервера.";
-        addButton("Повторить отправку");
-      }
-    } finally {pending=false;}
-  }
-  function addButton(label){
-    const button=document.createElement("button");
-    button.className="primary";
-    button.textContent=label;
-    button.onclick=submit;
-    controls.append(button);
-  }
-  window.chessOpponent = getState => ({
-    record([command,...args]){
-      actions.push({command,args:command==="maneuver" ? [args[0][0],args[1]] : args});
-    },
-    render(){
-      const s=getState();
-      document.getElementById("goal").textContent="Вы — белые · ChatGPT — чёрные";
-      if(s.phase==="end") {
-        controls.querySelector("button")?.remove();
-        if(actions.length) addButton("Сохранить результат");
-      } else if(s.active===1){
-        controls.textContent=actions.length ? "Ваш ход готов." : "ChatGPT продолжает ход. Дождитесь следующей доски.";
-        if(actions.length) addButton("Передать ход ChatGPT");
-      } else if(plan) {
-        const note=document.createElement("p");
-        note.textContent="Замысел чёрных · "+plan;
-        controls.append(note);
-      }
+      hint="Нет подтверждения. Проверь связь и повтори отправку.";
+      redraw();
+    } finally {
+      sending=false;
+      if(syncing) schedule();
+      else sync();
     }
+  }
+
+  window.chessOpponent=(getState,play,render,api)=>{
+    board=api;
+    redraw=render;
+    return {
+      get locked(){return playing || sending;},
+      record([command,...args]){
+        actions.push({command,args:command==="maneuver" ? [args[0][0],args[1]] : args});
+      },
+      render(){
+        const s=getState();
+        repeat.hidden=!replay || !!actions.length;
+        document.getElementById("goal").textContent="Вы — белые · ChatGPT — чёрные";
+        if(s.phase==="end"){
+          controls.querySelector("button")?.remove();
+          if(actions.length) {
+            if(hint) controls.append(hint);
+            button(controls,"Сохранить результат",submit,"primary");
+          }
+        } else if(s.active===1){
+          controls.textContent=actions.length ? hint || "Ваш ход готов." :
+            manual ? "Ход сохранён. Отправь в чат сообщение ниже." : "Чёрные обдумывают ход…";
+          if(actions.length) button(controls,"Передать ход ChatGPT",submit,"primary");
+          else {
+            const details=document.createElement("details");
+            details.innerHTML="<summary>Если ответ не появился</summary><p></p>";
+            details.querySelector("p").textContent=prompt;
+            details.open=manual;
+            controls.append(details);
+          }
+        } else if(plan) {
+          const note=document.createElement("p");
+          note.textContent="Замысел чёрных · "+plan;
+          controls.append(note);
+        }
+      }
+    };
+  };
+  mountBoard({...R,start:()=>structuredClone(state)});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden) clearTimeout(timer);
+    else sync();
   });
-  mountBoard({...ChessRules,start:()=>structuredClone(state)});
+  window.addEventListener("pageshow",()=>sync());
+  sync();
 };
-app.connect().catch(()=>{controls.textContent="Открой игру через приложение в ChatGPT.";});
+app.connect().then(()=>display(app.getHostContext()?.displayMode))
+  .catch(()=>{controls.textContent="Открой игру через приложение в ChatGPT.";});
