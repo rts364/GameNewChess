@@ -39,14 +39,30 @@ async function binary(dir) {
   return join(dir,"cloudflared");
 }
 
-async function check(url) {
+export function tunnelError(log, code) {
+  // Never print stderr verbatim: ngrok may include credentials and URLs.
+  const ids = [...new Set(log.match(/ERR_NGROK_\d+/g) || [])];
+  const hints = [];
+  if(ids.includes("ERR_NGROK_334") || /already online/i.test(log))
+    hints.push("Адрес уже занят. Закройте предыдущий запуск ChessGame и повторите.");
+  if(ids.includes("ERR_NGROK_108") || /simultaneous ngrok agent/i.test(log))
+    hints.push("Достигнут лимит сеансов ngrok. Проверьте активные агенты в панели ngrok.");
+  if(/authentication failed|authtoken/i.test(log))
+    hints.push("Проверьте авторизацию ngrok на этом компьютере.");
+  if(/dial tcp|no such host|tls handshake/i.test(log))
+    hints.push("Проверьте сеть и доступность ngrok.");
+  return ["Туннель завершился (код "+code+").",...ids,...hints].join(" ");
+}
+
+export async function check(url, instance) {
   const response = await fetch(url,{
     method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
     headers:{"Content-Type":"application/json",Accept:"application/json, text/event-stream"},
     body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list",params:{}})
   });
+  if(!response.ok || response.headers.get("x-chessgame-instance")!==instance) return false;
   const result = await response.json();
-  return result.result?.tools?.some(tool=>tool.name==="chess_start");
+  return ["chess_start","chess_preview","chess_sync"].every(name=>result.result?.tools?.some(tool=>tool.name===name));
 }
 
 // Keep the secret outside the versioned app. A new hostname gets a new secret.
@@ -74,12 +90,15 @@ async function start() {
   const dir = mkdtempSync(join(tmpdir(),"chessgame-"));
   const endpoint = stable?.endpoint ?? "/"+randomUUID()+"/mcp";
   const game = server(endpoint);
+  // A previous tunnel on the same domain may still answer tools/list.
+  const instance=randomUUID();
+  game.prependListener("request",(_req,res)=>res.setHeader("x-chessgame-instance",instance));
   let child;
   try {
     const command = stable ? "ngrok" : await binary(dir);
     await new Promise((resolve,reject)=>game.once("error",reject).listen(0,"127.0.0.1",resolve));
     const local = "http://127.0.0.1:"+game.address().port;
-    if (!await check(local+endpoint)) throw Error("Локальная проверка MCP не прошла.");
+    if (!await check(local+endpoint,instance)) throw Error("Локальная проверка MCP не прошла.");
     console.log("Сервер готов. Подключаю "+(stable ? "ngrok" : "Cloudflare")+"…");
     const args=stable ? ["http",local,"--url="+stable.origin,"--inspect=false","--log=stderr"] :
       ["tunnel","--no-autoupdate","--url",local];
@@ -96,7 +115,7 @@ async function start() {
         const url=host+endpoint;
         (async()=>{
           while(!stopped && child.exitCode===null && !child.signalCode) {
-            if (await check(url).catch(()=>false)) {
+            if (await check(url,instance).catch(()=>false) && !stopped && child.exitCode===null && !child.signalCode) {
               clearTimeout(timeout);
               console.log("\nАдрес MCP для ChatGPT\n"+url+"\n\nНе публикуйте ссылку. Для остановки нажмите Ctrl+C.");
               return;
@@ -110,9 +129,10 @@ async function start() {
         if(!stable) verify(log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com\b/)?.[0]);
       });
       if(stable) verify(stable.origin);
-      const code=await new Promise((resolve,reject)=>child.once("error",reject).once("exit",resolve));
-      if (timedOut) throw Error("За 90 секунд не удалось подтвердить внешний адрес MCP.");
-      if (code!==0 && code!==null) throw Error(log.trim().split("\n").at(-1));
+      const code=await new Promise((resolve,reject)=>child.once("error",reject).once("close",resolve));
+      stopped=true;
+      if (timedOut) throw Error("За 90 секунд не удалось подтвердить внешний адрес этого запуска. "+tunnelError(log,code));
+      if (code!==0 && code!==null) throw Error(tunnelError(log,code));
     } finally {clearTimeout(timeout);}
   } finally {
     game.close();

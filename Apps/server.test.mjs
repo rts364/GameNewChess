@@ -116,3 +116,18 @@ test("ngrok · секрет остаётся при перезапуске и м
   assert.notEqual(permanentAddress("another.ngrok-free.app",dir).endpoint,first.endpoint);
   assert.throws(()=>permanentAddress("test.ngrok-free.dev.example.org",dir));
 });
+
+test("Туннель · отличает предыдущий запуск и скрывает содержимое журнала",async t=>{
+  const {check,tunnelError}=await import("./tunnel.mjs");
+  const http=server("/test/mcp");
+  http.prependListener("request",(_req,res)=>res.setHeader("x-chessgame-instance","current"));
+  await new Promise(resolve=>http.listen(0,"127.0.0.1",resolve));
+  t.after(()=>http.close());
+  const url="http://127.0.0.1:"+http.address().port+"/test/mcp";
+  assert.equal(await check(url,"previous"),false);
+  assert.equal(await check(url,"current"),true);
+  const msg=tunnelError("ERROR: private-value ERR_NGROK_334\r\nERROR: ",1);
+  assert.match(msg,/ERR_NGROK_334.*занят/);
+  assert.doesNotMatch(msg,/private-value/);
+  assert.match(tunnelError("ERR_NGROK_108",1),/лимит/);
+});
