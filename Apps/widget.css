@@ -1,0 +1,12 @@
+body {min-height:0}
+#puzzles,#undo,#restart,.card-tools,#action-cards {display:none!important}
+.arena {height:clamp(345px,85vw,540px)}
+.controls {overflow-wrap:anywhere;min-height:0}
+.controls p:last-child {margin-top:8px;color:#cfe4ee}
+.table {position:static}
+@media(max-width:900px){
+  .game-shell {grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}
+  .topbar {height:42px}
+  .sidebar {min-height:0}
+  .history ol {max-height:65px}
+}
