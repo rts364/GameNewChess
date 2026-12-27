@@ -23,7 +23,7 @@ nav{display:grid;grid-template-rows:34px 50px;gap:8px;padding:8px 15px 16px;back
 #next,#next:hover{background:#8ee4cf;color:#0c2930;border-color:#adffec}#next:hover{background:#bbffea}
 aside{overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:22px}
 header{color:#8edfcc;letter-spacing:1.6px;text-transform:uppercase;font-size:12px;font-weight:750}
-h1{font-size:clamp(24px,2.1vw,32px);margin:7px 0 2px}h2{font-size:21px;margin:12px 0 6px}
+h1{font-size:clamp(19px,1.65vw,22px);margin:7px 0 2px;line-height:1.25}
 p{margin:6px 0}small,.muted{color:#aec2d2;font-size:14px}
 .row{flex-wrap:wrap;margin:13px 0}.row>*{flex:1;white-space:nowrap}
 #cuts button{font-size:14px;color:#ffca91;border-color:#8d674e;padding:5px 10px;flex:none}
@@ -34,7 +34,7 @@ li.hot{color:#ffc795}hr{border:0;border-top:1px solid #375064;margin:15px 0}
 @media(max-width:780px){
 main{padding:6px;gap:6px;grid-template-columns:100%;grid-template-rows:clamp(282px,65dvh,720px) minmax(0,1fr)}
 section{grid-template-rows:minmax(0,1fr) 94px}nav{grid-template-rows:26px 44px;padding:5px 8px;gap:6px}.keys{gap:5px;height:44px}.keys button{font-size:14px}
-aside{padding:12px 16px}h1{font-size:22px}.camera span{font-size:11px}.row{margin:9px 0}button,select{font-size:14px}
+aside{padding:12px 16px}h1{font-size:18px}.camera span{font-size:11px}.row{margin:9px 0}button,select{font-size:14px}
 }
 @media(max-height:520px) and (orientation:landscape){main{grid-template-columns:58% 1fr;grid-template-rows:minmax(0,1fr);padding:4px;gap:6px}aside{padding:10px}section{grid-template-rows:minmax(0,1fr) 94px}}
 button[aria-pressed=true],button[aria-pressed=true]:hover:not(:disabled){background:#8ee4cf;color:#0c2930}
@@ -54,7 +54,14 @@ aside{padding:16px}
 #forecast button{padding:6px 5px}
 hr{margin:10px 0}
 #coach p{font-size:14px}
-@media(max-width:780px){aside{padding:12px}#moments{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:780px){
+ aside{padding:10px 12px}aside>header:first-child{font-size:10px;letter-spacing:1px}
+ #moments{grid-template-columns:repeat(4,1fr)}
+ #quote{font-size:14px;line-height:1.35;padding:8px 10px;margin:6px 0}
+}
+@media(max-width:780px) and (max-height:680px) and (orientation:portrait){
+ main{grid-template-rows:minmax(265px,1fr) 205px}
+}
 </style></head>
 <body><main id="controls">
 <section aria-label="Поле и перемотка">
@@ -64,7 +71,13 @@ hr{margin:10px 0}
 <nav aria-label="Перемотка по ходам"><div class="track"><output id="progress"></output><input type="range" min="0" value="0" id="bar" aria-label="Перемотка по ходам"></div>
 <div class="keys"><button id="prev" title="На ход назад (←)">← Назад</button><button id="play">Авто</button><button id="next" title="На ход вперёд (→)">Вперёд →</button></div></nav>
 </section>
-<aside><header>Партия 23 · Демо · 0.27</header><h1>Белый — Чёрный</h1><div class="muted">Два агента · Поле «Развилки»</div>
+<aside>
+<header>Партия 23 · Развилки · Демо · 0.27</header>
+<div id="intent" aria-live="polite" aria-atomic="true">
+<h1 id="heading"></h1>
+<p id="quote"></p>
+</div>
+<details id="coach"><summary>Совет перед ходом</summary><p id="tip"></p></details>
 <div class="row"><button id="first">Старт</button><select id="jump" aria-label="Перейти к ходу"></select><button id="last">Финал</button></div>
 <header>Ключевые ходы</header><div class="row" id="moments"></div>
 <div id="collapses"><header>Катаклизмы</header><div class="row" id="cuts"></div></div>
@@ -74,12 +87,13 @@ hr{margin:10px 0}
 <div id="escape" class="row"><button id="free">11 · H11</button><button id="safe">13 · H9</button><button id="freeze">14 · F9</button></div>
 <header>Проверить «Марш»</header>
 <div id="forecast" class="row"><button id="real">Партия</button><button id="white">Белый</button><button id="black">Чёрный</button></div>
-<hr><h2 id="heading" aria-live="polite"></h2>
-<div id="used"></div><p id="quote"></p>
-<details id="coach" open><summary>Совет перед ходом</summary><p id="tip"></p></details>
+<hr><header id="journal">Журнал партии</header>
+<div id="used"></div>
 <div class="row"><button id="back">‹ Действие</button><button id="step">Действие ›</button></div>
 <small id="detail"></small><div class="muted" id="rank"></div><ul id="events"></ul>
-<small>← и → листают ходы. Пробел включает паузу или продолжает показ. Кнопки «Действие» показывают отдельные шаги внутри хода.</small>
+<details><summary>О партии и правилах 0.27</summary>
+<p>Играют два агента. Белые начинают с C12 и F12, чёрные с F1 и C1. Каждую карту столкновения можно сыграть один раз за ход. «Взрыв» уничтожает все фигуры и пешки в своём ряду и на своей вертикали.</p></details>
+<small>Сначала прочитайте замысел, затем нажмите кнопку с номером хода под полем. Стрелки ← и → листают ходы, пробел включает показ или паузу. В журнале можно пройти ход по действиям.</small>
 </aside></main>
 <script>
 /* The model is independent of the canvas and browser controls. */
@@ -1381,7 +1395,7 @@ function record(turn,position,events){
 game.draft.forEach(apply);
 record(0,state,state.log.slice(1,5));
 const jump=$('jump'),bar=$('bar'),cuts=$('cuts');
-jump.add(new Option('Расстановка',0));
+
 let beforeSwitch=null;
 function capture(s){
  if(s===state) beforeSwitch=structuredClone(s);
@@ -1405,8 +1419,9 @@ for(const {turn,active,actions} of game.moves){
   if(pos.log.length>from||beforeSwitch||pos.phase==='end')record(turn,pos,pos.log.slice(start));
  }
  ends.push(frames.length-1);
- jump.add(new Option('Ход '+turn,turn));
+ jump.add(new Option('К ходу '+turn,turn));
 }
+jump.add(new Option('Финал',game.moves.length+1));
 const last=frames.length-1;
 bar.max=game.moves.length;
 let current=0,timer=null;
@@ -1414,49 +1429,64 @@ $('collapses').hidden=!cuts.children.length;
 const result=state.winner==='draw'?'Ничья':state.winner===0?'Победа Белого':state.winner===1?'Победа Чёрного':'Партия продолжается';
 function show(index){
  current=Math.max(0,Math.min(index,last));
- const {position:s,turn,events}=frames[current],m=game.moves[turn-1];
+ const {position:s,turn,events}=frames[current];
  mode(-1);
  $('white').disabled=$('black').disabled=current===last;
  const completed=current===ends[turn], c=s.cataclysm;
+ // A completed position is also the starting board for the next player's plan.
+ const plan=game.moves[completed?turn:turn-1];
  const cards={split:'Разлёт',blast:'Взрыв',resonance:'Размен'};
  const used=s.usedClashes.map(x=>cards[x]);
  $('used').textContent=used.length?'Сыграно за ход · '+used.join(' · '):'';
  draw(s,{targets:[],marked:completed?(marks[turn]||[]):[]});
  $('progress').textContent=turn?'Ход '+turn+' / '+game.moves.length:'Старт';
  $('counter').textContent=current===last?result: 'Запуски '+c.launches+' / 30   ·   '+'ABCDEFGH'[c.left]+'–'+'ABCDEFGH'[c.right];
- bar.value=jump.value=turn;
+ bar.value=turn;
+ jump.value=plan?.turn??game.moves.length+1;
+ $('next').textContent=plan?'Ход '+plan.turn+' →':'Вперёд →';
  $('prev').disabled=$('back').disabled=!current;
  $('next').disabled=$('step').disabled=current===last;
  $('first').disabled=!current;$('last').disabled=current===last;
- $('heading').textContent=!turn?'Расстановка 2–2':current===last?result+' · '+turn:'Ход '+turn+' · '+names[m.active];
- $('quote').textContent=!turn?'Белые начинают с C12 и F12, чёрные с F1 и C1. Каждую карту столкновения можно сыграть один раз за ход. «Взрыв» уничтожает все фигуры и пешки в своём ряду и на своей вертикали.':
-  completed?names[m.active]+' · '+m.comment:R.sides[m.active]+' · ход продолжается';
- $('detail').textContent=!turn?'Стартовые позиции':completed?'Партия №23 · ход '+turn:'Кадр '+(current-ends[turn-1])+' из '+(ends[turn]-ends[turn-1]);
- $('coach').hidden=!turn;
- $('tip').textContent=tips[turn-1]||'';
+ $('heading').textContent=plan?'Ход '+plan.turn+' · Замысел '+(plan.active?'чёрных':'белых'):result+' · '+turn;
+ $('quote').textContent=plan?plan.comment:events.slice(-2).join(' ');
+ $('coach').hidden=!plan||!tips[plan.turn-1];
+ $('tip').textContent=plan?tips[plan.turn-1]||'':'';
+ $('journal').textContent=turn?'Журнал · ход '+turn+' · '+names[game.moves[turn-1].active]:'Расстановка 2–2';
+ $('detail').textContent=!turn?'Стартовые позиции':completed?'Ход завершён':'Кадр '+(current-ends[turn-1])+' из '+(ends[turn]-ends[turn-1]);
  pawnsOnBoard(s);
  $('events').replaceChildren(...events.map(text=>{
   const li=document.createElement('li');li.textContent=text;
   if(/Катаклизм|побеждают|падает|Разлёт|Размен|Взрыв|Ничья/.test(text))li.className='hot';
   return li;
  }));
- for(const b of document.querySelectorAll('#cuts button,#moments button'))b.classList.toggle('on',+b.dataset.turn===turn);
+ for(const b of cuts.children)b.classList.toggle('on',+b.dataset.turn===turn);
+ for(const b of $('moments').children)b.classList.toggle('on',+b.dataset.turn===plan?.turn);
  if(current===last)stop();
  if(!timer)$('play').textContent=current===last?'Повтор':'Авто';
 }
-function stop(){clearInterval(timer);timer=null;$('play').textContent=current===last?'Повтор':'Авто'}
-function go(j){stop();show(j)}
+function stop(){clearTimeout(timer);timer=null;$('play').textContent=current===last?'Повтор':'Авто'}
+function go(j,focusPlan=true){
+ const previousPlan=jump.value;
+ stop();
+ show(j);
+ if(focusPlan||previousPlan!==jump.value)document.querySelector('aside').scrollTop=0;
+}
+function beforeTurn(turn){go(ends[turn-1])}
 function forward(){const t=frames[current].turn;return ends[t]===current?(ends[t+1]??last):ends[t]}
 $('prev').onclick=()=>go(ends[frames[current].turn-1]??0);
 $('next').onclick=()=>go(forward());
-$('step').onclick=()=>go(current+1);$('back').onclick=()=>go(current-1);
+$('step').onclick=()=>go(current+1,false);$('back').onclick=()=>go(current-1,false);
 $('first').onclick=()=>go(0);$('last').onclick=()=>go(last);
-bar.oninput=()=>go(ends[+bar.value]);jump.onchange=()=>go(ends[+jump.value]);
-$('play').onclick=()=>{
- if(timer)return stop();
- if(current===last)show(0);else show(current);
- $('play').textContent='Ⅱ Пауза';timer=setInterval(()=>show(forward()),2200);
-};
+bar.oninput=()=>go(ends[+bar.value]);jump.onchange=()=>beforeTurn(+jump.value);
+function autoplay(index){
+ show(index);
+ document.querySelector('aside').scrollTop=0;
+ if(current===last)return;
+ $('play').textContent='Ⅱ Пауза';
+ const readingTime=Math.max(4500,1000+50*$('quote').textContent.length);
+ timer=setTimeout(()=>autoplay(forward()),readingTime);
+}
+$('play').onclick=()=>timer?stop():autoplay(current===last?0:current);
 document.addEventListener('keydown',e=>{
  if(e.target.matches('input,select')||e.altKey||e.ctrlKey||e.metaKey)return;
  const key={ArrowLeft:'prev',ArrowRight:'next',' ':'play',Home:'first',End:'last'}[e.key];
@@ -1490,6 +1520,8 @@ function projectMarch(side){
  $('coach').hidden=true;
  draw(projected,{targets:[]});
  $('heading').textContent='Прогноз · '+names[side];
+ $('journal').textContent='Пути пешек';
+ document.querySelector('aside').scrollTop=0;
  $('quote').textContent='Только один «Марш» выбранного цвета на этой позиции. Фигуры остаются на месте, новых запусков нет. Нажмите «Партия», чтобы вернуться.';
  $('detail').textContent=turn?'Кадр хода '+turn:'Стартовая позиция';
  pawnsOnBoard(projected);
@@ -1511,7 +1543,7 @@ for(const t of Object.keys(marks).map(Number)){
  const button=document.createElement('button');
  button.textContent='Ход '+t;
  button.dataset.turn=t;
- button.onclick=()=>go(ends[t]);
+ button.onclick=()=>beforeTurn(t);
  $('moments').append(button);
 }
 
@@ -1541,8 +1573,9 @@ function variation(id,turn,pos,description,label,marked){
   button.setAttribute('aria-pressed','true');
   $('white').disabled=$('black').disabled=$('coach').hidden=true;
   $('heading').textContent='Вариант · ход '+turn;
+  $('journal').textContent='Журнал варианта · ход '+turn;
   $('last').disabled=false;
-  $('play').textContent='Авто';
+  $('play').textContent=current===last?'Повтор':'Авто';
   $('quote').textContent=description;
   $('progress').textContent='Вариант '+turn;
   $('used').textContent=label || (pos===other10?'Разлёт · Размен':pos===beforeBlast?'Под ударом · 8 объектов':'Взрыв · победа белых');
@@ -1579,5 +1612,6 @@ variation('safe',13,safe,'Чёрные повторяют ход 12. Белый 
 variation('freeze',14,freeze,'Если король идёт на F9 для выстрела по H9, его же пешка с E9 останавливается на нём при «Марше». Запуск короля пропущен. Здесь показана середина хода, дальнейший исход открыт.','После «Марша» · заморозка',[[5,8],[7,8]]);
 if(location.hash==='#H9')$('safe').click();
 else if(location.hash==='#C2')$('alt11').click();
+else if(/^#before-\d+$/.test(location.hash))show(ends[Number(location.hash.slice(8))-1]??0);
 else show(ends[Number(location.hash.slice(1))]??0);
 </script></body></html>
