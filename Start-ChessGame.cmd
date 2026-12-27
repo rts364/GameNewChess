@@ -1,3 +1,3 @@
 @echo off
-node "%~dp0Apps\tunnel.mjs"
+node "%~dp0Apps\update.mjs"
 if errorlevel 1 pause
