@@ -4,6 +4,19 @@ const app = new App({name:"ChessGame",version:"2.0.0"},{});
 const controls=document.getElementById("controls");
 const toolbar=document.querySelector(".toolbar");
 const R=ChessRules;
+// The app hides the card panel that normally contains the launch count.
+const turn=document.getElementById("turn");
+const info=document.createElement("div");
+info.className="turn-info";
+turn.before(info);
+const counter=document.createElement("output");
+counter.hidden=true;
+counter.title="Число запусков. При гибели каждой фигуры счётчик уменьшается вдвое.";
+info.append(turn,counter);
+function showCount(s){
+  counter.hidden=!R.enabled(s,"cataclysm");
+  if(!counter.hidden) counter.textContent=`Катаклизм · ${s.cataclysm.launches}/${R.launchLimit}`;
+}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function button(parent,label,click,style="outline"){
   const b=document.createElement("button");
@@ -84,7 +97,7 @@ app.ontoolresult=result=>{
     const s=structuredClone(record.before);
     const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches && !all;
     refresh.disabled=repeat.disabled=true;
-    document.getElementById("turn").textContent="Развилки · Ход "+s.turn;
+    turn.textContent="Развилки · Ход "+s.turn;
     const badge=document.getElementById("active-side");
     badge.dataset.side="1";
     badge.textContent="Ход чёрных";
@@ -98,6 +111,7 @@ app.ontoolresult=result=>{
         const show=all || batch.revision>from;
         if(show && !reduced){
           idea.textContent=batch.plan;
+          showCount(s);
           board.draw(s,{});
           await wait(950);
         }
@@ -107,6 +121,7 @@ app.ontoolresult=result=>{
             const before=structuredClone(s);
             if(!R[command](s,...args)) throw Error("Действие не воспроизведено");
             if(!show || reduced) continue;
+            showCount(s);
             const launcher=command==="launch" ? R.piece(before,args[0]) : null;
             label.textContent=command==="moveFigure" ?
               R.coordinate(R.piece(before,args[0]).x,R.piece(before,args[0]).y)+" → "+R.coordinate(args[1],args[2]) :
@@ -206,6 +221,7 @@ app.ontoolresult=result=>{
       },
       render(){
         const s=getState();
+        showCount(s);
         repeat.hidden=!replay || !!actions.length;
         document.getElementById("goal").textContent="Вы — белые · ChatGPT — чёрные";
         if(s.phase==="end"){

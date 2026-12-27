@@ -43,3 +43,6 @@ body.full{display:flex;flex-direction:column;height:100dvh;overflow:hidden;paddi
   .controls h2{font-size:19px}
   .full .game-shell{grid-template-rows:minmax(0,1fr) min(32dvh,270px)}
 }
+.turn-info{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;margin-bottom:4px}
+.turn-info .eyebrow{margin:0}
+.turn-info output{color:var(--gold);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
