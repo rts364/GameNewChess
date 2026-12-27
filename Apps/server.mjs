@@ -24,9 +24,13 @@ const html = read("index.html").replace(/<link rel="stylesheet"[\s\S]*?<\/head>/
 
 const games = new Map();
 const rules = read("Rules.md").split("## Десять действий")[1].split("## Отложенные механики")[0];
-const instructions = read("Playtests/Players/Player.md").split("\n## ").slice(0,2).join("\n## ") +
+const instructions = read("Playtests/Players/Player.md").split("\n## ").slice(0,2).join("\n## ")
+  .replaceAll("`preview`","chess_preview").replaceAll("`play`","chess_black").replaceAll("`comment`","plan") +
+  "\nПеред записью проверь actions через chess_preview с текущими game и revision. " +
+  "При rejected исправь план и повтори с начала. Для расчёта добавь replies с действиями белых, затем чёрных. " +
+  "Проверь, что первый ход завершён. Объяви замысел и передай в chess_black только свои проверенные actions и plan." +
   "\nТы играешь чёрными. Демо. A1=[0,0], F3=[5,2]. 0 вверх, 1 вправо, 2 вниз, 3 влево. " +
-  "Вызови chess_black с планом и действиями. Если осталась очередь чёрных, продолжай с новой revision. " +
+  "Если осталась очередь чёрных, продолжай с новой revision. " +
   "После передачи очереди белым остановись.\n" +
   read("Playtests/README.md").split("Для движения используй ")[1].split("\n")[0] +
   " Аргументы maneuver передавай как [id,поворот]. В начале хода объяви номер, цвет и короткий план с координатами.";
@@ -35,30 +39,67 @@ const action = z.object({command:z.enum([...commands,"startAt"]),args:z.array(z.
 const identity = {game:z.uuid(),revision:z.int().nonnegative()};
 const failure = text => ({isError:true,content:[{type:"text",text}]});
 const view = {ui:{resourceUri:uri},"openai/outputTemplate":uri,"openai/widgetAccessible":true};
+function details(s) {
+  return {pieces:s.pieces,info:boardInfo(s),move:s.move,cataclysm:s.cataclysm,
+    columns:R.cataclysmTargets(s),log:s.log.slice(-10)};
+}
+
 function result(g, inspect=false) {
   const {s, game, revision} = g;
   const content = [{type:"text",text: inspect ? instructions + (s.turn===2 && s.phase==="choose" ? "\n"+rules : "") :
     s.phase==="end" ? "Партия завершена." : s.active ? "Продолжай ход чёрных." : "Белые ходят на новой доске."}];
   if (inspect) content.push({type:"image",mimeType:"image/png",data:snapshot(s).toString("base64")});
   return {content,structuredContent:{game,revision,turn:s.turn,side:s.active,phase:s.phase,
-    winner:s.winner ?? null, ...(inspect ? {pieces:s.pieces,info:boardInfo(s),move:s.move,
-      cataclysm:s.cataclysm,columns:R.cataclysmTargets(s),log:s.log.slice(-10)} : {})},
+    winner:s.winner ?? null, ...(inspect ? details(s) : {})},
     _meta:{state:s,plan:g.plan}};
+}
+
+// Both preview and play keep only the legal prefix of a single turn.
+function simulate(s, actions) {
+  const side = s.active;
+  let accepted = 0;
+  for (const {command,args} of actions) {
+    if (s.active !== side || s.phase === "end") break;
+    const next = structuredClone(s);
+    if (command==="startAt" && (side || next.phase!=="choose")) break;
+    if (command==="moveTo" && (next.phase!=="move" || R.movingFigure(next)?.id!==args[0])) break;
+    if (!R[command](next,...(command==="maneuver" ? [[args[0]],args[1]] : args))) break;
+    s = next;
+    accepted++;
+  }
+  return {s,accepted,complete:s.active!==side || s.phase==="end"};
+}
+
+function preview({game,revision,actions,replies=[]}) {
+  const g = games.get(game);
+  if (!g || g.revision!==revision || g.s.active!==1 || g.s.phase==="end")
+    return failure("Нужна актуальная позиция на ходу чёрных. Проверь chess_position.");
+  let s = structuredClone(g.s);
+  const steps = [];
+  let rejected = null;
+  for (const batch of [actions,...replies]) {
+    const {s:next,accepted,complete} = simulate(s,batch);
+    s = next;
+    steps.push({accepted,complete,turn:s.turn,side:s.active,phase:s.phase,
+      winner:s.winner ?? null,...details(s)});
+    if (accepted < batch.length) {
+      rejected = {step:steps.length-1,index:accepted,action:batch[accepted]};
+      break;
+    }
+    if (!complete || s.phase==="end") break;
+  }
+  const text = rejected ? "Действие отклонено. Проверь rejected и info последнего шага." :
+    !steps.at(-1).complete ? "Ход не завершён. Дополни действия и повтори расчёт." :
+    s.phase==="end" ? "В расчёте партия завершена." : "Расчёт выполнен.";
+  return {content:[{type:"text",text:text+" Партия не изменена."}],
+    structuredContent:{game,revision,steps,rejected}};
 }
 
 function play(data, side) {
   const g = games.get(data.game);
   if (!g || g.revision !== data.revision || g.s.active !== side || g.s.phase === "end")
     return failure("Устаревшая доска или чужая очередь. Проверь chess_position.");
-  let s = g.s;
-  for (const {command,args} of data.actions) {
-    if (s.active !== side || s.phase === "end") break;
-    const next = structuredClone(s);
-    if (command==="startAt" && (side || s.phase!=="choose")) break;
-    if (command==="moveTo" && (s.phase!=="move" || R.movingFigure(s)?.id!==args[0])) break;
-    if (!R[command](next,...(command==="maneuver" ? [[args[0]],args[1]] : args))) break;
-    s = next;
-  }
+  const {s} = simulate(g.s,data.actions);
   if (s===g.s || (!side && !s.active && s.phase!=="end"))
     return failure("Ход не принят. Проверь chess_position и повтори с текущей позиции.");
   g.s=s;
@@ -91,7 +132,13 @@ function createMcp() {
   mcp.registerTool("chess_position",{description:"Перед ходом чёрных получи снимок, координаты и доступные действия.",
     inputSchema:{game:z.uuid()},annotations:{...annotations,readOnlyHint:true}},async({game})=>
       games.has(game) ? result(games.get(game),true) : failure("Партия не найдена."));
-  registerAppTool(mcp,"chess_black",{description:"Сделай ход чёрных после chess_position. Сначала объяви короткий замысел. Передай действия по порядку. При частичном ходе продолжай.",
+  const batch = z.array(action).min(1).max(64);
+  mcp.registerTool("chess_preview",{
+    description:"Проверь actions чёрных без записи. replies содержит до двух массивов действий (белые, чёрные). " +
+      "steps показывает позиции после каждого хода. При неполном ходе или ошибке расчёт остановится. Индексы rejected с нуля.",
+    inputSchema:{...identity,actions:batch,replies:z.array(batch).max(2).optional()},
+    annotations:{...annotations,readOnlyHint:true}},async data=>preview(data));
+  registerAppTool(mcp,"chess_black",{description:"Сделай ход чёрных после chess_position и проверки через chess_preview. Сначала объяви короткий замысел. Передай действия по порядку. При частичном ходе продолжай.",
     inputSchema:{...identity,plan:z.string().min(1).max(400),actions:z.array(action).min(1).max(64)},
     annotations,_meta:view},async data=>play(data,1));
   return mcp;
