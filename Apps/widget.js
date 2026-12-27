@@ -68,6 +68,25 @@ app.ontoolresult=result=>{
   if(mounted || !result._meta?.state) return;
   mounted=true;
   const {game}=result.structuredContent;
+  let memory=result._meta.memory;
+  let memoryOpen=false;
+  function showMemory(){
+    if(!memory) return;
+    const details=document.createElement("details");
+    const title=document.createElement("summary");
+    title.textContent="Память GPT · "+memory.count+" "+(memory.warning?"⚠":"");
+    details.append(title);
+    details.open=memoryOpen;
+    details.ontoggle=()=>{if(details.isConnected) memoryOpen=details.open;};
+    const score=memory.count ? "Чёрные · побед "+memory.wins+", ничьих "+memory.draws+", поражений "+memory.losses+"." :
+      "После первой завершённой партии здесь появятся выводы для чёрных.";
+    for(const text of [memory.warning,score,...memory.lessons].filter(Boolean)){
+      const p=document.createElement("p");
+      p.textContent=text;
+      details.append(p);
+    }
+    controls.append(details);
+  }
   let revision=result.structuredContent.revision;
   let state=result._meta.state, plan=result._meta.plan;
   let board, redraw, timer, syncing=false, sending=false, playing=false, skip=false;
@@ -160,6 +179,7 @@ app.ontoolresult=result=>{
       if(next>revision && !sending){
         if(!result._meta?.state) throw Error();
         const from=revision;
+        memory=result._meta.memory;
         state=result._meta.state;
         plan=result._meta.plan;
         replay=result._meta.replay;
@@ -188,6 +208,7 @@ app.ontoolresult=result=>{
     try {
       const result=await app.callServerTool({name:"chess_white",arguments:{game,revision,actions}});
       if(result.isError || !result._meta?.state) throw Error();
+      memory=result._meta.memory;
       revision=result.structuredContent.revision;
       state=result._meta.state;
       actions.length=0;
@@ -246,6 +267,7 @@ app.ontoolresult=result=>{
           note.textContent="Замысел чёрных · "+plan;
           controls.append(note);
         }
+        showMemory();
       }
     };
   };

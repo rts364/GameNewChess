@@ -131,3 +131,62 @@ test("Туннель · отличает предыдущий запуск и с
   assert.doesNotMatch(msg,/private-value/);
   assert.match(tunnelError("ERR_NGROK_108",1),/лимит/);
 });
+
+test("Память · партия 23, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
+  const fs=await import("node:fs");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const dir=fs.mkdtempSync(join(tmpdir(),"chess-player-"));
+  const file=join(dir,"memory.json");
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  // The Windows updater runs this suite without the replay archive.
+  const moves=[
+    [["startsMove",3],["moveTo",1,4,10],["moveTo",2,5,8],["launch",2,0],["endPawns"]],
+    [["startsMove",3],["moveTo",3,3,1],["moveTo",4,2,3],["launch",3,2],["launch",4,2],["endPawns"]],
+    [["startsMove",2],["moveTo",1,2,10],["moveTo",2,4,7],["launch",1,3],["launch",2,0],["maneuver",8,1],["endPawns"]],
+    [["startsMove",2],["moveTo",3,2,2],["moveTo",4,1,4],["launch",3,2],["launch",4,2],["endPawns"]],
+    [["startsMove",3],["moveTo",1,5,10],["moveTo",2,5,5],["launch",1,0],["launch",2,3],["maneuver",5,-1],["endPawns"],["resolve",3,5]],
+    [["startsMove",2],["moveTo",3,2,0],["moveTo",4,2,4],["launch",3,2],["maneuver",7,-1],["endPawns"],["resolve",2,4,2]],
+    [["startsMove",3],["moveTo",1,7,11],["moveTo",2,5,2],["launch",1,0],["maneuver",9,-1],["endPawns"],["resolve",5,2,0]],
+    [["startsMove",3],["moveTo",3,2,2],["moveTo",4,2,8],["launch",4,1],["maneuver",11,-1],["endPawns"],["resolve",2,2,2]],
+    [["startsMove",2],["moveTo",1,5,11],["moveTo",2,6,0],["clone",2,7,0],["launch",1,0],["launch",2,3],["maneuver",12,-1],["endPawns"],["endClashes"]],
+    [["startsMove",3],["moveTo",3,2,5],["moveTo",4,2,11],["launch",4,1],["maneuver",16,1],["endPawns"],["resolve",2,5,2],["resolve",2,1]],
+    [["startsMove",3],["moveTo",1,7,10],["moveTo",2,5,2],["moveTo",17,7,3],["launch",1,0],["launch",2,2],["launch",17,3],["maneuver",12,-1],["endPawns"],["resolve",5,9]],
+    [["startsMove",3],["moveTo",3,4,7],["moveTo",4,2,8],["launch",3,1],["launch",4,1],["endPawns"]],
+    [["startsMove",2],["moveTo",1,7,8],["moveTo",2,4,1],["moveTo",17,6,4],["launch",2,2],["launch",17,3],["maneuver",27,-1],["endPawns"],["resolve",7,8,2]],
+    [["startsMove",3],["moveTo",3,5,9],["moveTo",4,2,11],["launch",3,1],["launch",4,1],["endPawns"],["resolve",7,9]]
+  ].map(list=>list.map(([command,...args])=>({command,args})));
+  async function connect(){
+    const http=server("/mcp",file);
+    await new Promise(resolve=>http.listen(0,"127.0.0.1",resolve));
+    const client=new Client({name:"memory",version:"1.0.0"});
+    t.after(async()=>{await client.close();http.close();});
+    await client.connect(new StreamableHTTPClientTransport(
+      new URL("http://127.0.0.1:"+http.address().port+"/mcp")));
+    return (name,args={})=>client.callTool({name,arguments:args});
+  }
+  const call=await connect();
+  const {game}=(await call("chess_start")).structuredContent;
+  const play=revision=>call(revision%2?"chess_black":"chess_white",
+    {game,revision,actions:moves[revision],...(revision%2?{plan:"private-plan"}:{})});
+  for(let i=0;i<13;i++) assert.ok(!(await play(i)).isError);
+  const preview=await call("chess_preview",{game,revision:13,actions:moves[13]});
+  assert.equal(preview.structuredContent.steps[0].winner,1);
+  assert.ok(!fs.existsSync(file));
+  const end=await play(13);
+  assert.equal(end._meta.memory.wins,1);
+  assert.match(end._meta.memory.lessons.join(" "),/Размен на H10/);
+  assert.ok((await play(13)).isError);
+  const saved=fs.readFileSync(file,"utf8");
+  assert.equal(JSON.parse(saved).length,1);
+  assert.ok(!saved.includes(game) && !saved.includes("private-plan"));
+  const again=await connect();
+  const next=(await again("chess_start")).structuredContent.game;
+  await again("chess_white",{game:next,revision:0,actions:moves[0]});
+  const pos=await again("chess_position",{game:next});
+  assert.match(pos.content[0].text,/Та же позиция.*D2/);
+  fs.writeFileSync(file,"broken");
+  const broken=await connect();
+  assert.ok((await broken("chess_start"))._meta.memory.warning);
+  assert.equal(fs.readFileSync(file,"utf8"),"broken");
+});

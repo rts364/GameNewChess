@@ -1,6 +1,8 @@
 import http from "node:http";
-import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { mkdirSync, renameSync, writeFileSync, unlinkSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { z } from "zod";
@@ -12,7 +14,7 @@ import boardInfo from "../Playtests/board-info.js";
 import snapshot from "../Playtests/snapshot.js";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const uri = "ui://chessgame/board-v3.html";
+const uri = "ui://chessgame/board-v4.html";
 const sdk = buildSync({entryPoints:[fileURLToPath(new URL("./widget.js", import.meta.url))],
   write:false, bundle:true, minify:true, format:"iife"}).outputFiles[0].text;
 const scripts = ["game-rules.js","game-board.js","game-cards.js","game-puzzles.js"].map(read);
@@ -21,6 +23,78 @@ const css = read("game.css") + read("Apps/widget.css");
 const html = read("index.html").replace(/<link rel="stylesheet"[\s\S]*?<\/head>/,
   () => "<style>" + css + "</style></head>").replace("</body>", () =>
   "<script>" + scripts.join("\n;\n").replaceAll("</script", "<\\/script") + "</script></body>");
+
+// Kept here because existing Windows updaters download a fixed set of files.
+const digest = value => createHash("sha256").update(value).digest("hex").slice(0,24);
+const edition = digest(read("game-rules.js")+read("Rules.md"));
+const defaultFile = join(process.env.LOCALAPPDATA || homedir(),"ChessGame","player",edition+".json");
+const keyOf = ({log,...position}) => digest(JSON.stringify(position));
+const episode = z.object({key:z.string(),turn:z.int(),black:z.string(),white:z.string(),loss:z.string()});
+const history = z.array(z.object({winner:z.union([z.literal(0),z.literal(1),z.literal("draw")]),
+  episodes:z.array(episode).min(1).max(4)})).max(30);
+
+function playerMemory(file) {
+  let records=[], warning="";
+  try { records=history.parse(JSON.parse(readFileSync(file,"utf8"))); }
+  catch(e) { if(e.code!=="ENOENT") warning="Файл памяти недоступен. Игра продолжается без записи."; }
+
+  function save(g) {
+    if(warning) return;
+    const record={winner:g.s.winner,episodes:g.episodes};
+    const temp=file+"."+randomUUID()+".tmp";
+    try {
+      const next=history.parse([...records.slice(-29),record]);
+      mkdirSync(dirname(file),{recursive:true});
+      writeFileSync(temp,JSON.stringify(next,null,2),{flag:"wx",mode:0o600});
+      renameSync(temp,file);
+      records=next;
+    } catch {
+      try { unlinkSync(temp); } catch {}
+      warning="Не удалось записать память. Следующие партии до перезапуска не сохранятся.";
+    }
+  }
+
+  function recall(s) {
+    const key=keyOf(s);
+    const past=records.slice().reverse().flatMap(r=>r.episodes.slice().reverse().map(e=>({...e,winner:r.winner})));
+    const same=past.filter(e=>e.key===key);
+    const selected=[...new Set([...same.slice(0,2),...past.filter(e=>e.loss),...past])].slice(0,3);
+    const lessons=selected.map(e=>{
+      const outcome=e.winner===1?"победа чёрных":e.winner===0?"поражение чёрных":"ничья";
+      const text=(e.key===key?"Та же позиция. ":"")+"Ход "+e.turn+". Чёрные: "+e.black+
+        (e.white?" Белые: "+e.white:"")+" Итог партии — "+outcome+".";
+      if(!e.loss) return text;
+      const tip=/Взрыв/.test(e.black+e.white)?"Проверь линии взрыва от клетки столкновения.":
+        /Разлёт/.test(e.black+e.white)?"Проверь выталкивание за край и в пропасть.":
+        /обрушилась/.test(e.black+e.white)?"Проверь крайние вертикали до Катаклизма.":
+        "Проверь, можно ли сохранить фигуру другим маршрутом.";
+      return text+" Потери чёрных: "+e.loss+". "+tip;
+    });
+    const wins=records.filter(r=>r.winner===1).length;
+    const draws=records.filter(r=>r.winner==="draw").length;
+    return {count:records.length,wins,draws,losses:records.length-wins-draws,lessons,warning};
+  }
+  return {save,recall};
+}
+
+// Only committed engine events, never chat, plans, credentials or preview lines.
+function remember(g,before,side) {
+  const s=g.s;
+  if(s.phase!=="end" && s.active===side) return;
+  const start=side?g.replay.before:before;
+  const text=s.log.slice(start.log.length).filter(x=>!/^Ход |выбирают движение|разыгрывают|побеждают/.test(x)).join(" ").slice(-500);
+  if(side || (!g.episodes.length && s.phase==="end"))
+    g.episodes.push({key:keyOf(start),turn:start.turn,black:"",white:"",loss:""});
+  const e=g.episodes.at(-1);
+  if(!e) return;
+  e[side?"black":"white"]=text;
+  const lost=start.pieces.filter(p=>p.owner===1 && p.kind!=="pawn" && !s.pieces.some(q=>q.id===p.id));
+  e.loss=[e.loss,...lost.map(p=>R.kinds[p.kind]+" (в начале хода на "+R.coordinate(p.x,p.y)+")")].filter(Boolean).join(", ");
+  if(s.phase!=="end" && side) return;
+  if(s.phase!=="end" && !e.loss && g.episodes.length>1) g.episodes.pop();
+  if(g.episodes.length>4) g.episodes.splice(1,1);
+  if(s.phase==="end") g.memory.save(g);
+}
 
 const games = new Map();
 const rules = read("Rules.md").split("## Десять действий")[1].split("## Отложенные механики")[0];
@@ -48,10 +122,13 @@ function result(g, inspect=false) {
   const {s, game, revision} = g;
   const content = [{type:"text",text: inspect ? instructions + (s.turn===2 && s.phase==="choose" ? "\n"+rules : "") :
     s.phase==="end" ? "Партия завершена." : s.active ? "Продолжай ход чёрных." : "Белые ходят на открытой доске. Не вызывай chess_resume без просьбы игрока."}];
+  const memory=g.memory.recall(s);
+  if(inspect && memory.count && s.phase!=="end") content[0].text+="\nОпыт чёрных. Сопоставь эпизоды с текущей позицией. Итог партии не доказывает качество отдельного хода. Проверь альтернативы через chess_preview.\n"+memory.lessons.join("\n");
+  if(memory.warning) content[0].text+=" "+memory.warning;
   if (inspect) content.push({type:"image",mimeType:"image/png",data:snapshot(s).toString("base64")});
   return {content,structuredContent:{game,revision,turn:s.turn,side:s.active,phase:s.phase,
     winner:s.winner ?? null, ...(inspect ? details(s) : {})},
-    _meta:{state:s,plan:g.plan}};
+    _meta:{state:s,plan:g.plan,memory}};
 }
 
 // Both preview and play keep only the legal prefix of a single turn.
@@ -109,14 +186,16 @@ function play(data, side) {
   } else {
     g.replay=null;
   }
+  const before=g.s;
   g.s=s;
+  remember(g,before,side);
   g.revision++;
   g.time=Date.now();
   if (side) g.plan=data.plan;
   return result(g, Boolean(side && s.active && s.phase!=="end"));
 }
 
-function createMcp() {
+function createMcp(memory) {
   const mcp = new McpServer({name:"ChessGame",version:"2.0.0"});
   registerAppResource(mcp,"Развилки",uri,{},async()=>({contents:[{
     uri,mimeType:RESOURCE_MIME_TYPE,text:html,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}
@@ -125,7 +204,7 @@ function createMcp() {
   registerAppTool(mcp,"chess_start",{description:"Начни партию ChessGame. Человек белыми на доске, ChatGPT чёрными. Жди хода белых.",
     inputSchema:{},annotations,_meta:view},async()=>{
     if (games.size>=100) return failure("Слишком много партий.");
-    const g={game:randomUUID(),revision:0,time:Date.now(),s:R.start(R.demo),plan:""};
+    const g={memory,episodes:[],game:randomUUID(),revision:0,time:Date.now(),s:R.start(R.demo),plan:""};
     games.set(g.game,g);
     return result(g);
   });
@@ -168,12 +247,13 @@ function createMcp() {
   return mcp;
 }
 
-export function server(endpoint) {
+export function server(endpoint,file=defaultFile) {
+  const memory=playerMemory(file);
   return http.createServer(async(req,res)=>{
     if(req.url!==endpoint) return res.writeHead(404).end();
     if(req.method!=="POST") return res.writeHead(405,{Allow:"POST"}).end();
     for(const [id,g] of games) if(Date.now()-g.time>86400000) games.delete(id);
-    const mcp=createMcp();
+    const mcp=createMcp(memory);
     const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
     res.on("close",()=>mcp.close());
     try {
