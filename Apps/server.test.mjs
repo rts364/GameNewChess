@@ -23,6 +23,7 @@ test("Apps SDK · белые из виджета, снимок и продолж
   const start=await call("chess_start");
   const {game}=start.structuredContent;
   assert.equal(start._meta.state.active,0);
+  assert.equal(start._meta.state.splitAvoidPartner,true);
   const batch=(revision,...list)=>({game,revision,actions:list.map(([command,...args])=>({command,args}))});
   const white=batch(0,["startAt",2,9],["moveTo",2,5,9],["launch",1,0],["endPawns"]);
   assert.ok((await call("chess_white",batch(0,["startAt",2,9]))).isError);
@@ -67,9 +68,9 @@ test("chess_preview · три хода, запрет встречного зап
     [...move(3,["moveTo",3,5,0],["moveTo",4,2,2],["launch",4,2],["launch",3,2],["maneuver",7,1]),
       ...actions(["resolve",2,4,0])],
     [...move(3,["moveTo",1,2,6],["moveTo",2,7,5],["launch",1,0],["maneuver",8,1]),
-      ...actions(["resolve",7,5,0])],
+      ...actions(["resolve",7,5,2])],
     move(3,["moveTo",3,3,1],["moveTo",4,1,0],["launch",3,2],["launch",4,2],["maneuver",7,-1]),
-    [...move(3,["moveTo",1,4,7],["moveTo",2,7,1],["launch",1,0],["launch",2,3],["maneuver",9,-1]),
+    [...move(3,["moveTo",1,4,7],["moveTo",2,7,9],["launch",1,0],["launch",2,0],["maneuver",9,-1]),
       ...actions(["resolve",2,3,2])]
   ];
   const preview=(revision,actions,replies=[])=>call("chess_preview",{game,revision,actions,replies});
@@ -86,6 +87,15 @@ test("chess_preview · три хода, запрет встречного зап
       assert.ok(!p._meta);
       assert.deepEqual(await resume(),before);
     }
+    if (revision===3) {
+      // The rook would land on H5, straight ahead of its northbound pawn on H7.
+      const blocked=[...line[4].slice(0,-1),{command:"resolve",args:[7,5,0]}];
+      const trial=await preview(3,line[3],[blocked]);
+      assert.equal(trial.structuredContent.rejected.step,1);
+      assert.deepEqual(trial.structuredContent.rejected.action,blocked.at(-1));
+      assert.deepEqual(trial.structuredContent.steps[1].info.clashes,[["H6","split",[2,9],[1,2,3]]]);
+      assert.ok(!(await preview(3,line[3],[line[4]])).structuredContent.rejected);
+    }
     const result=await call(revision%2?"chess_black":"chess_white",
       {game,revision,actions,...(revision%2?{plan:"Контроль центра"}:{})});
     assert.equal(result.structuredContent?.turn,revision+2,JSON.stringify(result.content[0]).slice(0,200));
@@ -93,13 +103,13 @@ test("chess_preview · три хода, запрет встречного зап
   }
   const before=await resume();
   assert.ok((await preview(6,line[1])).isError);
-  const plan=actions(["startsMove",2],["moveTo",3,2,0],["moveTo",4,0,1],["launch",4,1]);
+  const plan=actions(["startsMove",2],["moveTo",3,2,0],["moveTo",4,0,1],["launch",3,2]);
   const partial=await preview(7,plan.slice(0,1),[line[2]]);
   assert.equal(partial.structuredContent.steps.length,1);
   assert.equal(partial.structuredContent.steps[0].complete,false);
   const {rejected,steps:[last]}=(await preview(7,plan)).structuredContent;
   assert.deepEqual(rejected,{step:0,index:3,action:plan[3]});
-  assert.deepEqual(last.info.launch.find(([id])=>id===4),[4,[0,2,3]]);
+  assert.deepEqual(last.info.launch.find(([id])=>id===3),[3,[0,1,3]]);
   assert.deepEqual(await resume(),before);
 });
 
@@ -132,7 +142,7 @@ test("Туннель · отличает предыдущий запуск и с
   assert.match(tunnelError("ERR_NGROK_108",1),/лимит/);
 });
 
-test("Память · партия 23, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
+test("Память · вариант партии 23 для 0.28, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
   const fs=await import("node:fs");
   const {tmpdir}=await import("node:os");
   const {join}=await import("node:path");
@@ -146,15 +156,9 @@ test("Память · партия 23, повтор дебюта после ре
     [["startsMove",2],["moveTo",1,2,10],["moveTo",2,4,7],["launch",1,3],["launch",2,0],["maneuver",8,1],["endPawns"]],
     [["startsMove",2],["moveTo",3,2,2],["moveTo",4,1,4],["launch",3,2],["launch",4,2],["endPawns"]],
     [["startsMove",3],["moveTo",1,5,10],["moveTo",2,5,5],["launch",1,0],["launch",2,3],["maneuver",5,-1],["endPawns"],["resolve",3,5]],
-    [["startsMove",2],["moveTo",3,2,0],["moveTo",4,2,4],["launch",3,2],["maneuver",7,-1],["endPawns"],["resolve",2,4,2]],
-    [["startsMove",3],["moveTo",1,7,11],["moveTo",2,5,2],["launch",1,0],["maneuver",9,-1],["endPawns"],["resolve",5,2,0]],
-    [["startsMove",3],["moveTo",3,2,2],["moveTo",4,2,8],["launch",4,1],["maneuver",11,-1],["endPawns"],["resolve",2,2,2]],
-    [["startsMove",2],["moveTo",1,5,11],["moveTo",2,6,0],["clone",2,7,0],["launch",1,0],["launch",2,3],["maneuver",12,-1],["endPawns"],["endClashes"]],
-    [["startsMove",3],["moveTo",3,2,5],["moveTo",4,2,11],["launch",4,1],["maneuver",16,1],["endPawns"],["resolve",2,5,2],["resolve",2,1]],
-    [["startsMove",3],["moveTo",1,7,10],["moveTo",2,5,2],["moveTo",17,7,3],["launch",1,0],["launch",2,2],["launch",17,3],["maneuver",12,-1],["endPawns"],["resolve",5,9]],
-    [["startsMove",3],["moveTo",3,4,7],["moveTo",4,2,8],["launch",3,1],["launch",4,1],["endPawns"]],
-    [["startsMove",2],["moveTo",1,7,8],["moveTo",2,4,1],["moveTo",17,6,4],["launch",2,2],["launch",17,3],["maneuver",27,-1],["endPawns"],["resolve",7,8,2]],
-    [["startsMove",3],["moveTo",3,5,9],["moveTo",4,2,11],["launch",3,1],["launch",4,1],["endPawns"],["resolve",7,9]]
+    [["startsMove",2],["moveTo",3,2,0],["moveTo",4,2,4],["launch",3,2],["endPawns"],["resolve",2,4,1]],
+    [["startsMove",3],["moveTo",1,2,10],["moveTo",2,5,2],["launch",1,3],["maneuver",9,-1],["endPawns"],["resolve",5,2,0]],
+    [["startsMove",3],["moveTo",3,2,2],["moveTo",4,2,6],["launch",4,1],["maneuver",11,-1],["endPawns"],["resolve",2,10]]
   ].map(list=>list.map(([command,...args])=>({command,args})));
   async function connect(){
     const http=server("/mcp",file);
@@ -169,14 +173,15 @@ test("Память · партия 23, повтор дебюта после ре
   const {game}=(await call("chess_start")).structuredContent;
   const play=revision=>call(revision%2?"chess_black":"chess_white",
     {game,revision,actions:moves[revision],...(revision%2?{plan:"private-plan"}:{})});
-  for(let i=0;i<13;i++) assert.ok(!(await play(i)).isError);
-  const preview=await call("chess_preview",{game,revision:13,actions:moves[13]});
+  const last=moves.length-1;
+  for(let i=0;i<last;i++) assert.ok(!(await play(i)).isError);
+  const preview=await call("chess_preview",{game,revision:last,actions:moves[last]});
   assert.equal(preview.structuredContent.steps[0].winner,1);
   assert.ok(!fs.existsSync(file));
-  const end=await play(13);
+  const end=await play(last);
   assert.equal(end._meta.memory.wins,1);
-  assert.match(end._meta.memory.lessons.join(" "),/Размен на H10/);
-  assert.ok((await play(13)).isError);
+  assert.match(end._meta.memory.lessons.join(" "),/Размен на C11/);
+  assert.ok((await play(last)).isError);
   const saved=fs.readFileSync(file,"utf8");
   assert.equal(JSON.parse(saved).length,1);
   assert.ok(!saved.includes(game) && !saved.includes("private-plan"));

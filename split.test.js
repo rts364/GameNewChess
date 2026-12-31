@@ -126,3 +126,50 @@ test("После Разлёта с H1 чужая ладья вылетает, п
   assert.equal(s.cataclysm.launches, 15);
   assert.equal(s.turn, 2);
 });
+
+test("В ChatGPT пешка не смотрит на уцелевшую фигуру своей пары при любом порядке объектов", () => {
+  for (const kind of ["king", "rook"]) for (const reversed of [false, true]) {
+    const s = position();
+    const figure = R.piece(s, 1);
+    figure.kind = kind;
+    if (reversed) s.pieces.reverse();
+    const options = () => R.splitOptions(s, R.clashes(s)[0]).map(o => o.dir);
+    assert.deepEqual(options(), [0, 1, 2, 3]);
+    s.splitAvoidPartner = true;
+    s.board[7][3] = "G";
+    const before = structuredClone(s);
+    assert.deepEqual(options(), reversed ? [0, 1, 3] : [1, 2, 3]);
+    assert.equal(R.resolve(s, 3, 8, reversed ? 2 : 0), false);
+    assert.deepEqual(s, before);
+  }
+});
+
+test("В ChatGPT другие объекты, пропасть и вылет за край не мешают Разлёту", () => {
+  const s = position();
+  s.splitAvoidPartner = true;
+  const options = () => R.splitOptions(s, R.clashes(s)[0]).map(o => o.dir);
+  // The pawn faces a different rook on C7 after landing on C9.
+  s.board[8][4] = "G";
+  s.pieces.push({ id: 7, owner: 1, kind: "rook", x: 2, y: 6 });
+  assert.ok(options().includes(1));
+  s.pieces[1].dir = 1;
+  assert.ok(!options().includes(1));
+  s.pieces[1].dir = 0;
+  s.board[7][3] = ".";
+  s.pieces.push({ id: 6, owner: 0, kind: "rook", x: 3, y: 6 });
+  assert.deepEqual(options(), [0, 1, 2, 3]);
+  for (const p of s.pieces.slice(0, 2)) Object.assign(p, { x: 1, y: 0 });
+  assert.deepEqual(options(), [0, 1, 2, 3]);
+  assert.ok(R.resolve(s, 1, 0, 0));
+  assert.equal(s.winner, 1);
+});
+
+test("В ChatGPT варианты Разлёта двух пешек совпадают для всех комбинаций направлений", () => {
+  const s = position();
+  const [a, b] = s.pieces;
+  a.kind = "pawn";
+  for (a.dir = 0; a.dir < 4; a.dir++) for (b.dir = 0; b.dir < 4; b.dir++) {
+    const clash = R.clashes(s)[0];
+    assert.deepEqual(R.splitOptions({ ...s, splitAvoidPartner: true }, clash), R.splitOptions(s, clash));
+  }
+});

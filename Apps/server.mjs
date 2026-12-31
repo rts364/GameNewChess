@@ -205,6 +205,7 @@ function createMcp(memory) {
     inputSchema:{},annotations,_meta:view},async()=>{
     if (games.size>=100) return failure("Слишком много партий.");
     const g={memory,episodes:[],game:randomUUID(),revision:0,time:Date.now(),s:R.start(R.demo),plan:""};
+    g.s.splitAvoidPartner=true;
     games.set(g.game,g);
     return result(g);
   });
