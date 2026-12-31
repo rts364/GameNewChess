@@ -259,8 +259,15 @@ const ChessRules = (() => {
       (c.type !== "split" || splitOptions(s, c).length > 0));
   }
 
-  function raysMeet(s, a, b, pointA, pointB) {
-    if (a.kind !== "pawn" || b.kind !== "pawn") return false;
+  function splitConflict(s, [a, b], { dir, a: pointA, b: pointB }) {
+    // Each partner moves one cell away from the centre. The pawn faces back
+    // towards the figure exactly when it faces the figure's exit direction.
+    if (a.kind !== "pawn" || b.kind !== "pawn") {
+      if (!s.splitAvoidPartner) return false;
+      if (b.kind === "pawn") return b.dir === dir && inside(s, ...pointB) && land(s, ...pointA);
+      if (a.kind === "pawn") return a.dir === (dir + 2) % 4 && inside(s, ...pointA) && land(s, ...pointB);
+      return false;
+    }
     const ray = new Set();
     let position = pointA;
     while (inside(s, ...position)) {
@@ -280,7 +287,7 @@ const ChessRules = (() => {
     if (s.splitRequiresFigure && !hasFigureOnTile(s, clash)) return []; // Партии до версии 0.25
     const { x, y, group } = clash;
     return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
-      .filter(option => !raysMeet(s, ...group, option.a, option.b));
+      .filter(option => !splitConflict(s, group, option));
   }
 
   function clashVictims(s, { type, group, x, y }) {
