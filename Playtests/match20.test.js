@@ -17,7 +17,7 @@ function after(n) {
   s.splitRequiresFigure = true;
   s.legacyManeuver = true;
   s.legacyClashes = true;
-  delete s.splitAvoidPartner;
+  s.legacyPawnPaths = true;
   delete s.sharedClones;
   play(s, draft);
   for (const m of moves.slice(0, n)) {

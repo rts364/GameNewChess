@@ -127,7 +127,7 @@ test("После Разлёта с H1 чужая ладья вылетает, п
   assert.equal(s.turn, 2);
 });
 
-test("Пешка не смотрит на уцелевшую фигуру своей пары при любом порядке объектов", () => {
+test("Пешка может смотреть на уцелевшую фигуру своей пары при любом порядке объектов", () => {
   for (const kind of ["king", "rook"]) for (const reversed of [false, true]) {
     const s = position();
     const figure = R.piece(s, 1);
@@ -135,13 +135,8 @@ test("Пешка не смотрит на уцелевшую фигуру сво
     if (reversed) s.pieces.reverse();
     const options = () => R.splitOptions(s, R.clashes(s)[0]).map(o => o.dir);
     s.board[7][3] = "G";
-    const archive = { ...s };
-    delete archive.splitAvoidPartner;
-    assert.deepEqual(R.splitOptions(archive, R.clashes(archive)[0]).map(o => o.dir), [0, 1, 2, 3]);
-    const before = structuredClone(s);
-    assert.deepEqual(options(), reversed ? [0, 1, 3] : [1, 2, 3]);
-    assert.equal(R.resolve(s, 3, 8, reversed ? 2 : 0), false);
-    assert.deepEqual(s, before);
+    assert.deepEqual(options(), [0, 1, 2, 3]);
+    assert.ok(R.resolve(s, 3, 8, reversed ? 2 : 0));
   }
 });
 
@@ -153,7 +148,7 @@ test("Другие объекты, пропасть и вылет за край 
   s.pieces.push({ id: 7, owner: 1, kind: "rook", x: 2, y: 6 });
   assert.ok(options().includes(1));
   s.pieces[1].dir = 1;
-  assert.ok(!options().includes(1));
+  assert.ok(options().includes(1));
   s.pieces[1].dir = 0;
   s.board[7][3] = ".";
   s.pieces.push({ id: 6, owner: 0, kind: "rook", x: 3, y: 6 });
@@ -170,6 +165,11 @@ test("Варианты Разлёта двух пешек совпадают д�
   a.kind = "pawn";
   for (a.dir = 0; a.dir < 4; a.dir++) for (b.dir = 0; b.dir < 4; b.dir++) {
     const clash = R.clashes(s)[0];
-    assert.deepEqual(R.splitOptions({ ...s, splitAvoidPartner: false }, clash), R.splitOptions(s, clash));
+    const options = R.splitOptions(s, clash);
+    assert.deepEqual(options.map(o => o.dir), [0, 1, 2, 3]);
+    for (const { a, b } of options) {
+      assert.equal(a[0] + b[0], 2 * clash.x);
+      assert.equal(a[1] + b[1], 2 * clash.y);
+    }
   }
 });

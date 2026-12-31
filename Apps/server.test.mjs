@@ -28,7 +28,6 @@ test("Apps SDK · белые из виджета, снимок и продолж
   const start=await call("chess_start");
   const {game}=start.structuredContent;
   assert.equal(start._meta.state.active,0);
-  assert.equal(start._meta.state.splitAvoidPartner,true);
   const batch=(revision,...list)=>({game,revision,actions:list.map(([command,...args])=>({command,args}))});
   const white=batch(0,["startAt",2,9],["moveTo",2,5,9],["launch",1,0],["endPawns"]);
   assert.ok((await call("chess_white",batch(0,["startAt",2,9]))).isError);
@@ -94,11 +93,9 @@ test("chess_preview · три хода, запрет встречного зап
     }
     if (revision===3) {
       // The rook would land on H5, straight ahead of its northbound pawn on H7.
-      const blocked=[...line[4].slice(0,-1),{command:"resolve",args:[7,5,0]}];
-      const trial=await preview(3,line[3],[blocked]);
-      assert.equal(trial.structuredContent.rejected.step,1);
-      assert.deepEqual(trial.structuredContent.rejected.action,blocked.at(-1));
-      assert.deepEqual(trial.structuredContent.steps[1].info.clashes,[["H6","split",[2,9],[1,2,3]]]);
+      const towardRook=[...line[4].slice(0,-1),{command:"resolve",args:[7,5,0]}];
+      const trial=await preview(3,line[3],[towardRook]);
+      assert.equal(trial.structuredContent.rejected,null);
       assert.ok(!(await preview(3,line[3],[line[4]])).structuredContent.rejected);
     }
     const result=await call(revision%2?"chess_black":"chess_white",

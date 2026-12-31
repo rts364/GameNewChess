@@ -25,8 +25,7 @@ test("Каждую карту можно сыграть один раз, ост�
     group(s, x, 4, [0, 1]);
     group(s, x, x + 5, [0, 1, 0]);
   }
-  assert.equal(R.resolve(s, 1, 2, 0), false); // Пересекающиеся пути
-  assert.ok(R.resolve(s, 1, 2, 1));
+  assert.ok(R.resolve(s, 1, 2, 0)); // Пересекающиеся пути разрешены
   assert.equal(R.resolve(s, 5, 2, 1), false);
   assert.deepEqual(R.splitOptions(s, R.clashes(s).find(c => c.type === "split")), []);
   assert.ok(R.resolve(s, 1, 6));

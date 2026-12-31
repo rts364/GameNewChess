@@ -47,7 +47,7 @@ const ChessRules = (() => {
     if (!Object.hasOwn(fields, field)) field = "forks";
     return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, sharedClones: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: fields[field].rows[0].length - 1 },
-      splitAvoidPartner: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
+      usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: [field === "duel" ? "Расстановка королей 1×1." : "Началась расстановка 2–2."] };
   }
 
@@ -259,15 +259,9 @@ const ChessRules = (() => {
       (c.type !== "split" || splitOptions(s, c).length > 0));
   }
 
-  function splitConflict(s, [a, b], { dir, a: pointA, b: pointB }) {
-    // Each partner moves one cell away from the centre. The pawn faces back
-    // towards the figure exactly when it faces the figure's exit direction.
-    if (a.kind !== "pawn" || b.kind !== "pawn") {
-      if (!s.splitAvoidPartner) return false;
-      if (b.kind === "pawn") return b.dir === dir && inside(s, ...pointB) && land(s, ...pointA);
-      if (a.kind === "pawn") return a.dir === (dir + 2) % 4 && inside(s, ...pointA) && land(s, ...pointB);
-      return false;
-    }
+  // До версии 0.29 в архивных партиях проверялись пути двух пешек.
+  function legacyPawnConflict(s, [a, b], { a: pointA, b: pointB }) {
+    if (a.kind !== "pawn" || b.kind !== "pawn") return false;
     const ray = new Set();
     let position = pointA;
     while (inside(s, ...position)) {
@@ -286,8 +280,8 @@ const ChessRules = (() => {
     if (!clash || clash.type !== "split" || !clashAvailable(s, "split")) return [];
     if (s.splitRequiresFigure && !hasFigureOnTile(s, clash)) return []; // Партии до версии 0.25
     const { x, y, group } = clash;
-    return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
-      .filter(option => !splitConflict(s, group, option));
+    const options = directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }));
+    return s.legacyPawnPaths ? options.filter(option => !legacyPawnConflict(s, group, option)) : options;
   }
 
   function clashVictims(s, { type, group, x, y }) {
