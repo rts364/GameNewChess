@@ -31,8 +31,27 @@ const ChessPuzzles = (() => {
       secondHint: "Прямой выстрел закрыт. Можно ли попасть в угол сбоку, столкнув две свои пешки?",
       lesson: "Король вернулся на D3, зато пешка попала на D1. Против защиты A1–A3 вы свели две пешки на B1 и достали короля «Разлётом». На A2 хватило бы выстрела с A3, а на D1 король сам попал бы под размен.",
       field: "duel", pieces: [[0, "king", "D3"], [1, "king", "C1"], [0, "pawn", "D2", 3]],
-      reply: defendCorner,
-      check: s => s.refutation ? false : null
+      reply: defendCorner
+    },
+    {
+      key: "far-bank", title: "Дальний берег",
+      goal: "Мат в два хода при любой защите. Белые начинают. Пешка D2 летит к D3. «Манёвр» отключён.",
+      hint: "Посчитайте, какие клетки накроет пешка D2 за два «Марша». Где чёрный король сможет переждать её пролёт?",
+      secondGoal: "Чёрные ушли на D7 и выстрелили на B7. Ваш второй ход. Достаньте короля.",
+      secondHint: "Старая пешка не долетит до D7. Посмотрите на последнюю горизонталь.",
+      lesson: "С A8 вы закрыли выход на A6 и сохранили путь к D8 для своего короля. Пешка с D2 ловит чёрных на D5 и D6. Уйти дальше можно только на D7, где решает выстрел с D8.",
+      field: "duel", pieces: [[0, "king", "A5"], [1, "king", "B6"], [0, "pawn", "D2", 2]],
+      reply: defendBank
+    },
+    {
+      key: "pendulum", title: "Маятник",
+      goal: "Мат в два хода при любой защите. Белые начинают. Единственная пешка чёрная и смотрит с D1 на C1. «Манёвр» отключён.",
+      hint: "При встрече королей чёрные могут добиться ничьей. Как оставить на месте белого короля другую мишень?",
+      secondGoal: "Чёрные сыграли «Разлёт» на D1. Их король вернулся на D2, пешка вылетела за край. Ваш второй ход.",
+      secondHint: "Как не дать своей пешке улететь с доски во время «Марша»?",
+      lesson: "Вы оставили пешку на D3 вместо короля. Чёрные обошли ловушку через D1, но вернулись на D2. Король с B3 перехватил свою пешку до «Марша» и отправил её прямо в цель.",
+      field: "duel", pieces: [[0, "king", "D3"], [1, "king", "D2"], [1, "pawn", "D1", 3]],
+      reply: defendPendulum
     }
   ];
 
@@ -216,7 +235,47 @@ const ChessPuzzles = (() => {
     }
   }
 
+  // The kings can meet on either side's turn. A trade then saves Black by drawing.
+  function tradeKings(s) {
+    const king = R.piece(s, 1);
+    if (R.piece(s, 2).frozen) R.startsMove(s, 2);
+    else R.startAt(s, king.x, king.y);
+    R.resolve(s, king.x, king.y);
+    s.refutation = "Чёрные разменяли королей. Это ничья. Чтобы поставить мат, сохраните своего короля.";
+  }
+
+  function defendBank(s) {
+    if (s.active !== 1 || s.turn !== 6 || s.phase !== "choose") return;
+    const net = at(s, 1, "A8") && at(s, 4, "A6");
+    if (at(s, 1, "B6") || at(s, 1, "A7") || (at(s, 1, "A8") && !net)) {
+      return tradeKings(s);
+    }
+    R.startAt(s, 3, 6);
+    R.launch(s, 2, 3);
+    if (!net) s.refutation = "Король ушёл на D7. Ваша пешка успеет только до D6, а выстрелить по D7 уже неоткуда.";
+  }
+
+  function defendPendulum(s) {
+    if (s.active !== 1 || s.turn !== 6 || s.phase !== "choose") return;
+    if (at(s, 1, "D2")) return tradeKings(s);
+    if (at(s, 4, "D3") || at(s, 4, "D4") || at(s, 4, "C3")) {
+      R.startAt(s, 3, 0);
+      const key = at(s, 1, "B3");
+      R.resolve(s, 3, 0, key || at(s, 4, "C3") ? 2 : 3);
+      if (!key) s.refutation = "После «Разлёта» король ушёл на " + (at(s, 2, "C1") ? "C1" : "D2") + ". Мата за один ход нет.";
+      return;
+    }
+    const king = R.piece(s, 1);
+    const vertical = king.x === 3;
+    if (vertical) R.startAt(s, 3, 3);
+    else R.startAt(s, 2, 2);
+    R.launch(s, 2, vertical ? 2 : 3);
+    R.resolve(s, king.x, king.y);
+    s.refutation = "Чёрные нанесли ответный удар и разменяли пешку на вашего короля.";
+  }
+
   function result(index, s) {
+    if (s.refutation) return false;
     const checked = list[index].check?.(s);
     if (checked != null) return checked;
     if (s.winner === 0) return true;
