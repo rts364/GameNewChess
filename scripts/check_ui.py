@@ -1,0 +1,89 @@
+"""Run from the project root with Python Playwright and Chromium."""
+import os
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import expect, sync_playwright
+
+
+def check(browser, url, width, height, touch):
+    page = browser.new_page(viewport={"width": width, "height": height},
+                            has_touch=touch, is_mobile=touch)
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    page.on("requestfailed", lambda req: errors.append(f"{req.url} {req.failure}"))
+    find = page.locator
+
+    def press(selector):
+        button = find(selector)
+        if touch:
+            button.tap()
+        else:
+            button.click()
+
+    page.goto(url)
+    expect(find("#turn")).to_contain_text("Ход 1")
+    board = find("#board")
+    expect(board).to_be_visible()
+    if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+        raise AssertionError(f"Horizontal overflow at {width}px")
+    board.evaluate("canvas => { window.initialView = canvas.toDataURL() }")
+    press("#rotate-right")
+    page.wait_for_function("() => document.querySelector('#board').toDataURL() !== window.initialView")
+    press("#rotate-left")
+    press(".rule-card[data-id=split]")
+    expect(find("#rule-detail")).to_contain_text("Разлёт")
+    press("#toggle-cards")
+    expect(find("#action-cards")).to_be_hidden()
+    press("#toggle-cards")
+    expect(find("#action-cards")).to_be_visible()
+    press("#help")
+    expect(find("#quick")).to_be_visible()
+    press("button[aria-controls=reference]")
+    find("#rule-search").fill("C10")
+    expect(find("#topics details[open]").first).to_contain_text("C10")
+    press("button[aria-controls=ask-rules]")
+    expect(find("#ask-rules")).to_be_visible()
+    press("#handbook form button")
+    press("#puzzles")
+    expect(find("[data-puzzle]").first).to_be_visible()
+    press("#resume")
+    press("#restart")
+    press("#confirm-restart")
+    expect(find("#dialog")).to_be_hidden()
+    expect(find("#turn")).to_contain_text("Ход 1")
+    expect(find("#undo")).to_be_disabled()
+    if not touch:
+        # Keyboard selection starts at D6. Move the white king from C12 to C10.
+        for key in ["ArrowLeft", *["ArrowDown"] * 4, "Enter"]:
+            board.press(key)
+        expect(find("#undo")).to_be_enabled()
+        press("#undo")
+        expect(find("#undo")).to_be_disabled()
+    if errors:
+        raise AssertionError(errors)
+    page.close()
+    print(f"OK {width}x{height}, touch={touch}")
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+        else:
+            super().do_GET()
+
+
+with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, sync_playwright() as playwright:
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/index.html"
+    browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    for size in [(1280, 790, False), (768, 1024, True), (390, 844, True), (320, 640, True)]:
+        check(browser, url, *size)
+    browser.close()
+    server.shutdown()
