@@ -46,3 +46,14 @@ body.full{display:flex;flex-direction:column;height:100dvh;overflow:hidden;paddi
 .turn-info{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;margin-bottom:4px}
 .turn-info .eyebrow{margin:0}
 .turn-info output{color:var(--gold);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card-guide{margin:0 10px 10px;border:1px solid #3c5262;border-radius:8px;background:#14212d}
+.card-guide summary{padding:9px 10px;color:var(--blue);font-size:14px;font-weight:600;cursor:pointer}
+.card-guide summary:focus-visible{outline:2px solid var(--gold);border-radius:8px}
+.card-guide p{font-size:13px;line-height:1.4;color:#c9d8e0;padding:0 10px 9px}
+.guide-list{display:grid;gap:5px;padding:0 9px 10px}
+.guide-list>div{display:flex;flex-wrap:wrap;gap:5px}
+.guide-card{flex:auto;font-size:13px;line-height:1.3;padding:7px 6px;border-radius:6px;border:1px solid #405462;background:#20313f;color:#c8d6dd}
+.guide-card.available{color:#241b0e;background:var(--gold);border-color:#ffdc9e;font-weight:700}
+.guide-card[aria-expanded=true]{outline:2px solid var(--blue);outline-offset:1px}
+.guide-card:hover{filter:brightness(1.16)}
+#guide-rule{border-top:1px solid var(--edge);padding-top:8px;color:var(--text)}

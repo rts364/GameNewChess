@@ -13,7 +13,8 @@ const counter=document.createElement("output");
 counter.hidden=true;
 counter.title="Число запусков. При гибели каждой фигуры счётчик уменьшается вдвое.";
 info.append(turn,counter);
-function showCount(s){
+function showPosition(s){
+  updateGuide(s);
   counter.hidden=!R.enabled(s,"cataclysm");
   if(!counter.hidden) counter.textContent=`Катаклизм · ${s.cataclysm.launches}/${R.launchLimit}`;
 }
@@ -26,6 +27,54 @@ function button(parent,label,click,style="outline"){
   parent.append(b);
   return b;
 }
+// Keep the guide outside #controls so it stays open across actions and replay.
+function createGuide(){
+  const guide=document.createElement("details");
+  guide.className="card-guide";
+  guide.innerHTML=`<summary>Карточки действий</summary>
+    <p class="guide-status"></p><div class="guide-list"></div>
+    <p id="guide-rule" aria-live="polite" hidden></p>`;
+  controls.after(guide);
+  const list=guide.querySelector(".guide-list");
+  const rule=guide.querySelector("#guide-rule");
+  const status=guide.querySelector(".guide-status");
+  const items=[];
+  let selected=null;
+  for(const [phase,group] of ChessCards.rows){
+    const row=document.createElement("div");
+    row.setAttribute("role","group");
+    row.setAttribute("aria-label",phase);
+    list.append(row);
+    for(const [id,title,,text] of group){
+      const type=id==="march" ? "Автоматически" : ChessCards.required.has(id) ? "Обязательно" : "По желанию";
+      const description=id==="split" ?
+        "Раз за ход разведите два объекта одного цвета на соседние клетки по разные стороны. Можно вытолкнуть за край. Пешка не может смотреть на уцелевшую фигуру из этой пары. Пути двух пешек не должны пересекаться." : text;
+      const card=button(row,title,()=>{
+        selected=selected===card ? null : card;
+        for(const item of items) item.card.setAttribute("aria-expanded",String(item.card===selected));
+        rule.hidden=!selected;
+        rule.textContent=selected ? type+" · "+description : "";
+      },"guide-card");
+      card.dataset.id=id;
+      card.setAttribute("aria-expanded","false");
+      card.setAttribute("aria-controls",rule.id);
+      items.push({id,title,card});
+    }
+  }
+  return s=>{
+    const available=ChessCards.availableCards(s);
+    for(const {id,title,card} of items){
+      card.hidden=!R.enabled(s,id);
+      const active=available.has(id);
+      card.classList.toggle("available",active);
+      card.setAttribute("aria-label",title+(active ? ". Доступно" : "")+". Показать правило");
+    }
+    status.textContent=s.phase==="end" ? "Партия завершена" : !available.size ? "Нет доступных карт" :
+      (s.active ? "Ход чёрных" : "Ваш ход")+" · золотые карты доступны";
+  };
+}
+const updateGuide=createGuide();
+
 const expand=button(toolbar,"На весь экран",async()=>{
   const mode=document.body.classList.contains("full") ? "inline" : "fullscreen";
   try {
@@ -130,7 +179,7 @@ app.ontoolresult=result=>{
         const show=all || batch.revision>from;
         if(show && !reduced){
           idea.textContent=batch.plan;
-          showCount(s);
+          showPosition(s);
           board.draw(s,{});
           await wait(950);
         }
@@ -140,7 +189,7 @@ app.ontoolresult=result=>{
             const before=structuredClone(s);
             if(!R[command](s,...args)) throw Error("Действие не воспроизведено");
             if(!show || reduced) continue;
-            showCount(s);
+            showPosition(s);
             const launcher=command==="launch" ? R.piece(before,args[0]) : null;
             label.textContent=command==="moveFigure" ?
               R.coordinate(R.piece(before,args[0]).x,R.piece(before,args[0]).y)+" → "+R.coordinate(args[1],args[2]) :
@@ -237,6 +286,7 @@ app.ontoolresult=result=>{
     board=api;
     redraw=render;
     return {
+      compactCards:true,
       get locked(){return playing || sending;},
       record([command,...args]){
         actions.push({command,args:command==="maneuver" ? [args[0][0],args[1]] : args});
@@ -246,7 +296,7 @@ app.ontoolresult=result=>{
       },
       render(){
         const s=getState();
-        showCount(s);
+        showPosition(s);
         repeat.hidden=!replay || !!actions.length;
         document.getElementById("goal").textContent="Вы — белые · ChatGPT — чёрные";
         if(s.phase==="end"){

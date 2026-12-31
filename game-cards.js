@@ -72,8 +72,7 @@ const ChessCards = (() => {
     }
   }
 
-  function render(container, s) {
-    if (!container.firstElementChild) mount(container, s);
+  function availableCards(s) {
     const available = new Set();
     if (R.buildTargets(s).length) available.add("bridge");
     if (R.maneuverTargets(s).length) available.add("turn");
@@ -84,6 +83,12 @@ const ChessCards = (() => {
     if (s.phase === "launch") available.add("launch");
     if (s.phase === "cataclysm") available.add("cataclysm");
     if (s.phase === "reinforce") available.add("clone");
+    return available;
+  }
+
+  function render(container, s) {
+    if (!container.firstElementChild) mount(container, s);
+    const available = availableCards(s);
     for (const button of container.querySelectorAll(".rule-card")) {
       const id = button.dataset.id;
       const active = available.has(id);
@@ -118,5 +123,5 @@ const ChessCards = (() => {
       button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
-  return { render, rows };
+  return { render, rows, availableCards, required };
 })();
