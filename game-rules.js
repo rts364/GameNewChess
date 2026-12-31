@@ -47,7 +47,7 @@ const ChessRules = (() => {
     if (!Object.hasOwn(fields, field)) field = "forks";
     return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, sharedClones: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: fields[field].rows[0].length - 1 },
-      usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
+      splitAvoidPartner: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: [field === "duel" ? "Расстановка королей 1×1." : "Началась расстановка 2–2."] };
   }
 
