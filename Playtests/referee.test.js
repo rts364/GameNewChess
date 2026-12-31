@@ -13,6 +13,7 @@ function game18() {
   s.splitRequiresFigure = true;
   s.legacyManeuver = true;
   s.legacyClashes = true;
+  delete s.splitAvoidPartner;
   return s;
 }
 

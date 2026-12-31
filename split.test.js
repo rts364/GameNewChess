@@ -127,16 +127,17 @@ test("После Разлёта с H1 чужая ладья вылетает, п
   assert.equal(s.turn, 2);
 });
 
-test("В ChatGPT пешка не смотрит на уцелевшую фигуру своей пары при любом порядке объектов", () => {
+test("Пешка не смотрит на уцелевшую фигуру своей пары при любом порядке объектов", () => {
   for (const kind of ["king", "rook"]) for (const reversed of [false, true]) {
     const s = position();
     const figure = R.piece(s, 1);
     figure.kind = kind;
     if (reversed) s.pieces.reverse();
     const options = () => R.splitOptions(s, R.clashes(s)[0]).map(o => o.dir);
-    assert.deepEqual(options(), [0, 1, 2, 3]);
-    s.splitAvoidPartner = true;
     s.board[7][3] = "G";
+    const archive = { ...s };
+    delete archive.splitAvoidPartner;
+    assert.deepEqual(R.splitOptions(archive, R.clashes(archive)[0]).map(o => o.dir), [0, 1, 2, 3]);
     const before = structuredClone(s);
     assert.deepEqual(options(), reversed ? [0, 1, 3] : [1, 2, 3]);
     assert.equal(R.resolve(s, 3, 8, reversed ? 2 : 0), false);
@@ -144,9 +145,8 @@ test("В ChatGPT пешка не смотрит на уцелевшую фигу
   }
 });
 
-test("В ChatGPT другие объекты, пропасть и вылет за край не мешают Разлёту", () => {
+test("Другие объекты, пропасть и вылет за край не мешают Разлёту", () => {
   const s = position();
-  s.splitAvoidPartner = true;
   const options = () => R.splitOptions(s, R.clashes(s)[0]).map(o => o.dir);
   // The pawn faces a different rook on C7 after landing on C9.
   s.board[8][4] = "G";
@@ -164,12 +164,12 @@ test("В ChatGPT другие объекты, пропасть и вылет з�
   assert.equal(s.winner, 1);
 });
 
-test("В ChatGPT варианты Разлёта двух пешек совпадают для всех комбинаций направлений", () => {
+test("Варианты Разлёта двух пешек совпадают для всех комбинаций направлений", () => {
   const s = position();
   const [a, b] = s.pieces;
   a.kind = "pawn";
   for (a.dir = 0; a.dir < 4; a.dir++) for (b.dir = 0; b.dir < 4; b.dir++) {
     const clash = R.clashes(s)[0];
-    assert.deepEqual(R.splitOptions({ ...s, splitAvoidPartner: true }, clash), R.splitOptions(s, clash));
+    assert.deepEqual(R.splitOptions({ ...s, splitAvoidPartner: false }, clash), R.splitOptions(s, clash));
   }
 });

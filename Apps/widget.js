@@ -47,13 +47,11 @@ function createGuide(){
     list.append(row);
     for(const [id,title,,text] of group){
       const type=id==="march" ? "Автоматически" : ChessCards.required.has(id) ? "Обязательно" : "По желанию";
-      const description=id==="split" ?
-        "Раз за ход разведите два объекта одного цвета на соседние клетки по разные стороны. Можно вытолкнуть за край. Пешка не может смотреть на уцелевшую фигуру из этой пары. Пути двух пешек не должны пересекаться." : text;
       const card=button(row,title,()=>{
         selected=selected===card ? null : card;
         for(const item of items) item.card.setAttribute("aria-expanded",String(item.card===selected));
         rule.hidden=!selected;
-        rule.textContent=selected ? type+" · "+description : "";
+        rule.textContent=selected ? type+" · "+text : "";
       },"guide-card");
       card.dataset.id=id;
       card.setAttribute("aria-expanded","false");
