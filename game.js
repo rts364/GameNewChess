@@ -63,6 +63,7 @@
     selected = null;
     draftKind = null;
     mode = R.maneuverTargets(state).length ? "maneuver" : null;
+    if (ChessPuzzles.list[puzzle]?.key === "bridge") mode = "build";
     clash = null;
     maneuverId = null;
     message = "";
@@ -344,7 +345,17 @@
   }
 
   function pawnControls() {
-    const build = R.buildTargets(state).length;
+    const targets = R.buildTargets(state);
+    if (ChessPuzzles.list[puzzle]?.key === "bridge" && targets.length === 1) {
+      const pawn = targets[0];
+      const square = R.coordinate(pawn.x, pawn.y);
+      return {
+        title: "Мост",
+        hint: "Нажмите на подсвеченную пешку или постройте мост кнопкой.",
+        actions: action("Мост · " + square, "Положить землю под пешку", "▧", () => commit(R.build, pawn.id))
+      };
+    }
+    const build = targets.length;
     const maneuver = R.maneuverTargets(state).length;
     const directions = R.maneuverDirections(state);
     const menu = (R.enabled(state, "bridge") ? action("Мост", `Земля в запасе: ${state.stock[state.active]} из 2`, "▧", () => mode === "build" ? select(maneuver ? "maneuver" : null) : select("build"), { chosen: mode === "build", disabled: !build }) : "")

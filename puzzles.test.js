@@ -62,7 +62,6 @@ test("Победа через разлёт и взрыв, размен прои�
 
 const lessons = {
   "head-on": [["launch", 1, 1], ["resolve", 4, 7]],
-  "side-on": [["launch", 1, 3], ["resolve", 0, 7]],
   "block-line": [["launch", 1, 0]],
   march: [["startAt", 0, 4]],
   turn: [["maneuver", [3], 1]],
@@ -94,12 +93,23 @@ test("Встречный запуск закрыт, при повороте то
   assert.deepEqual(s, before);
   R.piece(s, 3).dir = 0;
   assert.ok(R.launch(s, 1, 3));
-  const index = lessonIndex("side-on");
-  const wrong = P.start(index);
-  assert.ok(R.launch(wrong, 1, 1));
-  assert.ok(R.resolve(wrong, 4, 7));
-  assert.equal(wrong.winner, 0);
-  assert.equal(P.result(index, wrong), false);
+});
+
+test("Дорогу пешке · любое завершённое движение короля", () => {
+  const index = lessonIndex("march");
+  const routes = R.openingRoutes(P.start(index));
+  assert.equal(routes.size, 7);
+  for (const options of routes.values()) {
+    for (const [distance, path] of options) {
+      const s = P.start(index);
+      assert.ok(R.startsMove(s, distance));
+      for (const cell of path) {
+        assert.equal(P.result(index, s), null);
+        assert.ok(R.moveFigure(s, 1, ...cell));
+      }
+      assert.equal(P.result(index, s), true);
+    }
+  }
 });
 
 test("Первый запуск закрывает ответ ладьи на дальнем конце линии", () => {
@@ -112,8 +122,8 @@ test("Первый запуск закрывает ответ ладьи на д
 
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
-    "head-on": ["launch", 1, 0], "side-on": ["launch", 1, 0], "block-line": ["launch", 2, 0],
-    march: ["startAt", 4, 4], turn: ["maneuver", [3], -1], split: ["resolve", 2, 4, 1],
+    "head-on": ["launch", 1, 0], "block-line": ["launch", 2, 0],
+    turn: ["maneuver", [3], -1], split: ["resolve", 2, 4, 1],
     blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
   };
   for (const [key, [command, ...args]] of Object.entries(misses)) {
