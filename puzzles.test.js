@@ -123,5 +123,70 @@ test("Пропуск и ошибочное действие не засчиты�
     assert.equal(P.result(index, s), false, key);
   }
   assert.equal(new Set(P.list.map(item => item.key)).size, P.list.length);
-  assert.deepEqual(P.sections[1].items.map(item => item.key), ["0", "1", "blast27"]);
+  assert.deepEqual(P.sections[1].items.map(item => item.key), ["0", "1", "blast27", "double-bottom"]);
+});
+
+// Enumerate complete turns in a one-king duel without optional pawn actions.
+// Paths to the same square are equivalent since no second figure must move.
+function duelTurns(s, side = s.active) {
+  if (s.phase === "end" || s.active !== side) return [s];
+  const moves = [];
+  if (s.phase === "choose") {
+    if (!R.movingFigure(s)) moves.push(["startsMove", 2]);
+    for (const cell of R.openingRoutes(s).keys()) {
+      moves.push(["startAt", cell % R.width, Math.floor(cell / R.width)]);
+    }
+  } else if (s.phase === "launch") {
+    const [king] = R.figures(s, side);
+    for (const dir of R.launchOptions(s, king.id)) moves.push(["launch", king.id, dir]);
+  } else if (s.phase === "clashes") {
+    moves.push(["endClashes"]);
+    for (const clash of R.playableClashes(s)) {
+      const { x, y } = clash;
+      if (clash.type === "split") {
+        for (const { dir } of R.splitOptions(s, clash)) moves.push(["resolve", x, y, dir]);
+      } else moves.push(["resolve", x, y]);
+    }
+  }
+  assert.ok(moves.length, s.phase);
+  return moves.flatMap(([command, ...args]) => {
+    const next = structuredClone(s);
+    assert.ok(R[command](next, ...args));
+    return duelTurns(next, side);
+  });
+}
+
+test("Двойное дно · единственный ключ, все защиты и единственное завершение против A1–A3", () => {
+  const index = lessonIndex("double-bottom");
+  const openings = duelTurns(P.start(index));
+  assert.equal(openings.length, 23);
+  const wins = s => duelTurns(s).filter(q => q.winner === 0);
+  const keys = [];
+  for (const first of openings) {
+    assert.notEqual(first.winner, 0, "Нет мата в один");
+    if (first.phase === "end") continue;
+    const defenses = duelTurns(first);
+    const forced = defenses.every(d => wins(d).length > 0);
+    const shown = structuredClone(first);
+    P.list[index].reply(shown);
+    assert.ok(defenses.some(d => JSON.stringify(d.pieces) === JSON.stringify(shown.pieces)
+      && d.phase === shown.phase && d.turn === shown.turn));
+    assert.equal(wins(shown).length, forced ? 1 : 0);
+    assert.equal(P.result(index, shown), forced ? null : false);
+    if (forced) {
+      assert.equal(defenses.length, 9);
+      keys.push(first);
+    }
+  }
+  assert.equal(keys.length, 1);
+  const s = P.start(index);
+  assert.ok(R.startAt(s, 3, 1));
+  assert.ok(R.resolve(s, 3, 1, 2));
+  assert.deepEqual(s.pieces, keys[0].pieces);
+  P.list[index].reply(s);
+  assert.ok(R.startAt(s, 1, 2));
+  assert.ok(R.launch(s, 1, 0));
+  assert.ok(R.resolve(s, 1, 0, 3));
+  assert.ok(R.resolve(s, 0, 0));
+  assert.equal(P.result(index, s), true);
 });

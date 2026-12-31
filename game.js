@@ -140,9 +140,10 @@
     if (outcome === null) {
       const current = panel();
       const reply = puzzle === 1 && state.turn === 7 ? "<p>Чёрные ушли на B2 и запустили пешку на D2. Ваш второй ход.</p>" : "";
-      const goal = state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal;
+      const second = state.turn === 7 && item.secondGoal;
+      const goal = second || (state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal);
       current.note = `<div class="puzzle-note"><p>${goal}</p>${reply}
-        <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${item.hint}</details>
+        <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${second ? item.secondHint : item.hint}</details>
         ${choice("Начать заново", () => startPuzzle(puzzle))}</div>`;
       return current;
     }
@@ -155,7 +156,7 @@
     else next = primary("Вернуться к партии", resumeGame);
     return {
       title: outcome ? "Задача решена" : "Попробуйте ещё раз",
-      hint: outcome ? item.lesson : item.miss || (state.winner === 1
+      hint: outcome ? item.lesson : state.refutation || item.miss || (state.winner === 1
         ? (puzzle === 1 ? "С B3 чёрные достали вашего короля на B5. Перекройте им путь." : "Ваш король погиб при столкновении.")
         : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие."),
       actions: choice("К списку задач", puzzleMenu) + (!outcome && undo.length ? choice("Шаг назад", stepBack) : ""),
@@ -169,7 +170,10 @@
     if (!action(state, ...args)) return fail("Это действие сейчас недоступно.");
     if (opponent) opponent.record([Object.keys(R).find(name => R[name] === action), ...args]);
     else undo.push(snapshot);
-    if (puzzle === 1) ChessPuzzles.reply(state);
+    if (puzzle !== null && state.active === 1) {
+      ChessPuzzles.list[puzzle].reply?.(state);
+      hintOpen = false;
+    }
     if (puzzle !== null && ChessPuzzles.result(puzzle, state)) {
       solved.add(puzzle);
       try { localStorage.setItem(puzzleKey(puzzle), "1"); } catch {}
@@ -713,6 +717,11 @@
     handbook.showModal();
     $("quick").scrollTop = 0;
   });
+  if (!opponent) {
+    const key = new URLSearchParams(window.location.search).get("puzzle");
+    const index = ChessPuzzles.list.findIndex(item => item.key === key);
+    if (index >= 0) return startPuzzle(index);
+  }
   clearSelection();
   render();
 })();
