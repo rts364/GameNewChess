@@ -223,3 +223,34 @@ dialog:has(.field-list) h2 { margin: 0 0 12px; }
   .toolbar { width: 100%; justify-content: space-between; }
   .toolbar button { font-size: 12px; padding-inline: 3px; }
 }
+
+/* Shared by the browser board and the embedded ChatGPT board. */
+#handbook { width: 540px; max-height: 90dvh; padding: 0; overflow: hidden; }
+#handbook[open], #reference:not([hidden]) { display: flex; flex-direction: column; }
+#handbook header, #handbook [role="group"] { display: flex; align-items: center; gap: 4px; }
+#handbook header { justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid #394d5c; }
+#handbook button { border: 0; background: transparent; padding: 9px 12px; color: #c4d0d5; font-size: 15px; }
+#handbook button:hover { background: #304757; }
+#handbook button[aria-pressed="true"] { background: var(--gold); color: var(--page); font-weight: 650; }
+#handbook .quiet { font-size: 25px; padding: 0; width: 36px; height: 36px; }
+#quick, #topics { overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 16px; }
+#quick h2 { font-size: 24px; line-height: 1.18; margin: 18px 0; }
+#quick ol, #topics ul { padding-left: 22px; }
+#quick li { margin-bottom: 12px; padding-left: 4px; color: #d3dee3; }
+#quick li::marker, #quick strong { font-weight: 650; color: var(--blue); }
+#quick p { color: var(--gold); margin: 0; }
+#reference { min-height: 0; font-size: 15px; }
+#rule-search { font: inherit; margin: 12px 16px 6px; border-radius: 8px; padding: 10px; background: var(--page); color: var(--text); border: 1px solid #536674; }
+#topics h3 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 18px 0 2px; color: var(--gold); }
+#topics details { border-bottom: 1px solid #394d5c; }
+#topics summary { cursor: pointer; padding: 11px 0; font-weight: 600; }
+#topics summary:hover, #topics details[open] summary { color: var(--blue); }
+#topics summary small { margin-left: 8px; color: #b6c4ca; font-weight: 400; }
+#topics p, #topics ul { margin: 0 0 12px; color: #cdd9de; }
+@media (max-width: 420px) {
+  #handbook header { padding: 8px; }
+  #handbook button { font-size: 14px; padding: 9px 7px; }
+  #quick, #topics { padding-inline: 14px; }
+  #quick h2 { font-size: 21px; }
+}
+#topics summary small:empty { display: none; }
