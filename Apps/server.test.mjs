@@ -19,6 +19,11 @@ test("Apps SDK · белые из виджета, снимок и продолж
   const [widget]=(await client.readResource({uri})).contents;
   assert.match(widget.mimeType,/mcp-app/);
   assert.match(widget.text,/mountBoard/);
+  assert.match(widget.text,/id="handbook"/);
+  assert.match(widget.text,/Для старта/);
+  assert.match(widget.text,/Все правила/);
+  assert.match(widget.text,/id="rule-search"/);
+  assert.equal((widget.text.match(/<details data-card=/g) || []).length,10);
   const call=(name,args={})=>client.callTool({name,arguments:args});
   const start=await call("chess_start");
   const {game}=start.structuredContent;
