@@ -184,9 +184,10 @@ app.ontoolresult=result=>{
         plan=result._meta.plan;
         replay=result._meta.replay;
         revision=next;
+        // A lost chess_white reply can leave an accepted move without a chat message.
+        manual=Boolean(hint && waiting() && !replay);
         actions.length=0;
         hint="";
-        manual=false;
         if(replay) await animate(replay,false,from);
         else board.restore(state);
       } else if(user) status.textContent="Доска актуальна";
@@ -239,6 +240,9 @@ app.ontoolresult=result=>{
       get locked(){return playing || sending;},
       record([command,...args]){
         actions.push({command,args:command==="maneuver" ? [args[0][0],args[1]] : args});
+        // Only a local action can hand over the turn, never redraw, sync or replay.
+        const s=getState();
+        if(s.active===1 && s.phase!=="end") queueMicrotask(submit);
       },
       render(){
         const s=getState();
@@ -252,10 +256,11 @@ app.ontoolresult=result=>{
             button(controls,"Сохранить результат",submit,"primary");
           }
         } else if(s.active===1){
-          controls.textContent=actions.length ? hint || "Ваш ход готов." :
+          controls.textContent=actions.length ? hint || "Передаю ход ChatGPT…" :
             manual ? "Ход сохранён. Отправь в чат сообщение ниже." : "Чёрные обдумывают ход…";
-          if(actions.length) button(controls,"Передать ход ChatGPT",submit,"primary");
-          else {
+          if(actions.length){
+            if(hint) button(controls,"Повторить отправку",submit,"primary");
+          } else {
             const details=document.createElement("details");
             details.innerHTML="<summary>Если ответ не появился</summary><p></p>";
             details.querySelector("p").textContent=prompt;

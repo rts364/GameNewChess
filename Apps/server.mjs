@@ -14,7 +14,7 @@ import boardInfo from "../Playtests/board-info.js";
 import snapshot from "../Playtests/snapshot.js";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const uri = "ui://chessgame/board-v4.html";
+const uri = "ui://chessgame/board-v5.html";
 const sdk = buildSync({entryPoints:[fileURLToPath(new URL("./widget.js", import.meta.url))],
   write:false, bundle:true, minify:true, format:"iife"}).outputFiles[0].text;
 const scripts = ["game-rules.js","game-board.js","game-cards.js","game-puzzles.js"].map(read);
