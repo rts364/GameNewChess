@@ -123,7 +123,7 @@ test("Пропуск и ошибочное действие не засчиты�
     assert.equal(P.result(index, s), false, key);
   }
   assert.equal(new Set(P.list.map(item => item.key)).size, P.list.length);
-  assert.deepEqual(P.sections[1].items.map(item => item.key), ["0", "1", "blast27", "double-bottom"]);
+  assert.deepEqual(P.sections[1].items.map(item => item.key), ["0", "1", "blast27", "double-bottom", "far-bank", "pendulum"]);
 });
 
 // Enumerate complete turns in a one-king duel without optional pawn actions.
@@ -156,10 +156,10 @@ function duelTurns(s, side = s.active) {
   });
 }
 
-test("Двойное дно · единственный ключ, все защиты и единственное завершение против A1–A3", () => {
-  const index = lessonIndex("double-bottom");
+function proveMate(key, firstCount, replyCount) {
+  const index = lessonIndex(key);
   const openings = duelTurns(P.start(index));
-  assert.equal(openings.length, 23);
+  assert.equal(openings.length, firstCount);
   const wins = s => duelTurns(s).filter(q => q.winner === 0);
   const keys = [];
   for (const first of openings) {
@@ -174,19 +174,53 @@ test("Двойное дно · единственный ключ, все защ�
     assert.equal(wins(shown).length, forced ? 1 : 0);
     assert.equal(P.result(index, shown), forced ? null : false);
     if (forced) {
-      assert.equal(defenses.length, 9);
+      assert.equal(defenses.length, replyCount);
       keys.push(first);
     }
   }
   assert.equal(keys.length, 1);
+  return keys[0];
+}
+
+test("Двойное дно · единственный ключ и мат при любой защите", () => {
+  const index = lessonIndex("double-bottom");
+  const key = proveMate("double-bottom", 23, 9);
   const s = P.start(index);
   assert.ok(R.startAt(s, 3, 1));
   assert.ok(R.resolve(s, 3, 1, 2));
-  assert.deepEqual(s.pieces, keys[0].pieces);
+  assert.deepEqual(s.pieces, key.pieces);
   P.list[index].reply(s);
   assert.ok(R.startAt(s, 1, 2));
   assert.ok(R.launch(s, 1, 0));
   assert.ok(R.resolve(s, 1, 0, 3));
   assert.ok(R.resolve(s, 0, 0));
+  assert.equal(P.result(index, s), true);
+});
+
+test("Дальний берег · единственный ключ и мат при любой защите", () => {
+  const index = lessonIndex("far-bank");
+  const key = proveMate("far-bank", 22, 11);
+  const s = P.start(index);
+  assert.ok(R.startAt(s, 0, 7));
+  assert.ok(R.launch(s, 1, 0));
+  assert.deepEqual(s.pieces, key.pieces);
+  P.list[index].reply(s);
+  assert.ok(R.startAt(s, 3, 7));
+  assert.ok(R.launch(s, 1, 0));
+  assert.ok(R.resolve(s, 3, 6));
+  assert.equal(P.result(index, s), true);
+});
+
+test("Маятник · единственный ключ и мат при любой защите", () => {
+  const index = lessonIndex("pendulum");
+  const key = proveMate("pendulum", 18, 7);
+  const s = P.start(index);
+  assert.ok(R.startAt(s, 1, 2));
+  assert.ok(R.launch(s, 1, 1));
+  assert.deepEqual(s.pieces, key.pieces);
+  P.list[index].reply(s);
+  assert.ok(R.startAt(s, 3, 2));
+  assert.ok(R.resolve(s, 3, 2, 2));
+  assert.ok(R.resolve(s, 3, 1));
   assert.equal(P.result(index, s), true);
 });
