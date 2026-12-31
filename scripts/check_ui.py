@@ -92,6 +92,7 @@ def check(browser, url, width, height, touch):
     expect(rows).to_have_count(4)
     press('[data-puzzle="3"]')
     expect(find("#goal")).to_have_text("Двойное дно")
+    expect(find(".puzzle-note")).to_contain_text("D2 направлена к C2")
     # Keyboard starts at B4 on the duel board and resets on blur.
     for key in ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp", "Enter"]:
         board.press(key)
@@ -116,6 +117,7 @@ def check(browser, url, width, height, touch):
     expect(find("#undo")).to_be_disabled()
     page.goto(url + "?puzzle=double-bottom")
     expect(find("#goal")).to_have_text("Двойное дно")
+    expect(find(".puzzle-note")).to_contain_text("D2 направлена к C2")
     expect(find(".puzzle-note details[open]")).to_have_count(0)
     if errors:
         raise AssertionError(errors)
