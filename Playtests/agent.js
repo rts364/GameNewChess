@@ -70,7 +70,7 @@ async function reply(s, key, request = fetch) {
   return accepted.length ? {plan, actions: accepted} : {error: "Судья отклонил действия модели."};
 }
 
-const files = new Set(["index.html", "game.css", "game-cards.css", "game.js", "game-board.js",
+const files = new Set(["index.html", "game.css", "game-cards.css", "game-questions.js", "game.js", "game-board.js",
   "game-cards.js", "game-rules.js", "game-puzzles.js", "cards.png", "march.png", "cataclysm.svg"]);
 function server(request = fetch) {
   let busy = false;

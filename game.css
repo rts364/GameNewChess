@@ -254,3 +254,34 @@ dialog:has(.field-list) h2 { margin: 0 0 12px; }
   #quick h2 { font-size: 21px; }
 }
 #topics summary small:empty { display: none; }
+
+/* Rule questions on the standalone board. */
+#ask-rules { padding: 18px 20px; overflow-y: auto; overscroll-behavior: contain; }
+#ask-rules label[for] { display: block; font: 23px Georgia, serif; margin-bottom: 10px; }
+#ask-rules textarea { width: 100%; display: block; resize: vertical; font: inherit; padding: 10px 12px; border: 1px solid #536674; border-radius: 8px; background: var(--page); color: var(--text); }
+#ask-rules textarea[hidden] { display: none; }
+#ask-rules textarea:focus { outline: 2px solid var(--blue); }
+#ask-rules .with-board { display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 12px 0; font-size: 15px; }
+#ask-rules input { accent-color: var(--gold); width: 17px; height: 17px; margin: 0; }
+#ask-rules aside { border-left: 3px solid var(--gold); background: #223644; padding: 10px 12px; margin-bottom: 14px; border-radius: 0 7px 7px 0; }
+#ask-rules strong { font-size: 14px; color: var(--gold); }
+#ask-rules p { font-size: 14px; margin: 5px 0 0; }
+#ask-rules .ask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+#ask-rules button { background: var(--gold); color: var(--page); font-weight: 650; }
+#ask-rules a { font-size: 15px; padding: 8px; color: var(--blue); }
+#ask-rules [role="status"]:not(:empty) { margin: 10px 0; color: var(--blue); }
+#handbook:has(#ask-rules) [role="group"] { flex-wrap: wrap; }
+@media (max-width: 470px) {
+  #handbook:has(#ask-rules) header { padding: 7px; }
+  #handbook:has(#ask-rules) [role="group"] button { font-size: 13px; padding: 8px 5px; }
+  #ask-rules { padding: 14px; }
+  #ask-rules .ask-actions > * { width: 100%; text-align: center; }
+}
+@media (max-width: 366px) {
+  #handbook:has(#ask-rules) header { padding: 6px 4px; gap: 0; }
+  #handbook:has(#ask-rules) [role="group"] { gap: 1px; }
+  #handbook:has(#ask-rules) [role="group"] button { font-size: 12px; padding: 9px 4px; }
+  #handbook:has(#ask-rules) .quiet { width: 30px; }
+  #ask-rules { padding: 10px 12px; }
+  #ask-rules .ask-actions { gap: 2px; margin-top: 8px; }
+}

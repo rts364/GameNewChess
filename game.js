@@ -631,6 +631,7 @@
     renderCards();
   });
   const handbook = $("handbook");
+  if (!opponent && typeof ChessQuestions !== "undefined") ChessQuestions.mount(handbook, () => state);
   const tabs = handbook.querySelectorAll("button[aria-controls]");
   const search = $("rule-search");
   const topics = [...$("topics").querySelectorAll("details")];
