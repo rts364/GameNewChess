@@ -246,6 +246,7 @@ dialog:has(.field-list) h2 { margin: 0 0 12px; }
   padding: 9px 12px; width: min(94%, 490px); background: #151f2bf7; color: #ffe4cf;
   border: 1px solid #ec9e81; border-radius: 8px; font-size: 14px;
 }
+#launch-explanation.above { top: 8px; bottom: auto; }
 .arena:has(#launch-explanation:not([hidden])) :is(.coordinate, .board-key) { display: none; }
 @media (max-width: 520px) {
   #dialog[open]:has(.puzzle-list) { padding: 12px 10px; }

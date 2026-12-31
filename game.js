@@ -535,6 +535,21 @@
     renderBoard();
   }
 
+  // launchOptions has already ruled this direction out. Locate the first
+  // obstacle only to name its square in the explanation.
+  function explainLaunch(s, piece, dir) {
+    const [dx, dy] = R.directions[dir];
+    let x = piece.x + dx, y = piece.y + dy;
+    while (R.inside(s, x, y) && !R.at(s, x, y).length) {
+      x += dx;
+      y += dy;
+    }
+    const note = $("launch-explanation");
+    note.textContent = ChessPuzzles.list[puzzle]?.blocked ??
+      `Пешка на ${R.coordinate(x, y)} летит прямо к вам. Между вами нет преград, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
+    note.hidden = false;
+  }
+
   function renderBoard() {
     $("launch-explanation").hidden = true;
     const s = state;
@@ -570,10 +585,7 @@
     drawBoard(s, { split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? {
         piece: currentPiece, options: launchOptions,
-        explain: ChessPuzzles.list[puzzle]?.blocked ? () => {
-          $("launch-explanation").textContent = ChessPuzzles.list[puzzle].blocked;
-          $("launch-explanation").hidden = false;
-        } : null
+        explain: dir => explainLaunch(s, currentPiece, dir)
       } : null,
       maneuver: mode === "maneuver" ? {
         pieces: R.maneuverTargets(s), directions: R.maneuverDirections(s),

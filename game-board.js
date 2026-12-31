@@ -501,6 +501,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (!view.launch) return;
     const { piece, options, explain } = view.launch;
     const center = project(piece.x + .5, piece.y + .5);
+    // Leave the launch buttons visible even near the bottom edge or after rotation.
+    document.getElementById("launch-explanation")?.classList.toggle("above", center[1] > layout.h * .62);
     for (const dir of explain ? [0, 1, 2, 3] : options) {
       const blocked = !options.includes(dir);
       const [dx, dy] = R.directions[dir];
@@ -510,7 +512,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
-      button.title = blocked ? "Почему нельзя запустить пешку?" : `Запустить пешку · ${launchLabels[dir]}`;
+      button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[dir]}` : `Запустить пешку · ${launchLabels[dir]}`;
       button.setAttribute("aria-label", button.title);
       button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;
       button.style.top = `${clamp(center[1] + Math.sin(angle) * radius, 21, layout.h - 21)}px`;
@@ -519,7 +521,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       icon.textContent = blocked ? "×" : "↑";
       icon.setAttribute("aria-hidden", "true");
       button.append(icon);
-      button.addEventListener("click", blocked ? explain : () => onLaunch(piece.id, dir));
+      button.addEventListener("click", () => blocked ? explain(dir) : onLaunch(piece.id, dir));
       arrowLayer.append(button);
     }
   }
@@ -590,7 +592,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (dir >= 0 && view.launch) {
       const boardDirection = (dir - rotation + 4) % 4;
       if (view.launch.options.includes(boardDirection)) onLaunch(view.launch.piece.id, boardDirection);
-      else view.launch.explain?.();
+      else view.launch.explain?.(boardDirection);
       return;
     }
     keyboard ||= [boardWidth / 2 - 1, boardHeight / 2 - 1];
