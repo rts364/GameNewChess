@@ -568,7 +568,7 @@
     if ((opponent && s.active) || outcome !== null) {
       for (const button of forecastButtons) button.disabled = true;
       $("forecast-status").hidden = true;
-      const marked = outcome ? ChessPuzzles.list[puzzle].highlight ?? [] : [];
+      const marked = outcome ? ChessPuzzles.list[puzzle].highlight?.(s) ?? [] : [];
       drawBoard(s, { targets: [], danger: [], marked });
       return;
     }

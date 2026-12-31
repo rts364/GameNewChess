@@ -112,18 +112,62 @@ test("Дорогу пешке · любое завершённое движен�
   }
 });
 
-test("Первый запуск закрывает ответ ладьи на дальнем конце линии", () => {
-  const s = P.start(lessonIndex("block-line"));
-  assert.ok(R.launch(s, 1, 0));
-  assert.equal(s.active, 1);
-  s.phase = "launch";
-  assert.deepEqual(R.launchOptions(s, 4), [0, 1, 3]);
+test("Ответный огонь можно закрыть и королю, и ладье", () => {
+  const index = lessonIndex("block-line");
+  for (const [id, enemy, file] of [[1, 4, 2], [2, 3, 5]]) {
+    const s = P.start(index);
+    assert.ok(R.launch(s, id, 0));
+    assert.equal(P.result(index, s), true);
+    assert.deepEqual(P.list[index].highlight(s), Array.from({ length: 8 }, (_, y) => [file, y]));
+    assert.equal(s.phase, "choose");
+    s.phase = "launch";
+    assert.deepEqual(R.launchOptions(s, enemy), [0, 1, 3]);
+  }
+});
+
+test("Подкрепление · оба старта и все соседние клетки", () => {
+  const index = lessonIndex("clone");
+  let count = 0;
+  for (const options of R.openingRoutes(P.start(index)).values()) {
+    const s = P.start(index);
+    assert.ok(R.startAt(s, ...options.values().next().value.at(-1)));
+    if (s.phase !== "reinforce") {
+      assert.equal(P.result(index, s), false);
+      continue;
+    }
+    assert.equal(P.result(index, s), null);
+    for (const cell of R.cloneTargets(s, 1)) {
+      const copy = structuredClone(s);
+      assert.ok(R.clone(copy, 1, ...cell));
+      assert.equal(P.result(index, copy), true);
+      count++;
+    }
+    assert.ok(R.endTurn(s));
+    assert.equal(P.result(index, s), false);
+  }
+  assert.equal(count, 4);
+});
+
+test("Манёвр и Разлёт · все разрешённые направления", () => {
+  const turn = lessonIndex("turn"), split = lessonIndex("split");
+  for (const dir of [-1, 1]) {
+    const s = P.start(turn);
+    assert.ok(R.maneuver(s, [3], dir));
+    assert.equal(P.result(turn, s), true);
+  }
+  const s = P.start(split);
+  const [pair] = R.playableClashes(s);
+  for (const { dir } of R.splitOptions(s, pair)) {
+    const copy = structuredClone(s);
+    assert.ok(R.resolve(copy, pair.x, pair.y, dir));
+    assert.equal(P.result(split, copy), true);
+  }
 });
 
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
-    "head-on": ["launch", 1, 0], "block-line": ["launch", 2, 0],
-    turn: ["maneuver", [3], -1], split: ["resolve", 2, 4, 1],
+    "head-on": ["launch", 1, 0], "block-line": ["launch", 2, 1],
+    turn: ["endPawns"], split: ["endClashes"],
     blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
   };
   for (const [key, [command, ...args]] of Object.entries(misses)) {

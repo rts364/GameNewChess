@@ -117,7 +117,17 @@ def check(browser, url, width, height, touch):
     expect(find("#active-side")).to_have_text("Решено")
     press("#puzzles")
     expect(find(".puzzle-tabs button").first).to_contain_text("3/10")
-    press('[data-puzzle]:has-text("Мост над пропастью")')
+    press('[data-puzzle]:has-text("Второй король")')
+    # B1 was previously rejected before the clone could be placed on A1.
+    for key in ["ArrowLeft", "ArrowLeft", *["ArrowUp"] * 5, "Enter"]:
+        board.press(key)
+    press('#controls .action:has-text("Подкрепление")')
+    for key in [*["ArrowLeft"] * 3, *["ArrowUp"] * 5, "Enter"]:
+        board.press(key)
+    expect(find("#active-side")).to_have_text("Решено")
+    expect(find("#history")).to_contain_text("на A1")
+    press("#controls .primary")
+    expect(find("#goal")).to_have_text("Мост над пропастью")
     for key in ["ArrowLeft", "ArrowLeft", *["ArrowUp"] * 3, "Enter"]:
         board.press(key)
     expect(find("#active-side")).to_have_text("Решено")
@@ -126,7 +136,7 @@ def check(browser, url, width, height, touch):
     press('#controls .action:has-text("Мост · B3")')
     expect(find("#active-side")).to_have_text("Решено")
     press("#puzzles")
-    expect(find(".puzzle-tabs button").first).to_contain_text("4/10")
+    expect(find(".puzzle-tabs button").first).to_contain_text("5/10")
     press(".puzzle-tabs button:last-child")
     expect(rows).to_have_count(6)
     press('[data-puzzle="3"]')
