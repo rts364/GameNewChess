@@ -25,11 +25,32 @@ test("Вопросы · выдержки взяты из справочника,
   assert.equal(questions.excerpt("Рокировка?", topics), null);
 });
 
-test("Вопросы · общий вопрос содержит все правила без позиции", () => {
-  const text = questions.prompt("Что делает Манёвр?", topics);
-  assert.match(text, /Что делает Манёвр/);
-  for (const {title} of topics) assert.ok(text.includes(title));
-  assert.doesNotMatch(text, /Позиция в момент|Отключены карты/);
+test("Вопросы · вопрос и нужное правило идут первыми без полного справочника", () => {
+  const question = "Что делает Манёвр?";
+  const text = questions.prompt(question, topics);
+  assert.equal(text.split("\n")[0], question);
+  assert.match(text.split("\n")[1], /Манёвр и поворот.*90°/);
+  assert.doesNotMatch(text, /Позиция в момент|Отключены карты|Взрыв|Вопрос игрока|приложенн/);
+});
+
+test("Вопросы · короткая вставка сохраняет ограничение Разлёта и прячет лишние разделы", () => {
+  const question = "Можно ли разыграть Разлёт дважды за ход?";
+  const text = questions.prompt(question, topics, R.start());
+  assert.equal(text.split("\n")[0], question);
+  assert.match(text.split("\n")[1], /каждую карту не более одного раза/);
+  assert.doesNotMatch(text, /«Мост»|«Манёвр и поворот»/);
+  assert.ok(text.length <= 2000 && text.split("\n").length <= 6);
+});
+
+test("Вопросы · при переполнении сохраняются вопрос и правило целиком", () => {
+  const s = R.start();
+  for (let i = 0; i < 80; i++) s.pieces.push({id: 20+i, x:i%8, y:1+Math.floor(i/8), kind:"pawn", dir:0, owner:1});
+  const question = "Разлёт?\n" + "я".repeat(792);
+  const text = questions.prompt(question, topics, s);
+  assert.equal(text.split("\n")[0], question.replace("\n", " "));
+  assert.ok(text.split("\n")[1].includes(questions.excerpt(question, topics).paragraph));
+  assert.ok(text.length <= 2000 && text.split("\n").length <= 6);
+  assert.match(text, /Часть данных о позиции опущена/);
 });
 
 test("Вопросы · учитывается незаконченный ход без изменения партии и передачи журнала", () => {

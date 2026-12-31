@@ -2,7 +2,7 @@
 const ChessQuestions = (() => {
   const R = ChessRules;
   // Read the live board, including unfinished local moves. Never submit a turn for a question.
-  function questionPosition(s) {
+  function questionPosition(s, budget) {
     const cell = p => R.coordinate(p.x, p.y);
     const names = new Map(ChessCards.rows.flatMap(([, group]) => group.map(([id, name]) => [id, name])));
     const list = ids => [...ids].map(id => names.get(id)).join(", ") || "нет";
@@ -12,13 +12,11 @@ const ChessQuestions = (() => {
       p.original === false && "клон", p.frozen && "заморожено"].filter(Boolean).join(" ");
     const lines = [
       `Поле «${R.fields[s.field].name}». Ход ${s.turn}, ${R.sides[s.active]}, этап «${phases[s.phase]}».`,
-      "От A1 слева сверху, строки вниз. Точка — пропасть, G — земля, A и B — старты чёрных и белых.",
-      s.board.map(row => row.join("")).join("\n"),
-      s.pieces.map(describe).join(", "),
       "Отключены карты " + list([...names.keys()].filter(id => !R.enabled(s, id))),
       "Доступны сейчас " + list(ChessCards.availableCards(s))
     ];
     if (s.phase === "end") lines.push(s.winner === "draw" ? "Ничья" : "Победили " + R.sides[s.winner]);
+    lines.push(s.pieces.map(describe).join(", "));
     if (R.enabled(s, "cataclysm")) lines.push("Счётчик запусков " + s.cataclysm.launches);
     if (R.enabled(s, "bridge")) lines.push("Запас земли белых и чёрных " + s.stock.join(", "));
     if (R.enabled(s, "clone")) lines.push("Резерв " + cloneReserve(s).map(item => item.label).join(", "));
@@ -45,47 +43,75 @@ const ChessQuestions = (() => {
         lines.push([names.get(c.type), cell(c), ...choices].join(" · "));
       }
     }
-    return lines.join("\n");
+    lines.push("Поле от A1 слева сверху, ряды через /, точка — пропасть, G — земля, A/B — старты чёрных/белых. " +
+      s.board.map(row => row.join("")).join("/"));
+    // Drop whole fields if necessary, never cut a move or a coordinate in half.
+    const note = " Часть данных о позиции опущена.";
+    let result = "", partial = false;
+    for (const field of lines.filter(Boolean)) {
+      if (result.length + field.length + 3 + note.length > budget) {
+        partial = true;
+        continue;
+      }
+      result += (result ? " · " : "") + field;
+    }
+    return result + (partial ? note : "");
   }
 
+  // Keep the paste short enough to work as a regular chat message.
+  const maxLength = 2000;
   function prompt(question, topics, state) {
-    const rules = topics.map(({title, paragraphs}) => [title, ...paragraphs].join("\n")).join("\n\n");
-    return [
-      "Объясни правило настольной игры ChessGame простыми словами. Используй только приложенный справочник и позицию, если она есть. Назови раздел и приведи короткий пример. Если данных недостаточно, скажи, чего не хватает. Не делай ход.",
-      "Вопрос игрока\n" + question.trim(),
-      state && "Позиция в момент вопроса\n" + questionPosition(state),
-      "Справочник ChessGame\n" + rules
-    ].filter(Boolean).join("\n\n");
+    const first = question.trim().replace(/\s+/g, " ");
+    const instruction = "Ответь по этим правилам ChessGame. Приведи короткий пример. Если данных мало, уточни, чего не хватает.";
+    const matches = ranked(question, topics);
+    const passages = matches.length ? matches.filter(item => item.title === matches[0].title || item.heading)
+      : topics.flatMap(({title, paragraphs}) => paragraphs.map(paragraph => ({title, paragraph})));
+    const parts = [first];
+    const ruleBudget = Math.min(800, maxLength - first.length - instruction.length - (state ? 620 : 10));
+    let used = 0;
+    for (const {title, paragraph} of passages) {
+      const line = "«" + title + "» — " + paragraph;
+      if (used + line.length + 1 > ruleBudget) continue;
+      parts.push(line);
+      used += line.length + 1;
+      if (parts.length === 4) break;
+    }
+    parts.push(instruction);
+    const text = parts.join("\n");
+    return state ? text + "\n" + questionPosition(state, maxLength - text.length - 1) : text;
   }
 
-  // Show the actual paragraph, including when the player is offline.
-  function excerpt(question, topics) {
+  // The on-screen quote and the first rule pasted into chat always agree.
+  function ranked(question, topics) {
     const words = text => text.toLowerCase().replaceAll("ё", "е").match(/[а-яa-z]{3,}/g) || [];
-    const common = new Set(words("как что почему когда где если или кто можно нельзя может могу после при для мне есть будет сколько этом эту надо только делать раз"));
-    const terms = [...new Set(words(question).filter(w => !common.has(w)).map(w => w.slice(0, 5)))];
+    const common = new Set(words("как что почему когда где если или кто можно нельзя может могу после при для мне есть будет сколько этом эту надо только делать раз куда ход правила правило игре какие какой какая сейчас"));
+    const keywords = words(question).filter(w => !common.has(w));
+    const terms = [...new Set(keywords.map(w => w.slice(0, 5)))];
     function matches(text) {
       const tokens = words(text);
       return terms.filter(term => tokens.some(token => token.startsWith(term))).length;
     }
     const repeat = /сколько раз|повтор|дважды|второй раз|два раза/i.test(question);
-    let best = null, score = 0;
+    const results = [];
     for (const {title, paragraphs} of topics) {
       const heading = matches(title);
       for (const paragraph of paragraphs) {
         let points = 2 * heading + matches(paragraph);
         if (points && repeat && /одного раза|один раз|обе за ход/i.test(paragraph)) points += 4;
-        if (points > score) {
-          score = points;
-          best = {title, paragraph};
-        }
+        if (points) results.push({title, paragraph, points, heading});
       }
     }
-    return best;
+    return results.sort((a, b) => b.points - a.points);
+  }
+
+  function excerpt(question, topics) {
+    return ranked(question, topics)[0] || null;
   }
 
   function mount(handbook, getState) {
     // Capture all sections before the search or the selected deck changes their labels.
     const topics = [...handbook.querySelectorAll("#topics details")].map(topic => ({
+      card: topic.dataset.card,
       title: topic.querySelector("summary").textContent.trim(),
       paragraphs: [...topic.querySelectorAll("p, li")].map(p => p.textContent.trim())
     }));
@@ -102,49 +128,71 @@ const ChessQuestions = (() => {
     pane.innerHTML = `
       <label for="rule-question">Что хотите узнать?</label>
       <textarea id="rule-question" rows="3" maxlength="800" placeholder="Можно ли разыграть Разлёт дважды за ход?"></textarea>
-      <label class="with-board"><input type="checkbox" checked> Приложить текущую позицию</label>
+      <select aria-label="Раздел правил"><option value="">Подобрать правила автоматически</option></select>
+      <label class="with-board"><input type="checkbox" checked> Добавить текущую позицию</label>
       <aside hidden><strong></strong><p></p></aside>
-      <p>Скопируйте вопрос с правилами и вставьте в ChatGPT. Чат откроется в новой вкладке.</p>
+      <p>Скопируйте вопрос с выдержками и вставьте его в ChatGPT обычным сообщением.</p>
       <div class="ask-actions">
         <button type="button" disabled>Скопировать вопрос</button>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Открыть ChatGPT</a>
       </div>
       <p role="status"></p>
-      <textarea aria-label="Текст для ручного копирования" readonly hidden rows="4"></textarea>`;
+      <details hidden><summary></summary><textarea aria-label="Текст для ChatGPT" readonly rows="5"></textarea></details>`;
     handbook.append(pane);
     const input = pane.querySelector("#rule-question");
     const attach = pane.querySelector("input");
     const copy = pane.querySelector("button");
+    const section = pane.querySelector("select");
+    for (const [i, topic] of topics.entries()) section.add(new Option(topic.title, i));
+    const preview = pane.querySelector("details");
     const fallback = pane.querySelector("[readonly]");
     const status = pane.querySelector('[role="status"]');
     const quote = pane.querySelector("aside");
     let version = 0;
     function refresh() {
       version++;
-      fallback.hidden = true;
-      fallback.value = status.textContent = "";
-      copy.disabled = !input.value.trim();
-      const match = excerpt(input.value, topics);
+      status.textContent = "";
+      const value = input.value.trim();
+      const auto = section.value === "";
+      const board = attach.checked ? getState() : null;
+      let source = auto ? topics : [topics[Number(section.value)]];
+      let match = value && excerpt(value, source);
+      if (value && !match) {
+        if (auto) {
+          const active = board && ChessCards.availableCards(board);
+          source = topics.filter(topic => active?.has(topic.card));
+          if (!source.length) source = [topics.find(t => t.title.startsWith("Порядок хода"))];
+          status.textContent = "Точного совпадения нет. Можно выбрать раздел вручную.";
+        }
+        match = {title: source[0].title, paragraph: source[0].paragraphs[0]};
+      }
+      copy.disabled = !value;
+      preview.hidden = copy.disabled;
+      fallback.value = copy.disabled ? "" : prompt(value, source, board);
+      preview.querySelector("summary").textContent = "Текст для ChatGPT · " + fallback.value.length + " знаков";
       quote.hidden = !match;
       if (match) {
         quote.querySelector("strong").textContent = "Из правил · " + match.title;
         quote.querySelector("p").textContent = match.paragraph;
       }
     }
-    input.oninput = attach.onchange = refresh;
-    handbook.addEventListener("close", refresh);
+    input.oninput = attach.onchange = section.onchange = () => {
+      preview.open = false;
+      refresh();
+    };
+    tab.addEventListener("click", refresh);
+    handbook.addEventListener("close", () => { version++; preview.open = false; });
     copy.onclick = async () => {
       refresh();
       const current = version;
-      const text = prompt(input.value, topics, attach.checked ? getState() : null);
+      const text = fallback.value;
       try {
         await navigator.clipboard.writeText(text);
         if (current === version) status.textContent = "Скопировано. Вставьте текст в ChatGPT.";
       } catch {
         if (current !== version) return;
         status.textContent = "Скопируйте выделенный текст вручную и вставьте в ChatGPT.";
-        fallback.value = text;
-        fallback.hidden = false;
+        preview.open = true;
         fallback.focus();
         fallback.select();
       }
