@@ -1,22 +1,22 @@
 const ChessPuzzles = (() => {
   const R = typeof module === "undefined" ? ChessRules : require("./game-rules");
-  const list = [
+  const tactics = [
     {
-      title: "Удар через пропасть",
+      key: "0", title: "Удар через пропасть",
       goal: "Уничтожьте чёрного короля за один ход.",
       hint: "Пешки летят над пропастями. Найдите клетку в двух шагах по прямой от A3.",
       lesson: "С C3 пешка долетает до A3. Размен стоит одной пешки, а соперник теряет короля.",
       field: "forks", pieces: [[0, "king", "C6"], [1, "king", "A3"]]
     },
     {
-      title: "Мат за два хода",
+      key: "1", phase: "launch", title: "Мат за два хода",
       goal: "Начните с запуска. После ответа чёрных выиграйте вторым ходом.",
       hint: "У короля в углу два выхода. Как одной пешкой занять B3 и угрожать B2? Затем освободите ей дорогу.",
       lesson: "На B3 король сразу попадает в ловушку. На B2 его догоняет та же пешка во время «Марша».",
       field: "chasm", pieces: [[0, "king", "B5"], [1, "king", "A1"]]
     },
     {
-      title: "Ударьте взрывом",
+      key: "blast27", title: "Ударьте взрывом",
       goal: "Уничтожьте чёрного короля на C2 за один ход. Ваш король на F8 заморожен.",
       hint: "Взрыв достаёт короля по всей вертикали. Сохраните пару на C5 и подведите третью пешку через «Разлёт».",
       lesson: "«Разлёт» с B5 добавил третью пешку на C5. Взрыв уничтожил чёрного короля на C2. Белый король на F8 остался вне линии взрыва.",
@@ -25,11 +25,135 @@ const ChessPuzzles = (() => {
     }
   ];
 
+  // Lessons stop at the target, even mid-turn. A null result keeps the board interactive.
+  const at = (s, id, square) => {
+    const p = R.piece(s, id);
+    return !!p && R.coordinate(p.x, p.y) === square;
+  };
+  const white = (square, kind = "king") => [0, kind, square];
+  const black = square => [1, "king", square];
+  const pawn = (square, dir, side = 0) => [side, "pawn", square, dir];
+  const training = [
+    {
+      key: "head-on", title: "Почему нет стрелки?",
+      goal: "Нажмите × в сторону пешки на A8. Затем возьмите короля на E8.",
+      hint: "Нажмите красный крестик. Чтобы выиграть, стреляйте с C8 в сторону E8 и выберите «Размен».",
+      clashGoal: "Пешка встретила короля. Нажмите E8 или выберите «Размен» ниже.",
+      blocked: "Пешка на A8 летит прямо к вам. На линии нет преград, поэтому встречный запуск с C8 запрещён. Попробуйте атаковать E8.",
+      lesson: "Пешка закрыла одно направление, но не остальные. Вы разменяли свою пешку на последнего короля.",
+      miss: "Попасть в короля мало. После запуска в сторону E8 выберите «Размен» на клетке столкновения.",
+      phase: "launch", pieces: [white("C8"), black("E8"), pawn("A8", 1, 1)]
+    },
+    {
+      key: "side-on", title: "А если пешка повернулась?",
+      goal: "Та же позиция, но пешка смотрит на A7. Уберите её картой «Размен» на A8.",
+      hint: "Сравните стрелки у короля. Теперь можно запустить пешку с C8 на A8. После попадания нажмите «Размен».",
+      lesson: "Запуск в пешку разрешён, если она не летит навстречу. На A8 встретились пешки разных цветов, и Размен убрал обе.",
+      clashGoal: "Нажмите «Размен» на A8. Если вы попали в короля, отмените запуск.",
+      miss: "Цель здесь — пешка на A8. Выберите стрелку от C8 к A8 и разменяйте пешки.",
+      phase: "launch", pieces: [white("C8"), black("E8"), pawn("A8", 0, 1)],
+      check: s => s.active === 1 || s.phase === "end" ? !R.piece(s, 3) : null
+    },
+    {
+      key: "block-line", title: "Закройте ответный огонь",
+      goal: "Первый ход белых. Одним запуском перекройте чёрной ладье на C1 выстрел в сторону C10.",
+      hint: "Выберите короля C10 и стреляйте вдоль C к ладье. Пешка долетит только до C8, но закроет всю свободную линию.",
+      lesson: "Пешка на C8 смотрит на ладью. Даже с такого расстояния ладье нельзя стрелять навстречу, пока линия свободна. Цвет пешки не важен.",
+      miss: "Нужна пешка на линии C, направленная к C1. В первый ход белые запускают только одну пешку.",
+      phase: "launch", turn: 1,
+      pieces: [white("C10"), white("F10", "rook"), black("F1"), [1, "rook", "C1"]],
+      highlight: Array.from({ length: 8 }, (_, y) => [2, y]),
+      check: s => s.active === 1 ? at(s, 5, "C8") : null
+    },
+    {
+      key: "march", title: "Дорогу пешке",
+      goal: "Уведите короля с C5 на A5, чтобы пешка с C6 догнала чёрного короля на C4.",
+      hint: "Нажмите A5. Пешка с C6 полетит сама, как только фигуры закончат движение.",
+      lesson: "Сначала ходят фигуры. Затем «Марш» передвигает старые пешки на две клетки до новых запусков. На занятой клетке пешка останавливается.",
+      miss: "Освободите линию C, отойдя в сторону на A5.",
+      pieces: [white("C5"), black("C4"), pawn("C6", 0)],
+      check: s => s.phase === "launch" || s.phase === "clashes" ? at(s, 1, "A5") && at(s, 3, "C4") : null
+    },
+    {
+      key: "turn", title: "Поворот на 90°",
+      goal: "Поверните пешку на C8 так, чтобы её следующий «Марш» привёл на E8.",
+      hint: "Пешка смотрит на C7. Нажмите на неё и выберите «Вправо».",
+      lesson: "Манёвр меняет направление, а не позицию. Повернуть можно одну свободную пешку за ход.",
+      miss: "Поворот влево ведёт к A8. Попробуйте другое направление.",
+      phase: "pawns", enable: ["turn"], pieces: [white("A10"), black("H1"), pawn("C8", 0)],
+      check: s => s.turnedPawns.length ? R.piece(s, 3).dir === 1 : null
+    },
+    {
+      key: "split", title: "Освободите ладью",
+      goal: "Разделите белую пару на C5. Ладья должна оказаться на C6, пешка на C4.",
+      hint: "Нажмите «Разлёт · C5». Выберите строку с ладьёй на C6. Пешка сохранит направление к C3.",
+      lesson: "Разлёт разводит союзников в разные стороны. Пешке нельзя смотреть прямо на уцелевшую фигуру из своей пары.",
+      miss: "Посмотрите на обе клетки в строке. Ладье нужна C6.",
+      phase: "clashes", pieces: [white("F10"), white("C5", "rook"), black("F1"), pawn("C5", 0)],
+      check: s => s.active === 1 ? at(s, 2, "C6") && at(s, 4, "C4") : null
+    },
+    {
+      key: "blast", title: "Линия взрыва",
+      goal: "Взорвите одну тройку, чтобы уничтожить короля на C2 и сохранить своего на F8.",
+      hint: "Проведите через каждую тройку горизонталь и вертикаль. C5 достаёт C2, а F5 опасна для F8.",
+      lesson: "Три объекта на одной клетке дают «Взрыв». Он поражает весь ряд и столбец, включая своих. Каждая карта столкновения доступна раз за ход.",
+      miss: "Взрыв на F5 задевает своего короля. Выберите тройку на одной линии с чёрным.",
+      phase: "clashes", pieces: [white("F8"), black("C2"), pawn("C5", 0), pawn("C5", 2, 1),
+        pawn("C5", 1), pawn("F5", 2), pawn("F5", 0, 1), pawn("F5", 3, 1)]
+    },
+    {
+      key: "clone", title: "Второй король",
+      goal: "Доберитесь с C3 до чужого старта C1 и поставьте второго короля на B1.",
+      hint: "Нажмите C1. Выберите «Подкрепление», затем свободную клетку B1 рядом с королём.",
+      lesson: "Клон вступит в игру со следующего хода белых. Запас общий, поэтому клона короля больше не получит ни одна сторона. Теперь у белых два короля.",
+      miss: "Сначала займите C1, затем поставьте клона на B1 до завершения этапа.",
+      enable: ["clone"], pieces: [white("C3"), black("H8")],
+      check(s) {
+        if (s.phase === "reinforce" && !at(s, 1, "C1")) return false;
+        return s.phase === "launch" ? at(s, 1, "C1") && at(s, 3, "B1") : null;
+      }
+    },
+    {
+      key: "bridge", title: "Мост над пропастью",
+      goal: "Постройте мост под пешкой на B3. Эта карта есть в полном наборе.",
+      hint: "Нажмите «Мост», затем белую пешку над пропастью на B3.",
+      lesson: "Теперь на B3 может ступить фигура. У белых остался один участок земли. В наборе «Демо» мост отключён.",
+      miss: "Сыграйте «Мост» до завершения этапа пешек.",
+      phase: "pawns", enable: ["bridge"], pieces: [white("A5"), black("H1"), pawn("B3", 3)],
+      check: s => R.land(s, 1, 2) ? true : null
+    },
+    {
+      key: "collapse", title: "Какой край обрушить?",
+      goal: "Накопилось 30 запусков. Обрушьте край с чёрным королём и спасите белого.",
+      hint: "Ваш король на A8. Чёрный стоит на H3. Выберите вертикаль H.",
+      lesson: "Катаклизм обрушивает целую крайнюю вертикаль. Фигуры падают, а пешки продолжают полёт.",
+      miss: "Ваш король на вертикали A. Сохраните этот край.",
+      phase: "cataclysm", enable: ["cataclysm"], pieces: [white("A8"), black("H3"), pawn("H5", 0)]
+    },
+    {
+      key: "finish", title: "Победный ход",
+      goal: "Проведите весь ход за белых. Уничтожьте последнего короля соперника на F8.",
+      hint: "Пройдите королём на C10 и ладьёй на F10. Запустите обе пешки в сторону меньших номеров. Сыграйте «Размен» на F8.",
+      lesson: "Вы связали движение, запуски и размен в один ход. Теперь попробуйте три тактические задачи или вернитесь к партии.",
+      miss: "Подведите ладью на расстояние выстрела от F8. После обоих запусков завершите атаку Разменом.",
+      pieces: [white("C12"), white("F12", "rook"), black("F8")]
+    }
+  ];
+  const sections = [
+    { title: "Обучение", items: training },
+    { title: "Тактика", items: tactics }
+  ];
+  // Keep the original three indices for saved games and existing callers.
+  const list = [...tactics, ...training];
+  const section = index => index < tactics.length ? sections[1] : sections[0];
+
   function start(index) {
     const puzzle = list[index];
-    const s = R.create(["bridge", "clone", "turn", "cataclysm"], puzzle.field);
-    s.phase = index === 1 ? "launch" : "choose";
-    s.turn = 5;
+    const disabled = ["bridge", "clone", "turn", "cataclysm"].filter(id => !puzzle.enable?.includes(id));
+    const s = R.create(disabled, puzzle.field);
+    s.phase = puzzle.phase ?? "choose";
+    if (s.phase === "cataclysm") s.cataclysm.launches = R.launchLimit;
+    s.turn = puzzle.turn ?? 5;
     s.draft = 4;
     s.log = [puzzle.title + " · Ход белых."];
     for (const [owner, kind, square, dir] of puzzle.pieces) {
@@ -56,11 +180,13 @@ const ChessPuzzles = (() => {
   }
 
   function result(index, s) {
+    const checked = list[index].check?.(s);
+    if (checked != null) return checked;
     if (s.winner === 0) return true;
     if (s.phase === "end" || s.active === 1) return false;
     return null;
   }
 
-  return { list, start, reply, result };
+  return { list, sections, section, start, reply, result };
 })();
 if (typeof module !== "undefined") module.exports = ChessPuzzles;

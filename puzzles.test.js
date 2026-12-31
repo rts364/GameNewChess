@@ -59,3 +59,69 @@ test("Победа через разлёт и взрыв, размен прои�
   assert.equal(P.result(2, s), true);
   assert.equal(s.winner, 0);
 });
+
+const lessons = {
+  "head-on": [["launch", 1, 1], ["resolve", 4, 7]],
+  "side-on": [["launch", 1, 3], ["resolve", 0, 7]],
+  "block-line": [["launch", 1, 0]],
+  march: [["startAt", 0, 4]],
+  turn: [["maneuver", [3], 1]],
+  split: [["resolve", 2, 4, 2]],
+  blast: [["resolve", 2, 4]],
+  clone: [["startAt", 2, 0], ["clone", 1, 1, 0]],
+  bridge: [["build", 3]],
+  collapse: [["cataclysm", 7]],
+  finish: [["startAt", 2, 9], ["moveTo", 2, 5, 9], ["launch", 1, 0], ["launch", 2, 0], ["resolve", 5, 7]]
+};
+for (const item of P.sections[0].items) {
+  test("Обучение · " + item.title, () => {
+    const index = P.list.indexOf(item);
+    const s = P.start(index);
+    for (const [command, ...args] of lessons[item.key]) {
+      assert.equal(P.result(index, s), null);
+      assert.ok(R[command](s, ...args), command);
+    }
+    assert.equal(P.result(index, s), true);
+  });
+}
+
+const lessonIndex = key => P.list.findIndex(p => p.key === key);
+
+test("Встречный запуск закрыт, при повороте той же пешки запуск разрешён", () => {
+  const s = P.start(lessonIndex("head-on"));
+  const before = structuredClone(s);
+  assert.equal(R.launch(s, 1, 3), false);
+  assert.deepEqual(s, before);
+  R.piece(s, 3).dir = 0;
+  assert.ok(R.launch(s, 1, 3));
+  const index = lessonIndex("side-on");
+  const wrong = P.start(index);
+  assert.ok(R.launch(wrong, 1, 1));
+  assert.ok(R.resolve(wrong, 4, 7));
+  assert.equal(wrong.winner, 0);
+  assert.equal(P.result(index, wrong), false);
+});
+
+test("Первый запуск закрывает ответ ладьи на дальнем конце линии", () => {
+  const s = P.start(lessonIndex("block-line"));
+  assert.ok(R.launch(s, 1, 0));
+  assert.equal(s.active, 1);
+  s.phase = "launch";
+  assert.deepEqual(R.launchOptions(s, 4), [0, 1, 3]);
+});
+
+test("Пропуск и ошибочное действие не засчитываются", () => {
+  const misses = {
+    "head-on": ["launch", 1, 0], "side-on": ["launch", 1, 0], "block-line": ["launch", 2, 0],
+    march: ["startAt", 4, 4], turn: ["maneuver", [3], -1], split: ["resolve", 2, 4, 1],
+    blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
+  };
+  for (const [key, [command, ...args]] of Object.entries(misses)) {
+    const index = lessonIndex(key);
+    const s = P.start(index);
+    assert.ok(R[command](s, ...args), key);
+    assert.equal(P.result(index, s), false, key);
+  }
+  assert.equal(new Set(P.list.map(item => item.key)).size, P.list.length);
+  assert.deepEqual(P.sections[1].items.map(item => item.key), ["0", "1", "blast27"]);
+});
