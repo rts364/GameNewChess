@@ -68,7 +68,7 @@
     message = "";
   }
 
-  const puzzleKey = i => "chess.puzzle." + (i === 2 ? "blast27" : i);
+  const puzzleKey = i => "chess.puzzle." + ChessPuzzles.list[i].key;
   let puzzle = null, savedGame = null, hintOpen = false;
   const solved = new Set();
   for (const [i] of ChessPuzzles.list.entries()) {
@@ -77,21 +77,44 @@
 
   function puzzleMenu() {
     const box = $("dialog-content");
-    box.innerHTML = `<h2>Задачи</h2><p>Вы играете за белых. Решено ${solved.size} из ${ChessPuzzles.list.length}.</p>
-      <div class="puzzle-list">${ChessPuzzles.list.map((item, i) =>
-        `<button class="choice" data-puzzle="${i}"><b>${i + 1}. ${item.title}${solved.has(i) ? " ✓" : ""}</b><small>${item.goal}</small></button>`).join("")}
-        <button class="outline" id="resume">Вернуться к партии</button></div>`;
-    for (const button of box.querySelectorAll("[data-puzzle]")) {
-      button.onclick = () => startPuzzle(Number(button.dataset.puzzle));
+    const { list, sections, section } = ChessPuzzles;
+    const complete = item => solved.has(list.indexOf(item));
+    const initial = puzzle === null ? sections.find(group => !group.items.every(complete)) ?? sections[0] : section(puzzle);
+    box.innerHTML = `<h2>Задачи</h2>
+      <p>Вы играете за белых. Решено ${solved.size} из ${list.length}.</p>
+      <div class="puzzle-tabs" role="group" aria-label="Раздел задач">${sections.map(group =>
+        `<button aria-controls="puzzle-list">${group.title} <span>${group.items.filter(complete).length}/${group.items.length}</span></button>`).join("")}</div>
+      <div class="puzzle-list" id="puzzle-list"></div>
+      <button class="outline" id="resume">Вернуться к партии</button>`;
+    const tabs = [...box.querySelectorAll(".puzzle-tabs button")];
+    const rows = $("puzzle-list");
+    function show(group) {
+      tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", sections[i] === group));
+      const next = group.items.find(item => !complete(item));
+      rows.innerHTML = group.items.map((item, i) => `
+        <button class="choice" data-puzzle="${list.indexOf(item)}" ${item === next ? 'aria-current="step"' : ""}>
+          <span class="puzzle-number">${i + 1}</span>
+          <span><b>${item.title}${complete(item) ? " ✓" : ""}</b><small>${item.goal}</small></span>
+        </button>`).join("");
+      const current = rows.querySelector("[aria-current]");
+      rows.scrollTop = current ? current.offsetTop : 0;
     }
-    $("resume").onclick = () => {
-      dialog.close();
-      if (!savedGame) return;
-      ({ state, undo } = savedGame);
-      savedGame = puzzle = null;
-      refreshMode();
+    tabs.forEach((tab, i) => tab.onclick = () => show(sections[i]));
+    rows.onclick = event => {
+      const row = event.target.closest("[data-puzzle]");
+      if (row) startPuzzle(Number(row.dataset.puzzle));
     };
+    $("resume").onclick = resumeGame;
     dialog.showModal();
+    show(initial);
+  }
+
+  function resumeGame() {
+    if (dialog.open) dialog.close();
+    if (!savedGame) return;
+    ({ state, undo } = savedGame);
+    savedGame = puzzle = null;
+    refreshMode();
   }
 
   function refreshMode() {
@@ -112,24 +135,31 @@
   }
 
   function puzzlePanel(outcome) {
-    const item = ChessPuzzles.list[puzzle];
+    const { list, section, sections } = ChessPuzzles;
+    const item = list[puzzle];
     if (outcome === null) {
       const current = panel();
       const reply = puzzle === 1 && state.turn === 7 ? "<p>Чёрные ушли на B2 и запустили пешку на D2. Ваш второй ход.</p>" : "";
-      current.note = `<div class="puzzle-note"><p>${item.goal}</p>${reply}
+      const goal = state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal;
+      current.note = `<div class="puzzle-note"><p>${goal}</p>${reply}
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${item.hint}</details>
         ${choice("Начать заново", () => startPuzzle(puzzle))}</div>`;
       return current;
     }
-    const last = puzzle === ChessPuzzles.list.length - 1;
+    const group = section(puzzle);
+    const following = group.items[group.items.indexOf(item) + 1];
+    let next;
+    if (!outcome) next = primary("Повторить", () => startPuzzle(puzzle));
+    else if (following) next = primary("Следующая задача", () => startPuzzle(list.indexOf(following)));
+    else if (group === sections[0]) next = primary("Перейти к тактике", () => startPuzzle(0));
+    else next = primary("Вернуться к партии", resumeGame);
     return {
       title: outcome ? "Задача решена" : "Попробуйте ещё раз",
-      hint: outcome ? item.lesson : state.winner === 1
+      hint: outcome ? item.lesson : item.miss || (state.winner === 1
         ? (puzzle === 1 ? "С B3 чёрные достали вашего короля на B5. Перекройте им путь." : "Ваш король погиб при столкновении.")
-        : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие.",
-      actions: choice("К списку задач", puzzleMenu),
-      next: !outcome ? primary("Повторить", () => startPuzzle(puzzle))
-        : last ? primary("Полная партия", setup) : primary("Следующая задача", () => startPuzzle(puzzle + 1))
+        : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие."),
+      actions: choice("К списку задач", puzzleMenu) + (!outcome && undo.length ? choice("Шаг назад", stepBack) : ""),
+      next
     };
   }
 
@@ -470,11 +500,13 @@
     }).join("") + (R.enabled(s, "clone") ? chessReserve(s) : "");
     bindings = new Map();
     if (puzzle !== null) {
-      $("goal").textContent = ChessPuzzles.list[puzzle].title;
-      $("turn").textContent = `Задача ${puzzle + 1} из ${ChessPuzzles.list.length} · ${R.fields[s.field].name}`;
+      const item = ChessPuzzles.list[puzzle];
+      const group = ChessPuzzles.section(puzzle);
+      $("goal").textContent = item.title;
+      $("turn").textContent = `${group.title} · ${group.items.indexOf(item) + 1} из ${group.items.length} · ${R.fields[s.field].name}`;
       if (outcome !== null) {
         badge.dataset.side = "end";
-        badge.textContent = outcome ? "Решено" : "Ход окончен";
+        badge.textContent = outcome ? "Решено" : "Ещё раз";
       }
     }
     const current = puzzle === null ? panel() : puzzlePanel(outcome);
@@ -500,11 +532,14 @@
   }
 
   function renderBoard() {
+    $("launch-explanation").hidden = true;
     const s = state;
-    if ((opponent && s.active) || (puzzle !== null && ChessPuzzles.result(puzzle, s) !== null)) {
+    const outcome = puzzle === null ? null : ChessPuzzles.result(puzzle, s);
+    if ((opponent && s.active) || outcome !== null) {
       for (const button of forecastButtons) button.disabled = true;
       $("forecast-status").hidden = true;
-      drawBoard(s, { targets: [], danger: [], marked: [] });
+      const marked = outcome ? ChessPuzzles.list[puzzle].highlight ?? [] : [];
+      drawBoard(s, { targets: [], danger: [], marked });
       return;
     }
     const status = $("forecast-status");
@@ -529,7 +564,13 @@
     const currentPiece = R.piece(s, selected);
     const markedPawn = R.piece(s, maneuverId);
     drawBoard(s, { split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
-      launch: launchOptions.length ? { piece: currentPiece, options: launchOptions } : null,
+      launch: launchOptions.length ? {
+        piece: currentPiece, options: launchOptions,
+        explain: ChessPuzzles.list[puzzle]?.blocked ? () => {
+          $("launch-explanation").textContent = ChessPuzzles.list[puzzle].blocked;
+          $("launch-explanation").hidden = false;
+        } : null
+      } : null,
       maneuver: mode === "maneuver" ? {
         pieces: R.maneuverTargets(s), directions: R.maneuverDirections(s),
         turn: (id, dir) => commit(R.maneuver, [id], dir)

@@ -499,26 +499,27 @@ function createChessBoard(canvas, onCell, onLaunch) {
       return;
     }
     if (!view.launch) return;
-    const { piece, options } = view.launch;
+    const { piece, options, explain } = view.launch;
     const center = project(piece.x + .5, piece.y + .5);
-    for (const dir of options) {
+    for (const dir of explain ? [0, 1, 2, 3] : options) {
+      const blocked = !options.includes(dir);
       const [dx, dy] = R.directions[dir];
       const along = project(piece.x + .5 + dx, piece.y + .5 + dy);
       const angle = Math.atan2(along[1] - center[1], along[0] - center[0]);
       const radius = Math.max(34, layout.unit * .69);
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "launch-arrow";
-      button.title = `Запустить пешку · ${launchLabels[dir]}`;
+      button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
+      button.title = blocked ? "Почему нельзя запустить пешку?" : `Запустить пешку · ${launchLabels[dir]}`;
       button.setAttribute("aria-label", button.title);
       button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;
       button.style.top = `${clamp(center[1] + Math.sin(angle) * radius, 21, layout.h - 21)}px`;
       button.style.setProperty("--angle", `${angle + Math.PI / 2}rad`);
       const icon = document.createElement("span");
-      icon.textContent = "↑";
+      icon.textContent = blocked ? "×" : "↑";
       icon.setAttribute("aria-hidden", "true");
       button.append(icon);
-      button.addEventListener("click", () => onLaunch(piece.id, dir));
+      button.addEventListener("click", blocked ? explain : () => onLaunch(piece.id, dir));
       arrowLayer.append(button);
     }
   }
@@ -589,6 +590,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (dir >= 0 && view.launch) {
       const boardDirection = (dir - rotation + 4) % 4;
       if (view.launch.options.includes(boardDirection)) onLaunch(view.launch.piece.id, boardDirection);
+      else view.launch.explain?.();
       return;
     }
     keyboard ||= [boardWidth / 2 - 1, boardHeight / 2 - 1];
