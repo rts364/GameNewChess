@@ -474,9 +474,27 @@ function createChessBoard(canvas, onCell, onLaunch) {
   }
 
   function renderBoardArrows() {
-    arrowLayer.hidden = !view.launch && !view.maneuver;
+    arrowLayer.hidden = !view.launch && !view.maneuver && !view.limited;
     arrowLayer.replaceChildren();
     if (!layout) return;
+    if (view.limited) {
+      // Decorative arrows must leave the pawn controls and board hit areas free.
+      const piece = view.limited;
+      const [x, y] = project(piece.x + .5, piece.y + .5);
+      const size = clamp(layout.rowHeight * .62, 16, 30);
+      for (const [dx, dy] of R.directions) {
+        const arrow = document.createElement("span");
+        arrow.className = "launch-arrow blocked opening-limit";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.dataset.square = R.coordinate(piece.x, piece.y);
+        arrow.style.left = (x + dx * layout.unit * .54) + "px";
+        const offset = dy < 0 ? -layout.unit * .72 - size / 2 : dy * layout.rowHeight * .62;
+        arrow.style.top = clamp(y + offset, size / 2, layout.h - size / 2) + "px";
+        arrow.style.setProperty("--size", size + "px");
+        arrow.style.setProperty("--angle", Math.atan2(dx, -dy) + "rad");
+        arrowLayer.append(arrow);
+      }
+    }
     if (view.maneuver) {
       const { pieces, directions, turn } = view.maneuver;
       const size = Math.min(26, layout.unit * .32, layout.rowHeight * .78);

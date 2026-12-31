@@ -30,6 +30,8 @@
     }
   });
   let undo = [];
+  // An immediate handoff clears launchDone. Keep the shot with its undo entry.
+  const openingShots = new WeakMap();
   let bindings = new Map();
   let selected, draftKind, mode, clash, maneuverId, message;
 
@@ -170,7 +172,10 @@
     const snapshot = structuredClone(state);
     if (!action(state, ...args)) return fail("Это действие сейчас недоступно.");
     if (opponent) opponent.record([Object.keys(R).find(name => R[name] === action), ...args]);
-    else undo.push(snapshot);
+    else {
+      undo.push(snapshot);
+      if (action === R.launch && R.singleLaunch(snapshot)) openingShots.set(snapshot, args[0]);
+    }
     if (puzzle !== null && state.active === 1) {
       ChessPuzzles.list[puzzle].reply?.(state);
       hintOpen = false;
@@ -562,14 +567,22 @@
   }
 
   function renderBoard() {
-    $("launch-explanation").hidden = true;
+    const note = $("launch-explanation");
+    note.hidden = true;
     const s = state;
+    const shot = R.singleLaunch(s) ? s.launchDone[0] : openingShots.get(undo.at(-1));
+    const limited = !forecastTurns && shot != null && R.figures(s, 0).find(p => p.id !== shot && p.original);
+    if (limited) {
+      note.classList.remove("above");
+      note.textContent = "Для баланса в первый ход белые запускают только одну пешку.";
+      note.hidden = false;
+    }
     const outcome = puzzle === null ? null : ChessPuzzles.result(puzzle, s);
     if ((opponent && s.active) || outcome !== null) {
       for (const button of forecastButtons) button.disabled = true;
       $("forecast-status").hidden = true;
       const marked = outcome ? ChessPuzzles.list[puzzle].highlight?.(s) ?? [] : [];
-      drawBoard(s, { targets: [], danger: [], marked });
+      drawBoard(s, { targets: [], danger: [], marked, limited });
       return;
     }
     const status = $("forecast-status");
@@ -593,7 +606,7 @@
     const launchOptions = mode !== "clone" ? R.launchOptions(s, selected) : [];
     const currentPiece = R.piece(s, selected);
     const markedPawn = R.piece(s, maneuverId);
-    drawBoard(s, { split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
+    drawBoard(s, { limited, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? {
         piece: currentPiece, options: launchOptions,
         explain: dir => explainLaunch(s, currentPiece, dir)

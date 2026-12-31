@@ -241,6 +241,16 @@ dialog:has(.field-list) h2 { margin: 0 0 12px; }
 .launch-arrow.blocked { color: #ffb59d; border-color: #ff9a80; background: #512e30; }
 .launch-arrow.blocked span { transform: none; }
 .launch-arrow.blocked:is(:hover, :focus-visible) { background: #ffb59d; color: #381e24; }
+.launch-arrow.opening-limit {
+  pointer-events: none; width: var(--size); height: var(--size);
+  transform: translate(-50%, -50%) rotate(var(--angle));
+  color: #ff7777; border: 1px solid #ff6565; background: #441921;
+}
+.opening-limit::before {
+  content: ""; width: 66%; height: 74%; background: currentColor;
+  clip-path: polygon(50% 0, 100% 47%, 65% 47%, 65% 100%, 35% 100%, 35% 47%, 0 47%);
+}
+.arena:has(.opening-limit) #launch-explanation { bottom: 1px; padding-block: 3px; line-height: 1.15; }
 #launch-explanation {
   position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); pointer-events: none;
   padding: 9px 12px; width: min(94%, 490px); background: #151f2bf7; color: #ffe4cf;
