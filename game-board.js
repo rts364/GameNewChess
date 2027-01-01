@@ -387,6 +387,19 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const collisions = state.phase === "clashes" && !view.forecast ? R.playableClashes(state) : [];
     for (const item of collisions) tint(item.x, item.y, "#ff795f85", "#ff957d", 2.5);
     const cursor = hover || keyboard;
+    if (!view.split && collisions.length && view.targets?.length) {
+      const blasts = collisions.filter(c => c.type === "blast" && (view.blastPreview
+        ? view.blastPreview === "all" || view.blastPreview === R.coordinate(c.x, c.y)
+        : cursor?.[0] === c.x && cursor[1] === c.y));
+      if (blasts.length) {
+        for (let y = 0; y < boardHeight; y++) {
+          for (let x = 0; x < boardWidth; x++) {
+            if (blasts.some(c => c.x === x || c.y === y)) tint(x, y, "#ff532b73", "#ffae6a", 1.8);
+          }
+        }
+        for (const { x, y } of blasts) tint(x, y, "#ff411999", "#ffe29a", 3);
+      }
+    }
     for (const x of R.cataclysmTargets(state)) {
       const focused = cursor?.[0] === x;
       for (let y = 0; y < boardHeight; y++) {

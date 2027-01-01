@@ -212,6 +212,22 @@ def check(browser, url, width, height, touch):
         page.goto(url + "?puzzle=" + key)
         expect(find("#goal")).to_have_text(title)
         expect(find(".puzzle-note details[open]")).to_have_count(0)
+    if not touch:
+        page.goto(url + "?puzzle=blast")
+        def frame():
+            return board.evaluate("canvas => canvas.toDataURL()")
+        find("#goal").hover()
+        before = frame()
+        find('[data-blast="C5"]').hover()
+        first = frame()
+        assert first != before
+        find('[data-blast="F5"]').hover()
+        assert frame() not in (before, first)
+        find("#goal").hover()
+        assert frame() == before
+        expect(find("#undo")).to_be_disabled()
+        press('[data-blast="C5"]')
+        expect(find("#active-side")).to_have_text("Решено")
     page.goto(url + "?puzzle=double-bottom")
     expect(find("#goal")).to_have_text("Двойное дно")
     expect(find(".puzzle-note")).to_contain_text("D2 направлена к C2")

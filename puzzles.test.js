@@ -121,6 +121,44 @@ test("Стандартный ход завершается после двух �
   play(P.start(index), 0);
 });
 
+test("Марш засчитывает любой доступный ход короля", () => {
+  const i = lessonIndex("march");
+  const routes = R.openingRoutes(P.start(i));
+  assert.ok(routes.size);
+  for (const choices of routes.values()) {
+    const s = P.start(i);
+    assert.ok(R.startAt(s, ...choices.values().next().value.at(-1)));
+    assert.equal(P.result(i, s), true);
+  }
+});
+
+test("Пешку можно повернуть в обе стороны", () => {
+  const i = lessonIndex("turn");
+  for (const dir of [-1, 1]) {
+    const s = P.start(i);
+    assert.ok(R.maneuver(s, [3], dir));
+    assert.equal(P.result(i, s), true);
+  }
+});
+
+test("Подкрепление засчитывается на любой соседней клетке, пропуск не засчитывается", () => {
+  const i = lessonIndex("clone");
+  for (const x of [1, 2]) {
+    const s = P.start(i);
+    assert.ok(R.startAt(s, x, 0));
+    assert.equal(P.result(i, s), null);
+    const targets = R.cloneTargets(s, 1);
+    assert.ok(targets.length);
+    for (const cell of targets) {
+      const t = structuredClone(s);
+      assert.ok(R.clone(t, 1, ...cell));
+      assert.equal(P.result(i, t), true);
+    }
+    assert.ok(R.endTurn(s));
+    assert.equal(P.result(i, s), false);
+  }
+});
+
 test("Встречный запуск закрыт, при повороте той же пешки запуск разрешён", () => {
   const s = P.start(lessonIndex("head-on"));
   const before = structuredClone(s);
@@ -147,7 +185,7 @@ test("Первый запуск закрывает ответ ладьи на д
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
     "head-on": ["launch", 1, 0], "side-on": ["launch", 1, 0], "block-line": ["launch", 2, 0],
-    march: ["startAt", 4, 4], turn: ["maneuver", [3], -1], split: ["resolve", 2, 4, 1],
+    turn: ["endPawns"], split: ["resolve", 2, 4, 1],
     blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
   };
   for (const [key, [command, ...args]] of Object.entries(misses)) {
