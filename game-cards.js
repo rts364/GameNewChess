@@ -57,16 +57,20 @@ const ChessCards = (() => {
     return { title, rule };
   }
 
-  function mount(container, s) {
+  function mount(container, s, detailId = "rule-detail") {
     container.innerHTML = rows.map(([name, group]) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
-        ${group.map(([id, title, caption]) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
+        ${group.map(([id, title, caption]) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="${detailId}">
           <strong>${title}</strong>${cardArt(id)}
           <small>${caption}</small></button>`).join("")}</div></section>`).join("")
-      + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
+      + `<div class="card-details" id="${detailId}" role="tooltip" hidden></div>`;
     const details = container.querySelector(".card-details");
     let pinned = null;
     function show(button) {
-      for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
+      for (const card of container.querySelectorAll(".rule-card")) {
+        card.setAttribute("aria-expanded", String(card === button));
+        if (card === button) card.setAttribute("aria-describedby", detailId);
+        else card.removeAttribute("aria-describedby");
+      }
       details.hidden = !button;
       if (!button) return;
       const { title, rule } = description(button.dataset.id, s);
@@ -78,8 +82,11 @@ const ChessCards = (() => {
       details.replaceChildren(heading, lead, rule.slice(end));
       const box = container.getBoundingClientRect();
       const bounds = button.getBoundingClientRect();
-      const top = bounds.top - box.top - details.offsetHeight - 6;
-      details.style.top = (bounds.top - details.offsetHeight > 8 ? top : bounds.bottom - box.top + 6) + "px";
+      const dialog = container.closest("dialog")?.getBoundingClientRect();
+      const above = bounds.top - details.offsetHeight - 6;
+      const below = bounds.bottom + 6;
+      const top = above >= (dialog?.top ?? 0) + 2 ? above : below;
+      details.style.top = (top - box.top) + "px";
     }
     for (const button of container.querySelectorAll(".rule-card")) {
       button.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") show(button); });
@@ -87,7 +94,13 @@ const ChessCards = (() => {
       button.addEventListener("focus", () => show(button));
       button.addEventListener("blur", () => { pinned = null; show(null); });
       button.addEventListener("click", () => { pinned = pinned === button ? null : button; show(pinned); });
-      button.addEventListener("keydown", event => { if (event.key === "Escape") { pinned = null; show(null); } });
+      button.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !details.hidden) {
+          event.preventDefault();
+          pinned = null;
+          show(null);
+        }
+      });
     }
   }
 
@@ -145,5 +158,5 @@ const ChessCards = (() => {
       button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
-  return { description, render, rows, availableCards, required, cardArt };
+  return { description, mount, render, rows, availableCards, required, cardArt };
 })();
