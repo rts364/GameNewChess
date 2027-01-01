@@ -51,9 +51,9 @@ function setupAtlas(controls, resumeGame, closeForecast) {
     const ids = phase < 0 ? [] : selectedCard ? [selectedCard] : [...ChessCards.availableCards(s)];
     currentCards.hidden = !ids.length;
     currentCards.innerHTML = ids.map(id => {
-      const { title, lead, rest } = ChessCards.description(id, s);
+      const { title, html } = ChessCards.description(id, s);
       return `<article class="current-card${ChessCards.required.has(id) ? " mandatory" : ""}" data-id="${id}">
-        <strong>${title}</strong>${ChessCards.cardArt(id)}<p><b>${lead}</b>${rest}</p></article>`;
+        <strong>${title}</strong>${ChessCards.cardArt(id)}<div class="card-rule">${html}</div></article>`;
     }).join("");
     $("steps").hidden = phase < 0;
     Array.from($("steps").children).forEach((el,i) => {

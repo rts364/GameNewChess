@@ -21,13 +21,13 @@ const ChessCards = (() => {
   const artwork = ["march", "bridge", "turn", "split", "blast", "resonance", "move", "launch", "clone"];
   const rows = [
     ["Фигуры", [
-      ["move", "Движение", "2 или 3 шага", "Выберите 2 или 3 шага для всех свободных фигур. Сначала короли, затем ладьи. Повороты разрешены, возврат запрещён. Столкновение останавливает фигуру. В пропасть — только вынужденно."],
+      ["move", "Движение", "2 или 3 шага", "Выберите 2 или 3 шага для всех свободных фигур. Сначала короли, затем ладьи. Столкновение останавливает фигуру. В пропасть — только вынужденно."],
       ["cataclysm", "Катаклизм", "30 запусков", "При 30 и более запусках обрушьте крайнюю вертикаль. Пешки останутся. За каждую погибшую фигуру счётчик делится пополам с округлением вниз."],
       ["clone", "Подкрепление", "На двоих", "На двоих по одному клону короля и ладьи. Исходная фигура завершила движение на старте соперника? Поставьте клона на свободную соседнюю клетку. Он действует со следующего вашего хода."]
     ]],
     ["Пешки", [
-      ["march", "Марш", "До 2 клеток", "Ваши свободные пешки летят до 2 клеток. При встрече со своей фигурой оба участника замирают. Фигура пропускает запуск."],
-      ["launch", "Запуск", "До 2 клеток", "Пешка летит до 2 клеток. При столкновении полёт прерывается. Сначала стреляют короли, затем ладьи. Каждая доступная фигура запускает одну пешку. Встречный запуск по свободной линии запрещён."],
+      ["march", "Марш", "До 2 клеток", "Ваши свободные пешки летят до 2 клеток. Если пешка встретит свою фигуру, эта фигура пропустит запуск."],
+      ["launch", "Запуск", "До 2 клеток", "Пешка летит до 2 клеток. Каждая доступная фигура запускает одну пешку. Встречный запуск запрещён."],
       ["bridge", "Мост", "Земля под пешкой", "Превратите пропасть под своей пешкой в землю. Нельзя замыкать квадрат земли 2×2 даже на стыке тайлов."],
       ["turn", "Манёвр", "1 пешка за ход", "Раз за ход поверните свою свободную пешку на 90° влево или вправо. Можно даже навстречу другой пешке."]
     ]],
@@ -54,8 +54,9 @@ const ChessCards = (() => {
       blast: "В центре и на всей горизонтали и вертикали погибают и фигуры, и пешки."
     };
     const rule = s.freeClashes ? current : classic[id] || current;
-    const end = rule.indexOf(".") + 1 || rule.length;
-    return { title, lead: rule.slice(0, end), rest: rule.slice(end) };
+    const [lead, ...points] = rule.split(/(?<=\.) /);
+    const list = points.length ? `<ul>${points.map(point => `<li>${point}</li>`).join("")}</ul>` : "";
+    return { title, html: `<b>${lead}</b>${list}` };
   }
 
   function mount(container, s, detailId = "rule-detail") {
@@ -74,13 +75,9 @@ const ChessCards = (() => {
       }
       details.hidden = !button;
       if (!button) return;
-      const { title, lead, rest } = description(button.dataset.id, s);
-      const heading = document.createElement("strong");
-      heading.textContent = title;
-      const emphasis = document.createElement("b");
-      emphasis.textContent = lead;
+      const { title, html } = description(button.dataset.id, s);
       details.dataset.id = button.dataset.id;
-      details.replaceChildren(heading, emphasis, rest);
+      details.innerHTML = `<strong>${title}</strong>${html}`;
       const box = container.getBoundingClientRect();
       const bounds = button.getBoundingClientRect();
       const dialog = container.closest("dialog")?.getBoundingClientRect();
