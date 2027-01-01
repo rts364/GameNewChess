@@ -276,3 +276,53 @@ button:focus-visible {outline-color:var(--accent)}
 dialog button:focus-visible {outline-color:#ffcf80}
 
 #controls .cue {color:var(--accent)}
+
+/* First lesson */
+#turn-intro {
+  width:540px;max-height:95dvh;padding:clamp(12px,3vw,24px);
+  background:var(--sheet);color:var(--ink);border-color:var(--stroke);
+  --red:#863f33;--blue:#335566
+}
+#turn-intro .quiet {float:right;font-size:26px;line-height:1;color:var(--sub)}
+#turn-intro .eyebrow {color:var(--accent);letter-spacing:.07em}
+#intro-title {outline:none}
+#turn-intro p,#intro-steps {color:var(--ink);line-height:1.35;font-size:clamp(14px,3.8vw,16px)}
+#intro-cards {display:grid;gap:10px;margin:16px 0}
+#intro-cards > div {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.intro-card {
+  position:relative;display:grid;border-radius:5px;overflow:hidden;
+  box-shadow:0 2px 4px #07111b44;color:white;background:var(--blue)
+}
+.intro-card.mandatory {background:var(--red)}
+.intro-card strong {font-size:clamp(11px,3.2vw,15px);letter-spacing:-.03em;padding:4px 0;text-align:center}
+.intro-card .card-art {max-width:none;aspect-ratio:2.2;max-height:10dvh}
+.intro-card .step-number {display:none}
+.basics .intro-card:not(.basic) {opacity:.36;filter:grayscale(1)}
+.basics .intro-card.basic {box-shadow:0 0 0 3px #eb972b}
+.basics .intro-card .step-number {
+  display:grid;place-items:center;position:absolute;bottom:4px;left:4px;
+  background:#ffcf68;color:#31220e;border-radius:50%;width:24px;height:24px;font-weight:700
+}
+#intro-colors b {color:white;background:var(--red);padding:1px 5px;border-radius:3px}
+#intro-colors p + p b {background:var(--blue)}
+#intro-steps {padding-left:22px;margin:0}
+#intro-steps li::marker {color:var(--accent);font-weight:bold}
+.intro-actions {display:flex;gap:10px;margin-top:16px}
+.intro-actions button {min-height:44px;margin:0}
+#turn-intro .primary {background:var(--accent);color:white;border:none}
+#turn-intro button:hover {background:var(--ink);color:white}
+#turn-intro button:focus-visible {outline-color:var(--accent)}
+@media(max-width:380px) {
+  #intro-cards > div {gap:6px}
+  .intro-card strong {font-size:10px}
+  #turn-intro .eyebrow {font-size:10px}
+}
+
+@media(max-height:650px) and (min-width:540px) {
+  #turn-intro {padding:10px 18px}
+  #turn-intro p,#intro-steps {font-size:14px;line-height:1.25}
+  #intro-cards {gap:7px;margin:9px 0}
+  .intro-card strong {padding:2px 0;font-size:13px}
+  .intro-card .card-art {max-height:8dvh}
+  .intro-actions {margin-top:10px}
+}

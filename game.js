@@ -123,7 +123,34 @@
     render();
   }
 
-  function startPuzzle(index) {
+  function showTurnIntro() {
+    const intro = $("turn-intro");
+    const basic = ["move", "march", "launch"];
+    $("intro-cards").innerHTML = ChessCards.rows.map(([name, group]) =>
+      `<div role="group" aria-label="${name}">${group.map(([id, title]) => {
+        const step = basic.indexOf(id) + 1;
+        return `<div class="intro-card ${ChessCards.required.has(id) ? "mandatory" : "optional"}${step ? " basic" : ""}" data-id="${id}">
+          <strong>${title}</strong>${ChessCards.cardArt(id)}
+          ${step ? `<span class="step-number" aria-hidden="true">${step}</span>` : ""}
+        </div>`;
+      }).join("")}</div>`).join("");
+
+    function showBasics(active) {
+      intro.classList.toggle("basics", active);
+      $("intro-title").textContent = active ? "Основа хода" : "Карты действий";
+      $("intro-overview").hidden = $("intro-colors").hidden = active;
+      $("intro-basics").hidden = $("intro-steps").hidden = $("intro-back").hidden = !active;
+      $("intro-next").textContent = active ? "Начать урок" : "Основа хода →";
+      intro.scrollTop = 0;
+      if (intro.open) $("intro-title").focus({ preventScroll: true });
+    }
+    $("intro-next").onclick = () => intro.classList.contains("basics") ? intro.close() : showBasics(true);
+    $("intro-back").onclick = () => showBasics(false);
+    showBasics(false);
+    intro.showModal();
+  }
+
+  function startPuzzle(index, introduce = true) {
     if (dialog.open) dialog.close();
     savedGame ??= { state, undo };
     puzzle = index;
@@ -132,6 +159,7 @@
     undo = [];
     refreshMode();
     window.scrollTo(0, 0);
+    if (introduce && ChessPuzzles.list[index].key === "standard-turn") showTurnIntro();
   }
 
   // Static game copy only. Keep puzzle data and accessible text free of markup.
@@ -149,13 +177,13 @@
       const goal = second || item.goal;
       current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${item.classic ? "Правила 0.29 · Разлёт только в противоположные стороны. " : ""}${emphasize(goal)}</p>
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${emphasize(second ? item.secondHint : item.hint)}</details>
-        ${choice("Начать заново", () => startPuzzle(puzzle))}</div><span class="puzzle-label current-action">Сейчас</span>`;
+        ${choice("Начать заново", () => startPuzzle(puzzle, false))}</div><span class="puzzle-label current-action">Сейчас</span>`;
       return current;
     }
     const group = section(puzzle);
     const following = group.items[group.items.indexOf(item) + 1];
     let next;
-    if (!outcome) next = primary("Повторить", () => startPuzzle(puzzle));
+    if (!outcome) next = primary("Повторить", () => startPuzzle(puzzle, false));
     else if (following) next = primary("Следующая задача", () => startPuzzle(list.indexOf(following)));
     else if (group === sections[0]) next = primary("Перейти к тактике", () => startPuzzle(0));
     else next = primary("Вернуться к партии", resumeGame);

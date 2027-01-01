@@ -23,7 +23,7 @@ const ChessCards = (() => {
     ["Фигуры", [
       ["move", "Движение", "2 или 3 шага", "Выберите 2 или 3 шага для всех свободных фигур. Сначала короли, затем ладьи. Повороты разрешены, возврат запрещён. Столкновение останавливает фигуру. В пропасть — только вынужденно."],
       ["cataclysm", "Катаклизм", "30 запусков", "При 30 и более запусках обрушьте крайнюю вертикаль. Пешки останутся. За каждую погибшую фигуру счётчик делится пополам с округлением вниз."],
-      ["clone", "Подкрепление", "На двоих", "На двоих по одному клону короля и ладьи. Исходная фигура завершила движение на старте соперника? Поставьте клона на свободную землю рядом по стороне. Он действует со следующего вашего хода."]
+      ["clone", "Подкрепление", "На двоих", "На двоих по одному клону короля и ладьи. Исходная фигура завершила движение на старте соперника? Поставьте клона на свободную соседнюю клетку. Он действует со следующего вашего хода."]
     ]],
     ["Пешки", [
       ["march", "Марш", "До 2 клеток", "Ваши свободные пешки летят до 2 клеток. При встрече со своей фигурой оба участника замирают. Фигура пропускает запуск."],
@@ -32,7 +32,7 @@ const ChessCards = (() => {
       ["turn", "Манёвр", "1 пешка за ход", "Раз за ход поверните свою свободную пешку на 90° влево или вправо. Можно даже навстречу другой пешке."]
     ]],
     ["Столкновения", [
-      ["split", "Разлёт", "Один цвет", "Раз за ход разведите пару одного цвета на любые две разные клетки из четырёх соседних по стороне. Можно разделить чужую пару или вытолкнуть за край. Направления пешек сохраняются."],
+      ["split", "Разлёт", "Один цвет", "Раз за ход разведите пару одного цвета на любые две разные клетки из четырёх соседних. Можно разделить чужую пару или вытолкнуть за край. Направления пешек сохраняются."],
       ["blast", "Взрыв", "От 3 объектов", "Раз за ход взорвите клетку. В центре гибнут все. На остальной горизонтали и вертикали фигуры гибнут, а пешки обоих цветов разворачиваются на 180°."],
       ["resonance", "Размен", "Разные цвета", "Раз за ход уберите с клетки обоих участников разных цветов. Подходят и фигуры, и пешки."]
     ]]
@@ -43,10 +43,14 @@ const ChessCards = (() => {
   }
   const required = new Set(["march", "move", "launch", "cataclysm"]);
   const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
+  function cardArt(id) {
+    return `<span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%"></span>`;
+  }
+
   function mount(container, s) {
     container.innerHTML = rows.map(([name, group]) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
         ${group.map(([id, title, caption]) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
-          <strong>${title}</strong><span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%"></span>
+          <strong>${title}</strong>${cardArt(id)}
           <small>${caption}</small></button>`).join("")}</div></section>`).join("")
       + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
     const details = container.querySelector(".card-details");
@@ -136,5 +140,5 @@ const ChessCards = (() => {
       button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
-  return { render, rows, availableCards, required };
+  return { render, rows, availableCards, required, cardArt };
 })();
