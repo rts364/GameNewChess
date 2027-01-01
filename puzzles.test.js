@@ -22,7 +22,7 @@ const lessons = {
   "head-on": [["launch", 1, 1]],
   "block-line": [["launch", 1, 0]],
   march: [["startAt", 0, 4], ["launch", 1, 0], ["resolve", 2, 3]],
-  turn: [["maneuver", [3], 1]],
+  turn: [["maneuver", [3], -1], ["endPawns"], ["startAt", 6, 4], ["launch", 1, 2], ["endPawns"], ["resolve", 1, 1]],
   split: [["resolve", 2, 4, 2]],
   blast: [["resolve", 2, 4]],
   clone: [["startAt", 2, 0], ["clone", 1, 1, 0]],
@@ -37,6 +37,7 @@ for (const item of P.sections[0].items) {
     for (const [command, ...args] of lessons[item.key]) {
       assert.equal(P.result(index, s), null);
       assert.ok(R[command](s, ...args), command);
+      if (s.active === 1) item.reply?.(s);
     }
     assert.equal(P.result(index, s), true);
   });
@@ -95,12 +96,45 @@ test("Марш до C4 сам по себе не даёт победы, гибе
   assert.equal(P.result(i, s), false);
 });
 
-test("Пешку можно повернуть в обе стороны", () => {
+test("Пропуск и поворот от короля оставляют ему выход на B2", () => {
   const i = lessonIndex("turn");
-  for (const dir of [-1, 1]) {
+  for (const rotate of [false, true]) {
     const s = P.start(i);
-    assert.ok(R.maneuver(s, [3], dir));
-    assert.equal(P.result(i, s), true);
+    if (rotate) assert.ok(R.maneuver(s, [3], 1));
+    assert.ok(R.endPawns(s));
+    P.list[i].reply(s);
+    assert.equal(P.result(i, s), false);
+  }
+});
+
+test("Поворот к B3 даёт мат при любом ответе чёрных", () => {
+  const i = lessonIndex("turn");
+  const s = P.start(i);
+  assert.ok(R.maneuver(s, [3], -1));
+  assert.equal(P.result(i, s), null);
+  assert.ok(R.endPawns(s));
+  assert.deepEqual([...R.openingRoutes(s).keys()].sort((a, b) => a - b), [9, 17]); // B2, B3
+  for (const y of [1, 2]) {
+    const moved = structuredClone(s);
+    assert.ok(R.startAt(moved, 1, y));
+    assert.deepEqual(R.launchOptions(moved, 2), [0, 1, 3]);
+    for (const dir of R.launchOptions(moved, 2)) {
+      const shot = structuredClone(moved);
+      assert.ok(R.launch(shot, 2, dir));
+      for (const rotation of [0, -1, 1]) {
+        const line = structuredClone(shot);
+        if (rotation && R.maneuverTargets(line).length) assert.ok(R.maneuver(line, [4], rotation));
+        if (line.phase === "pawns") assert.ok(R.endPawns(line));
+        assert.ok(R.startAt(line, 6, 4));
+        assert.ok(R.piece(line, 3).frozen);
+        assert.ok(R.launch(line, 1, 2));
+        assert.ok(R.endPawns(line));
+        assert.equal(P.result(i, line), null);
+        assert.ok(R.resolve(line, 1, y));
+        assert.equal(line.winner, 0);
+        assert.equal(P.result(i, line), true);
+      }
+    }
   }
 });
 
