@@ -136,7 +136,7 @@
 
   // Static game copy only. Keep puzzle data and accessible text free of markup.
   function emphasize(text) {
-    return text.replace(/\b[A-H](?:1[0-2]|[1-9])\b|2 или 3 шага|90°|«(?:Размен|Разлёт|Взрыв|Марш|Манёвр)»|Выберите стрелку|фигура погибнет|30 запусков/g,
+    return text.replace(/\b[A-H](?:1[0-2]|[1-9])\b|2 или 3 шага|90°|«(?:Размен|Разлёт|Взрыв|Марш|Манёвр)»|Выберите полупрозрачную пешку|фигура погибнет|30 запусков/g,
       match => `<strong class="cue">${match}</strong>`);
   }
 
@@ -453,7 +453,7 @@
     const p = launchers.find(item => item.id === selected);
     return {
       title: R.singleLaunch(state) ? "Первый ход · одна пешка" : "Запуск после марша",
-      hint: `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите стрелку. Пешка летит до 2 клеток или до столкновения.`,
+      hint: `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите полупрозрачную пешку. Пешка летит до 2 клеток или до столкновения.`,
       actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(q.id), { chosen: selected === q.id })).join("")
     };
   }
@@ -557,15 +557,25 @@
     renderBoard();
   }
 
-  // launchOptions has already ruled this direction out. Locate the first
-  // obstacle only to name its square in the explanation.
-  function explainLaunch(s, piece, dir) {
-    const [dx, dy] = R.directions[dir];
-    let x = piece.x + dx, y = piece.y + dy;
-    while (R.inside(s, x, y) && !R.at(s, x, y).length) {
-      x += dx;
-      y += dy;
-    }
+  function launchTargets(s, piece, options) {
+    return R.directions.map(([dx, dy], dir) => {
+      const blocked = !options.includes(dir);
+      let x = piece.x + dx, y = piece.y + dy;
+      // A blocking pawn can be farther away than the two-square flight.
+      if (blocked) {
+        while (R.inside(s, x, y) && !R.at(s, x, y).length) {
+          x += dx;
+          y += dy;
+        }
+      } else if (R.inside(s, x, y) && !R.at(s, x, y).length) {
+        x += dx;
+        y += dy;
+      }
+      return { x, y, dir, blocked };
+    });
+  }
+
+  function explainLaunch(piece, { x, y }) {
     const note = $("launch-explanation");
     note.textContent = ChessPuzzles.list[puzzle]?.launchNote ??
       `Пешка на ${R.coordinate(x, y)} летит прямо к вам. Путь свободен, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
@@ -615,8 +625,8 @@
     drawBoard(s, { blastPreview, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? {
         piece: currentPiece, options: launchOptions,
-        crossingDir: ChessPuzzles.list[puzzle]?.crossingDir,
-        explain: dir => explainLaunch(s, currentPiece, dir)
+        targets: launchTargets(s, currentPiece, launchOptions),
+        explain: target => explainLaunch(currentPiece, target)
       } : null,
       maneuver: turns.length ? {
         pieces: markedPawn ? [markedPawn] : turns, directions: R.maneuverDirections(s),

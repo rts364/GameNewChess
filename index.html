@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ece7da">
   <title>Royal Salvo · Атлас</title>
-  <link rel="stylesheet" href="game.css?v=ux09">
+  <link rel="stylesheet" href="game.css?v=ux10">
   <link rel="stylesheet" href="game-cards.css?v=ux09">
   <link rel="stylesheet" href="game-atlas.css?v=ux09">
   <script src="game-atlas.js?v=atlas2" defer></script>
   <script src="game-rules.js?v=clashes30" defer></script>
-  <script src="game-board.js?v=ux09" defer></script>
+  <script src="game-board.js?v=ux10" defer></script>
   <script src="game-cards.js?v=clashes30" defer></script>
-  <script src="game-puzzles.js?v=ux09" defer></script>
+  <script src="game-puzzles.js?v=ux10" defer></script>
   <script src="game-questions.js?v=copy1" defer></script>
-  <script src="game.js?v=clashes30" defer></script>
+  <script src="game.js?v=ux10" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -75,7 +75,7 @@
       <h2>Уничтожьте последнего короля соперника</h2>
       <ol>
         <li><strong>Двигайте фигуры.</strong> Выберите общую дистанцию — 2 или 3 шага. Все свободные фигуры ходят обязательно. Можно поворачивать, но не идти по диагонали. В пропасти фигура погибает.</li>
-        <li data-card="launch"><strong>Стреляйте.</strong> Нажмите стрелку у короля, затем у ладьи. В первый ход у белых один выстрел. Пешка летит до 2 клеток даже над пропастью и продолжает полёт каждый ваш ход.</li>
+        <li data-card="launch"><strong>Стреляйте.</strong> Выберите полупрозрачную пешку сначала для короля, затем для ладьи. В первый ход у белых один выстрел. Пешка летит до 2 клеток даже над пропастью и продолжает полёт каждый ваш ход.</li>
         <li data-card="launch"><strong>Перекройте огонь.</strong> Пока пешка летит к фигуре по свободной линии, стрелять ей навстречу нельзя.</li>
         <li><strong>Ловите соперника.</strong> На одной клетке фигуры и пешки замирают.<span data-card="resonance"> «Размен» уничтожает пару разных цветов.</span></li>
       </ol>
@@ -133,9 +133,9 @@
           <summary>Запуск и встречный огонь<small></small></summary>
           <p>Сначала стреляют <strong>все доступные короли, затем ладьи</strong>. Внутри каждого типа порядок выбираете вы. Замороженные фигуры и новые клоны пропускают запуск.</p>
           <p><strong>В первый ход у белых один выстрел.</strong> Стреляет король, а если он не может — ладья. Даже при вылете за край второго запуска нет. С первого хода чёрных каждая доступная фигура запускает по пешке.</p>
-          <p>Выберите стрелкой горизонталь или вертикаль. Пешка сразу летит <strong>до 2 клеток</strong>. Если она попала в свою фигуру до её выстрела, та пропускает запуск.</p>
+          <p>Нажмите на полупрозрачную пешку в нужном направлении. Пешка сразу летит <strong>до 2 клеток</strong>. Если она попала в свою фигуру до её выстрела, та пропускает запуск.</p>
           <p><strong>Встречный запуск запрещён</strong>, если пешка любого цвета летит прямо на фигуру и путь свободен. При одном направлении игра стреляет сама. Без доступных направлений фигура пропускает запуск.</p>
-          <p>На «Развилках» белые первым ходом стреляют с <strong>C10 на C8</strong>. Пока пешка летит к C3 и путь свободен, чёрная ладья на C3 не может стрелять в сторону C8. Нажмите красный крестик вместо стрелки, чтобы найти блокирующую пешку.</p>
+          <p>На «Развилках» белые первым ходом стреляют с <strong>C10 на C8</strong>. Пока пешка летит к C3 и путь свободен, чёрная ладья на C3 не может стрелять в сторону C8. Нажмите на красную пешку, чтобы узнать, почему запуск запрещён.</p>
         </details>
         <details data-card="bridge">
           <summary>Мост<small></small></summary>

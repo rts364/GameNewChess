@@ -11,6 +11,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     { light: "#ffffff", middle: "#f2f1e9", dark: "#a6acb4", shadow: "#283039", edge: "#404653" },
     { light: "#575e68", middle: "#20242b", dark: "#06080c", shadow: "#050609", edge: "#c5ccd3" }
   ];
+  const blockedPawn = { light: "#ffdad0", middle: "#fa463a", dark: "#95161b", edge: "#68131a" };
   const atlas = document.body?.dataset?.theme === "atlas";
   const edgeDepth = atlas ? .15 : .2;
   const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
@@ -149,8 +150,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
   }
 
   // The head leads the flight. Keep lighting and shadow fixed in screen space.
-  function flyingPawn(p, x, y, scale) {
-    const c = palette[p.owner];
+  function flyingPawn(p, x, y, scale, c = palette[p.owner]) {
     const dir = p.dir;
     const horizontal = dir % 2;
     const u = layout.unit * scale;
@@ -427,12 +427,14 @@ function createChessBoard(canvas, onCell, onLaunch) {
         if (!R.piece(state, p.id)) pieces.push(p);
       }
     }
+    const targets = view.launch?.targets ?? [];
     pieceHits = [];
     for (const p of pieces) {
       const stack = R.at(state, p.x, p.y);
       const offset = stack.length > 1 ? (stack.findIndex(item => item.id === p.id) - (stack.length - 1) / 2) * Math.min(.4, .8 / stack.length) : 0;
       const [file, rank] = toCameraCell(p.x, p.y);
-      const [cx, cy] = toBoard(file + .5 + offset, rank + .5);
+      const incoming = targets.some(t => !t.blocked && t.x === p.x && t.y === p.y);
+      const [cx, cy] = toBoard(file + .5 + offset + (incoming && stack.length === 1 ? .13 : 0), rank + .5);
       let [px, py] = project(cx, cy);
       if (motion) {
         ctx.save();
@@ -448,7 +450,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
       }
       if (p.kind === "pawn") {
         const scale = stack.length > 1 ? .65 : p.dir % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
-        flyingPawn(p, px, py, scale);
+        const blocked = targets.some(t => t.blocked && t.x === p.x && t.y === p.y && (t.dir + 2) % 4 === p.dir && !p.frozen);
+        flyingPawn(p, px, py, scale, blocked ? blockedPawn : palette[p.owner]);
       } else {
         const scale = stack.length > 1 ? .79 : 1;
         body(p, px, py, scale);
@@ -457,6 +460,17 @@ function createChessBoard(canvas, onCell, onLaunch) {
       if (motion) ctx.restore();
     }
 
+    for (const target of targets) {
+      if (target.blocked) continue;
+      const [x, y] = launchPosition(target);
+      const occupied = R.at(state, target.x, target.y).length;
+      const scale = !R.inside(state, target.x, target.y) ? Math.min(1, 42 / u)
+        : occupied ? .72 : Math.min(1, layout.rowHeight * 1.48 / u);
+      ctx.save();
+      ctx.globalAlpha = .74;
+      flyingPawn({ owner: view.launch.piece.owner, dir: target.dir }, x - (occupied ? .24 * u : 0), y, scale);
+      ctx.restore();
+    }
     if (view.routes) drawMarkers();
     const danger = [...collisions.map(p => [p.x, p.y]), ...(view.danger || [])];
     for (const [x, y] of danger) {
@@ -479,6 +493,12 @@ function createChessBoard(canvas, onCell, onLaunch) {
       const [px, py] = projectView(0, y + .5);
       ctx.fillText(String(y + 1), px - Math.min(px / 2, Math.max(13, u * .33)), py);
     }
+  }
+
+  function launchPosition(target) {
+    const [x, y] = project(target.x + .5, target.y + .5);
+    // Shots leaving the board remain selectable in the margin.
+    return [clamp(x, 15, layout.w - 15), clamp(y, 15, layout.h - 15)];
   }
 
   function renderBoardArrows() {
@@ -510,8 +530,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       return;
     }
     if (!view.launch) return;
-    const { piece, options, explain } = view.launch;
-    const center = project(piece.x + .5, piece.y + .5);
+    const { piece, targets, explain } = view.launch;
     const note = document.getElementById("launch-explanation");
     if (note) {
       const space = layout.w - layout.x - layout.columns * layout.unit;
@@ -524,36 +543,21 @@ function createChessBoard(canvas, onCell, onLaunch) {
         if (note.parentElement === arena) arena.after(note);
       }
     }
-    for (const dir of explain ? [0, 1, 2, 3] : options) {
-      const blocked = !options.includes(dir);
-      const [dx, dy] = R.directions[dir];
-      const along = project(piece.x + .5 + dx, piece.y + .5 + dy);
-      const angle = Math.atan2(along[1] - center[1], along[0] - center[0]);
+    for (const target of targets) {
+      const { x, y, dir, blocked } = target;
+      const [left, top] = launchPosition(target);
+      const inside = R.inside(state, x, y);
       const button = document.createElement("button");
-      let radius = Math.max(34, layout.unit * .69);
-      if (view.launch.crossingDir != null) {
-        // Centre the lesson buttons on C6, C10, B8 and D8 at every zoom level.
-        const steps = dir % 2 === view.launch.crossingDir % 2 ? 2 : 1;
-        radius = steps * Math.hypot(along[0] - center[0], along[1] - center[1]);
-        const size = clamp(layout.rowHeight, 24, 40);
-        button.style.width = button.style.height = `${size}px`;
-        button.style.fontSize = `${size * .64}px`;
-      }
       button.type = "button";
       button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
-      if (!blocked && R.at(state, piece.x + dx, piece.y + dy).length) {
-        button.classList.add("occupied");
-      }
-      button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[dir]}` : `Запустить пешку · ${launchLabels[dir]}`;
+      const label = blocked ? "Почему запрещён запуск?" : "Запустить пешку";
+      button.title = `${label} · ${inside ? R.coordinate(x, y) : "за край"} · ${launchLabels[dir]}`;
       button.setAttribute("aria-label", button.title);
-      button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;
-      button.style.top = `${clamp(center[1] + Math.sin(angle) * radius, 21, layout.h - 21)}px`;
-      button.style.setProperty("--angle", `${angle + Math.PI / 2}rad`);
-      const icon = document.createElement("span");
-      icon.textContent = blocked ? "×" : "↑";
-      icon.setAttribute("aria-hidden", "true");
-      button.append(icon);
-      button.addEventListener("click", () => blocked ? explain(dir) : onLaunch(piece.id, dir));
+      button.style.left = `${left}px`;
+      button.style.top = `${top}px`;
+      button.style.width = `${inside ? layout.unit - 3 : 28}px`;
+      button.style.height = `${inside ? Math.max(24, layout.rowHeight - 3) : 28}px`;
+      button.addEventListener("click", () => blocked ? explain(target) : onLaunch(piece.id, dir));
       arrowLayer.append(button);
     }
   }
@@ -639,7 +643,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     event.preventDefault();
     if (dir >= 0 && view.launch) {
       if (view.launch.options.includes(dir)) onLaunch(view.launch.piece.id, dir);
-      else view.launch.explain?.(dir);
+      else view.launch.explain(view.launch.targets[dir]);
       return;
     }
     keyboard ||= [boardWidth / 2 - 1, boardHeight / 2 - 1];
