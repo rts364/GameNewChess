@@ -2,6 +2,7 @@
   const R = ChessRules;
   const $ = id => document.getElementById(id);
   const controls = $("controls");
+  const undoButton = $("undo");
   const dialog = $("dialog");
   const drawBoard = createChessBoard($("board"), onCell, (id, dir) => commit(R.launch, id, dir));
   const symbols = { king: "♚", rook: "♜", pawn: "♟" };
@@ -158,7 +159,7 @@
       hint: outcome ? item.lesson : state.refutation || item.miss || (state.winner === 1
         ? (puzzle === 1 ? "С B3 чёрные достали вашего короля на B5. Перекройте им путь." : "Ваш король погиб при столкновении.")
         : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие."),
-      actions: choice("К списку задач", puzzleMenu) + (!outcome && undo.length ? choice("Шаг назад", stepBack) : ""),
+      actions: choice("К списку задач", puzzleMenu),
       next
     };
   }
@@ -353,7 +354,7 @@
     if (maneuver.length) hints.push("Стрелка у пешки поворачивает её на 90°.");
     if (build.length) hints.push("Для моста нажмите на саму пешку над пропастью.");
     const label = maneuver.length && build.length ? "Без манёвра и моста"
-      : build.length ? "Пропустить мост" : "Без манёвра";
+      : build.length ? "Пропустить мост" : "Пропустить манёвр";
     const options = maneuverId == null ? "" : R.maneuverDirections(state).map(dir =>
       choice(dir < 0 ? "Влево" : "Вправо", () => commit(R.maneuver, [maneuverId], dir))).join("");
     return { title: build.length ? (maneuver.length ? "Манёвр и мост" : "Мост") : "Манёвр",
@@ -491,10 +492,12 @@
     badge.textContent = s.phase === "end"
       ? (s.winner === "draw" ? "Ничья" : R.sides[s.winner] + " победили")
       : (s.phase === "draft" ? "Ставят " : "Ходят ") + R.sides[s.active];
-    $("players").innerHTML = R.sides.map((name, side) => {
-      const reserve = R.enabled(s, "bridge") ? `Земля ${s.stock[side]}/2` : "";
+    const hasBridge = R.enabled(s, "bridge");
+    const players = (opponent || hasBridge) ? R.sides.map((name, side) => {
+      const reserve = hasBridge ? `Земля ${s.stock[side]}/2` : "";
       return `<div class="player${side === 1 ? " black" : ""}${s.active === side && s.phase !== "end" ? " active" : ""}"><span class="identity"><i class="mark"></i>${name}</span><span class="reserve">${reserve}</span></div>`;
-    }).join("") + (R.enabled(s, "clone") ? chessReserve(s) : "");
+    }).join("") : "";
+    $("players").innerHTML = players + (R.enabled(s, "clone") ? chessReserve(s) : "");
     bindings = new Map();
     if (puzzle !== null) {
       const item = ChessPuzzles.list[puzzle];
@@ -523,7 +526,7 @@
       item.textContent = text;
       return item;
     }));
-    $("undo").disabled = !undo.length;
+    undoButton.disabled = !undo.length;
     if (!opponent) atlas.update(s, puzzle, outcome);
     opponent?.render();
     renderBoard();
@@ -672,8 +675,8 @@
     }
   }
   controls.addEventListener("click", performAction);
-  const atlas = opponent ? null : setupAtlas(controls, resumeGame, closeForecast, performAction);
-  $("undo").addEventListener("click", stepBack);
+  const atlas = opponent ? null : setupAtlas(controls, resumeGame, closeForecast);
+  undoButton.addEventListener("click", stepBack);
   $("puzzles").addEventListener("click", puzzleMenu);
   if (!opponent) $("restart").addEventListener("click", setup);
   $("deck-open").addEventListener("click", setup);
