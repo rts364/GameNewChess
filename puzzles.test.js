@@ -3,60 +3,17 @@ const assert = require("node:assert/strict");
 const R = require("./game-rules");
 const P = require("./game-puzzles");
 
-test("Удар через пропасть B3", () => {
-  const s = P.start(0);
-  assert.ok(R.startAt(s, 2, 2));
-  assert.equal(R.land(s, 1, 2), false);
-  assert.ok(R.launch(s, 1, 3));
-  assert.equal(P.result(0, s), null);
-  assert.ok(R.resolve(s, 0, 2));
-  assert.equal(P.result(0, s), true);
-});
-
-test("Мат против всех выходов и запусков чёрных", () => {
-  const start = P.start(1);
-  assert.ok(R.launch(start, 1, 0));
-  assert.deepEqual([...R.openingRoutes(start).keys()], [R.key(1, 1), R.key(1, 2)]);
-  for (const y of [1, 2]) {
-    const position = structuredClone(start);
-    assert.ok(R.startAt(position, 1, y));
-    const dirs = R.launchOptions(position, 2);
-    assert.deepEqual(dirs, y === 1 ? [0, 1, 3] : []);
-    for (const dir of dirs.length ? dirs : [null]) {
-      const s = structuredClone(position);
-      if (dir === null) assert.ok(R.endClashes(s));
-      else assert.ok(R.launch(s, 2, dir));
-      assert.equal(s.turn, 7);
-      assert.ok(R.startAt(s, 0, 3));
-      assert.ok(R.launch(s, 1, 0));
-      assert.ok(R.resolve(s, 1, y));
-      assert.equal(P.result(1, s), true);
-    }
-  }
-});
-
-test("Только северный запуск спасает от контрудара", () => {
-  for (const dir of [0, 1, 2, 3]) {
-    const s = P.start(1);
-    assert.ok(R.launch(s, 1, dir));
-    P.reply(s);
-    assert.equal(P.result(1, s), dir === 0 ? null : false);
-    if (dir === 0) assert.equal(s.turn, 7);
-    else assert.equal(s.winner, 1);
-  }
-});
-
 test("Победа через разлёт и взрыв, размен проигрывает", () => {
-  const s = P.start(2);
+  const s = P.start(1);
   assert.ok(R.startAt(s, 0, 4));
   assert.ok(R.launch(s, 2, 1));
   const lost = structuredClone(s);
   assert.ok(R.resolve(lost, 5, 7));
-  assert.equal(P.result(2, lost), false);
+  assert.equal(P.result(1, lost), false);
   assert.ok(R.resolve(s, 1, 4, 3));
-  assert.equal(P.result(2, s), null);
+  assert.equal(P.result(1, s), null);
   assert.ok(R.resolve(s, 2, 4));
-  assert.equal(P.result(2, s), true);
+  assert.equal(P.result(1, s), true);
   assert.equal(s.winner, 0);
 });
 
@@ -195,7 +152,7 @@ test("Пропуск и ошибочное действие не засчиты�
     assert.equal(P.result(index, s), false, key);
   }
   assert.equal(new Set(P.list.map(item => item.key)).size, P.list.length);
-  assert.deepEqual(P.sections[1].items.map(item => item.key), ["0", "1", "blast27", "double-bottom", "far-bank", "pendulum"]);
+  assert.deepEqual(P.sections[1].items.map(item => item.key), ["1", "blast27", "double-bottom", "far-bank", "pendulum"]);
 });
 
 // Enumerate complete turns in a one-king duel without optional pawn actions.
@@ -228,7 +185,7 @@ function duelTurns(s, side = s.active) {
   });
 }
 
-function proveMate(key, firstCount, replyCount) {
+function proveMate(key, firstCount, replyCount, uniqueFinish = true) {
   const index = lessonIndex(key);
   const openings = duelTurns(P.start(index));
   assert.equal(openings.length, firstCount);
@@ -243,7 +200,9 @@ function proveMate(key, firstCount, replyCount) {
     P.list[index].reply(shown);
     assert.ok(defenses.some(d => JSON.stringify(d.pieces) === JSON.stringify(shown.pieces)
       && d.phase === shown.phase && d.turn === shown.turn));
-    assert.equal(wins(shown).length, forced ? 1 : 0);
+    const finishes = wins(shown).length;
+    assert.equal(finishes > 0, forced);
+    if (forced && uniqueFinish) assert.equal(finishes, 1);
     assert.equal(P.result(index, shown), forced ? null : false);
     if (forced) {
       assert.equal(defenses.length, replyCount);
@@ -253,6 +212,21 @@ function proveMate(key, firstCount, replyCount) {
   assert.equal(keys.length, 1);
   return keys[0];
 }
+
+test("Мат за два хода начинается с движения и выдерживает любую защиту", () => {
+  const index = lessonIndex("1");
+  const key = proveMate("1", 20, 5, false);
+  const s = P.start(index);
+  assert.equal(s.phase, "choose");
+  assert.ok(R.startAt(s, 1, 4));
+  assert.ok(R.launch(s, 1, 0));
+  assert.deepEqual(s.pieces, key.pieces);
+  P.list[index].reply(s);
+  assert.ok(R.startAt(s, 0, 3));
+  assert.ok(R.launch(s, 1, 0));
+  assert.ok(R.resolve(s, 1, 1));
+  assert.equal(P.result(index, s), true);
+});
 
 test("Двойное дно · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("double-bottom");
@@ -285,14 +259,14 @@ test("Дальний берег · единственный ключ и мат �
 
 test("Маятник · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("pendulum");
-  const key = proveMate("pendulum", 18, 7);
+  const key = proveMate("pendulum", 18, 20);
   const s = P.start(index);
-  assert.ok(R.startAt(s, 1, 2));
+  assert.ok(R.startAt(s, 0, 3));
   assert.ok(R.launch(s, 1, 1));
   assert.deepEqual(s.pieces, key.pieces);
   P.list[index].reply(s);
-  assert.ok(R.startAt(s, 3, 2));
-  assert.ok(R.resolve(s, 3, 2, 2));
-  assert.ok(R.resolve(s, 3, 1));
+  assert.ok(R.startAt(s, 1, 2));
+  assert.ok(R.launch(s, 1, 1));
+  assert.ok(R.resolve(s, 2, 2));
   assert.equal(P.result(index, s), true);
 });

@@ -68,7 +68,7 @@
     message = "";
   }
 
-  const puzzleKey = i => "chess.puzzle." + ChessPuzzles.list[i].key;
+  const puzzleKey = i => "chess.puzzle." + (ChessPuzzles.list[i].progressKey ?? ChessPuzzles.list[i].key);
   let puzzle = null, savedGame = null, hintOpen = false;
   const solved = new Set();
   for (const [i] of ChessPuzzles.list.entries()) {
@@ -139,10 +139,9 @@
     const item = list[puzzle];
     if (outcome === null) {
       const current = panel();
-      const reply = puzzle === 1 && state.turn === 7 ? "<p>Чёрные ушли на B2 и запустили пешку на D2. Ваш второй ход.</p>" : "";
       const second = state.turn === 7 && item.secondGoal;
       const goal = second || (state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal);
-      current.note = `<div class="puzzle-note"><p>${goal}</p>${reply}
+      current.note = `<div class="puzzle-note"><p>${goal}</p>
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${second ? item.secondHint : item.hint}</details>
         ${choice("Начать заново", () => startPuzzle(puzzle))}</div>`;
       return current;
@@ -157,7 +156,7 @@
     return {
       title: outcome ? "Задача решена" : "Попробуйте ещё раз",
       hint: outcome ? item.lesson : state.refutation || item.miss || (state.winner === 1
-        ? (puzzle === 1 ? "С B3 чёрные достали вашего короля на B5. Перекройте им путь." : "Ваш король погиб при столкновении.")
+        ? "Ваш король погиб при столкновении."
         : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие."),
       actions: choice("К списку задач", puzzleMenu),
       next
