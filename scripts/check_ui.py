@@ -22,6 +22,13 @@ def check(browser, url, width, height, touch):
         else:
             button.click()
 
+    def portrait():
+        # The keyboard sequences below use A1 at the upper left.
+        box = board.bounding_box()
+        if box["width"] > box["height"]:
+            expect(find("#controls")).to_have_css("--camera", "90deg")
+            press("#rotate-left")
+
     page.goto(url)
     expect(find("#turn")).to_contain_text("Ход 1")
     expect(find("#goal")).to_be_hidden()
@@ -30,6 +37,15 @@ def check(browser, url, width, height, touch):
     expect(board).to_be_visible()
     if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         raise AssertionError(f"Horizontal overflow at {width}px")
+    if not touch:
+        # In landscape, C10 is the third square from the left and top.
+        box = board.bounding_box()
+        unit = min((box["width"] - 44) / 12, (box["height"] - 66) / 8)
+        board.click(position={"x": box["width"] / 2 - 3.5 * unit,
+                              "y": box["height"] / 2 - 25 - 1.5 * unit})
+        expect(find("#undo")).to_be_enabled()
+        press("#undo")
+    portrait()
     board.evaluate("canvas => { window.initialView = canvas.toDataURL() }")
     press("#rotate-right")
     page.wait_for_function("() => document.querySelector('#board').toDataURL() !== window.initialView")
@@ -68,6 +84,7 @@ def check(browser, url, width, height, touch):
         expect(find("#undo")).to_be_disabled()
     # Normal game: C10–C8 blocks the black rook on C3, but not the king on F3.
     page.reload()
+    portrait()
     for key in ["ArrowLeft", *["ArrowDown"] * 4, "Enter", *["ArrowRight"] * 3, "Enter"]:
         board.press(key)
     expect(find("#controls .actions .choice")).to_have_count(1)
@@ -130,6 +147,7 @@ def check(browser, url, width, height, touch):
     # Keep completion marks earned before the tutorial was added.
     page.evaluate("['0','1','pendulum','blast27','last-salvo'].forEach(id => localStorage.setItem('chess.puzzle.' + id, '1'))")
     page.reload()
+    portrait()
     press("#puzzles")
     expect(find(".puzzle-tabs button").last).to_contain_text("1/6")
     rows = find("[data-puzzle]")
