@@ -203,7 +203,6 @@
   .brand-icon { display: grid; }
   .table-header { gap: 5px; }
   .board-tools .forecast button { padding: 0 3px; font-size: 11px; }
-  .board-tools .camera button { height: 30px; width: 28px; }
   .turn { padding: 5px; font-size: 12px; }
 }
 

@@ -4,8 +4,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
   let state, view = {}, hover = null, keyboard = null, layout;
   let pieceHits = [];
   let boardWidth = R.width, boardHeight = R.height;
-  let rotation = 0;
   const arrowLayer = document.getElementById("launch-arrows");
+  const opposite = dir => (dir + 2) % 4;
   const launchLabels = ["Север", "Восток", "Юг", "Запад"];
 
   const palette = [
@@ -17,23 +17,9 @@ function createChessBoard(canvas, onCell, onLaunch) {
   const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
-  function toCamera(x, y) {
-    switch (rotation) {
-      case 1: return [boardHeight - y, x];
-      case 2: return [boardWidth - x, boardHeight - y];
-      case 3: return [y, boardWidth - x];
-      default: return [x, y];
-    }
-  }
-
-  function toBoard(x, y) {
-    switch (rotation) {
-      case 1: return [y, boardHeight - x];
-      case 2: return [boardWidth - x, boardHeight - y];
-      case 3: return [boardWidth - y, x];
-      default: return [x, y];
-    }
-  }
+  // White starts at the top. H12 is the upper left corner on a full board.
+  const toCamera = (x, y) => [boardWidth - x, boardHeight - y];
+  const toBoard = toCamera;
 
   function projectView(x, y, z = 0) {
     return [layout.x + x * layout.unit, layout.y + y * layout.rowHeight - z * layout.unit];
@@ -166,7 +152,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
   // The head leads the flight. Keep lighting and shadow fixed in screen space.
   function flyingPawn(p, x, y, scale) {
     const c = palette[p.owner];
-    const dir = (p.dir + rotation) % 4;
+    const dir = opposite(p.dir);
     const horizontal = dir % 2;
     const u = layout.unit * scale;
     const length = horizontal ? u : Math.min(u, layout.rowHeight * 1.68 * scale);
@@ -297,7 +283,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
   }
 
   // Each destination can belong to two opposite assignments. Use the same
-  // screen-space slots for drawing and clicks, including after camera rotation.
+  // screen-space slots for drawing and clicks.
   function splitSlots({ item, options, picking, first }) {
     const cells = new Map();
     for (const option of options) {
@@ -462,12 +448,10 @@ function createChessBoard(canvas, onCell, onLaunch) {
         }
       }
       if (p.kind === "pawn") {
-        const scale = stack.length > 1 ? .65 : (p.dir + rotation) % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
+        const scale = stack.length > 1 ? .65 : p.dir % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
         flyingPawn(p, px, py, scale);
       } else {
-        const behindPawn = view.launch?.crossingDir === 0 && rotation === 0 && p.id === view.launch.piece.id;
-        const scale = stack.length > 1 ? .79 : behindPawn ? .78 : 1;
-        if (behindPawn) py += layout.rowHeight * .24;
+        const scale = stack.length > 1 ? .79 : 1;
         body(p, px, py, scale);
         pieceHits.push({ position: [p.x, p.y], px, py, radius: u * scale * .19, height: u * scale * .71 });
       }
@@ -488,15 +472,13 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (view.split) drawSplit(view.split);
     ctx.font = `700 ${clamp(u * .21, 9, 18)}px system-ui`;
     ctx.fillStyle = "#dce9f3de";
-    const label = ([x, y], numeric) => numeric ? String(y + 1) : "ABCDEFGH"[x];
-    const sideways = rotation % 2 === 1;
     for (let x = 0; x < layout.columns; x++) {
       const [px, py] = projectView(x + .5, layout.rows);
-      ctx.fillText(label(toBoardCell(x, 0), sideways), px, py + u * edgeDepth + 11);
+      ctx.fillText("ABCDEFGH"[boardWidth - 1 - x], px, py + u * edgeDepth + 11);
     }
     for (let y = 0; y < layout.rows; y++) {
       const [px, py] = projectView(0, y + .5);
-      ctx.fillText(label(toBoardCell(0, y), !sideways), px - Math.min(px / 2, Math.max(13, u * .33)), py);
+      ctx.fillText(String(boardHeight - y), px - Math.min(px / 2, Math.max(13, u * .33)), py);
     }
   }
 
@@ -548,7 +530,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       const [dx, dy] = R.directions[dir];
       const along = project(piece.x + .5 + dx, piece.y + .5 + dy);
       const angle = Math.atan2(along[1] - center[1], along[0] - center[0]);
-      // Keep the crossing pawn visible in the launch lesson, including after rotation.
+      // Keep the crossing pawn visible in the launch lesson.
       const crossing = dir === view.launch.crossingDir;
       const radius = crossing ? Math.max(46, 2 * Math.hypot(along[0] - center[0], along[1] - center[1]))
         : Math.max(34, layout.unit * .69);
@@ -556,7 +538,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
-      button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[dir]}` : `Запустить пешку · ${launchLabels[dir]}`;
+      button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[opposite(dir)]}` : `Запустить пешку · ${launchLabels[opposite(dir)]}`;
       button.setAttribute("aria-label", button.title);
       button.style.left = `${clamp(center[0] + Math.cos(angle) * radius - Math.sin(angle) * offset, 21, layout.w - 21)}px`;
       button.style.top = `${clamp(center[1] + Math.sin(angle) * radius + Math.cos(angle) * offset, 21, layout.h - 21)}px`;
@@ -578,23 +560,23 @@ function createChessBoard(canvas, onCell, onLaunch) {
     canvas.width = Math.round(w * pixelRatio);
     canvas.height = Math.round(h * pixelRatio);
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    if (atlas && !layout && w > h) {
-      rotation = 1;
-      document.getElementById("controls").style.setProperty("--camera", "90deg");
-    }
-    const columns = rotation % 2 ? boardHeight : boardWidth;
-    const rows = rotation % 2 ? boardWidth : boardHeight;
+    const columns = boardWidth;
+    const rows = boardHeight;
     let unit, rowHeight, top;
     if (atlas) {
       // Keep the crown, front edge of the islands and labels inside the canvas.
-      const available = h - 62;
       const crown = .43;
+      // Use the side gutters only if the enlarged grid still clears the key.
+      const fullUnit = (h - 32) / (rows * .58 + crown + edgeDepth);
+      const sideKey = (w - columns * fullUnit) / 2 >= 160;
+      canvas.parentElement.classList.toggle("side-key", sideKey);
+      const available = h - (sideKey ? 32 : 62);
       unit = Math.min((w - 44) / columns, available / (rows * .58 + crown + edgeDepth));
       const gridHeight = available - unit * (crown + edgeDepth);
       rowHeight = Math.min(unit * .86, gridHeight / rows);
       top = 6 + unit * crown + (gridHeight - rows * rowHeight) / 2;
     } else {
-      // Leave room for the camera controls above and the coordinates and key below.
+      // Leave room for the crowns above and the coordinates and key below.
       const maxWidth = columns * (h - 100) / (rows * .58 + .2);
       const padding = Math.max((w - maxWidth) / 2 < 100 ? 56 : 40, Math.ceil(maxWidth / columns * .42 + 7));
       const available = h - padding - 60;
@@ -650,7 +632,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (dir < 0 && !["Enter", " "].includes(event.key)) return;
     event.preventDefault();
     if (dir >= 0 && view.launch) {
-      const boardDirection = (dir - rotation + 4) % 4;
+      const boardDirection = opposite(dir);
       if (view.launch.options.includes(boardDirection)) onLaunch(view.launch.piece.id, boardDirection);
       else view.launch.explain?.(boardDirection);
       return;
@@ -673,16 +655,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
     showCoordinate();
   });
-  function rotate(step) {
-    rotation = (rotation + step + 4) % 4;
-    document.getElementById("controls").style.setProperty("--camera", rotation * 90 + "deg");
-    hoveredPair = null;
-    hover = null;
-    showCoordinate();
-    resize();
-  }
-  document.getElementById("rotate-left").addEventListener("click", () => rotate(-1));
-  document.getElementById("rotate-right").addEventListener("click", () => rotate(1));
   new ResizeObserver(resize).observe(canvas);
   resize();
   return (next, highlights) => {

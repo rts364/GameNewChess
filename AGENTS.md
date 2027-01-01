@@ -29,7 +29,7 @@ git diff --check
 git status -sb
 ```
 
-В другой среде установи Python Playwright 1.62.0 и Chromium командами из [.github/workflows/checks.yml](.github/workflows/checks.yml), запусти `python scripts/check_ui.py` без CHROMIUM_PATH. Сценарий сам запускает локальный сервер, проверяет доску, поворот, карты, поиск, меню задач, перезапуск, ввод и ошибки браузера. Дополнительно повтори сценарий задачи. Для проверки только Apps используй `node --test Apps/*.test.mjs`, для полного результата обязателен весь набор.
+В другой среде установи Python Playwright 1.62.0 и Chromium командами из [.github/workflows/checks.yml](.github/workflows/checks.yml), запусти `python scripts/check_ui.py` без CHROMIUM_PATH. Сценарий сам запускает локальный сервер, проверяет фиксированный ракурс доски, карты, поиск, меню задач, перезапуск, ввод и ошибки браузера. Дополнительно повтори сценарий задачи. Для проверки только Apps используй `node --test Apps/*.test.mjs`, для полного результата обязателен весь набор.
 
 ### Завершение задачи
 

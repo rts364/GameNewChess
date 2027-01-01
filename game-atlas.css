@@ -34,11 +34,12 @@ body dialog {color:#eef2f4}
 .turn {font-size:14px;flex-shrink:0;border-radius:30px;padding:8px 15px}
 .turn[data-side="0"] {box-shadow:0 0 0 1px var(--stroke)}
 .arena {height:clamp(405px,calc(100dvh - 216px),950px);border-color:var(--stroke);border-radius:var(--radius);box-shadow:0 14px 32px #0001}
-.board-tools {justify-content:space-between;gap:4px}
+.side-key .board-key {flex-direction:column;align-items:flex-start;padding:10px}
+.side-key #forecast-status {max-width:140px}
+.board-tools {justify-content:center;gap:4px}
 .forecast {gap:5px;color:var(--sub);font-size:14px}
 .forecast span {margin-right:8px}
 .board-tools button {border-color:var(--stroke);background:var(--sheet);color:var(--ink);width:44px;height:40px;font-size:14px;padding:0}
-.board-tools .camera button {font-size:22px}
 .board-tools button[aria-pressed=true] {background:var(--accent);color:var(--accent-ink)}
 #leavePreview {display:none;width:auto;color:var(--accent)}
 .table:has(#forecast-status:not([hidden])) #leavePreview {display:block}
@@ -139,7 +140,6 @@ body dialog {color:#eef2f4}
   .toolbar button {font-size:11px;padding:0 2px}
   .forecast span {font-size:12px}
   body .game-shell {padding:7px;gap:6px}
-  .board-tools .camera button {min-width:32px}
   #steps:not([hidden]) {gap:10px;font-size:11px}
   #controls .instruction {font-size:13px}
   .table-header #goal {font-size:15px}

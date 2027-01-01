@@ -1,5 +1,4 @@
 """Check the self-contained review copy in Chromium. Run from the repository root."""
-import math
 import os
 import sys
 from pathlib import Path
@@ -33,7 +32,7 @@ def check(browser, url, w, h):
     errors = []
     p.on("pageerror",lambda e: errors.append(str(e)))
     p.on("requestfailed",lambda r: errors.append(r.url[:70]))
-    p.goto(url)
+    p.goto(url, timeout=15000)
     find = p.locator
     board = find("#board")
     def shot(name):
@@ -47,13 +46,11 @@ def check(browser, url, w, h):
         # Centre of a square in the initial 8 by 12 projection, in CSS pixels.
         box = board.bounding_box()
         width,height = box["width"],box["height"]
-        limit = (height-100)/(12*.58+.2)
-        top = max(56 if width-8*limit<200 else 40, math.ceil(limit*.42+7))
-        space = height-top-60
-        unit = min((width-56)/8,space/(12*.58+.2))
-        row = min(unit*.86,(space-unit*.2)/12)
-        x = width/2 + (ord(square[0])-ord("A")-3.5)*unit
-        y = top + (space-unit*.2)/2 + (int(square[1:])-6.5)*row
+        space = height - (32 if find(".arena.side-key").count() else 62)
+        unit = min((width-44)/8, space/(12*.58+.58))
+        row = min(unit*.86,(space-unit*.58)/12)
+        x = width/2 + (3.5-(ord(square[0])-ord("A")))*unit
+        y = 6 + space/2 + unit*.14 + (6.5-int(square[1:]))*row
         (board.tap if w<600 else board.click)(position={"x":x, "y":y})
     def scene(title):
         click("#puzzles")
@@ -77,7 +74,7 @@ def check(browser, url, w, h):
     assert not find("#controls button[data-action]").count()
     cell("F10")
     phase("launch")
-    click('.launch-arrow[title$="Север"]')
+    click('.launch-arrow[title$="Юг"]')
     shot("turn")
     click(".maneuver-arrow[title$='вправо']")
     expect(find("#active-side")).to_contain_text("Чёрные")
@@ -91,12 +88,12 @@ def check(browser, url, w, h):
     click("#board-skip button")
     cell("F3")
     cell("C3")
-    click('.launch-arrow[title$="Юг"]')
-    click('.launch-arrow[title$="Восток"]')
+    click('.launch-arrow[title$="Север"]')
+    click('.launch-arrow[title$="Запад"]')
     click("#board-skip button")
     cell("C8")
     cell("F8")
-    click('.launch-arrow[title$="Восток"]')
+    click('.launch-arrow[title$="Запад"]')
     phase("pawns")
     click(".maneuver-arrow[title$='вправо']")
     phase("clashes")
@@ -121,7 +118,7 @@ def check(browser, url, w, h):
     shot("launch")
     click(".launch-arrow.blocked")
     expect(find("#launch-explanation")).to_contain_text("встречный запуск")
-    click('.launch-arrow[title$="Восток"]')
+    click('.launch-arrow[title$="Запад"]')
     cell("E8")
     expect(find("#active-side")).to_have_text("Решено")
     scene("Освободите ладью")
@@ -131,6 +128,7 @@ def check(browser, url, w, h):
         assert board.bounding_box()["y"] < find(".split-pair").first.bounding_box()["y"]
     shot("split")
     cell("C6")
+    cell("C4")
     expect(find("#active-side")).to_have_text("Решено")
     scene("Линия взрыва")
     cell("C5")
@@ -152,13 +150,12 @@ def check(browser, url, w, h):
     cell("C10")
     cell("F10")
     for _ in range(2):
-        click('.launch-arrow[title$="Север"]')
+        click('.launch-arrow[title$="Юг"]')
     cell("F8")
     expect(find("#active-side")).to_have_text("Решено")
     click("#backGame")
     assert find("#history").inner_text()==log
-    click("#rotate-left")
-    click("#rotate-right")
+    expect(find(".camera")).to_have_count(0)
     click("#toggle-cards")
     click("#toggle-cards")
     click('[data-id="move"]')
@@ -174,7 +171,7 @@ def check(browser, url, w, h):
     expect(find("#players .player .reserve")).to_have_text(["Земля 2/2", "Земля 2/2"])
     cell("C10")
     cell("F10")
-    click('.launch-arrow[title$="Запад"]')
+    click('.launch-arrow[title$="Восток"]')
     click(".maneuver-arrow[title$='вправо']")
     phase("pawns")
     expect(find("#board-skip button")).to_have_text("Пропустить мост")
