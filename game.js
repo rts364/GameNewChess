@@ -554,6 +554,7 @@
     note.textContent = ChessPuzzles.list[puzzle]?.blocked ??
       `Пешка на ${R.coordinate(x, y)} летит прямо к вам. Между вами нет преград, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
     note.hidden = false;
+    note.scrollIntoView({ block: "nearest" });
   }
 
   function renderBoard(blastPreview = null) {
@@ -592,6 +593,7 @@
     drawBoard(s, { blastPreview, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? {
         piece: currentPiece, options: launchOptions,
+        crossingDir: ChessPuzzles.list[puzzle]?.crossingDir,
         explain: dir => explainLaunch(s, currentPiece, dir)
       } : null,
       maneuver: turns.length ? {

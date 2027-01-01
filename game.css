@@ -242,11 +242,12 @@ dialog:has(.field-list) h2 { margin: 0 0 12px; }
 .launch-arrow.blocked span { transform: none; }
 .launch-arrow.blocked:is(:hover, :focus-visible) { background: #ffb59d; color: #381e24; }
 #launch-explanation {
-  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); pointer-events: none;
+  order: 3; justify-self: end; pointer-events: none;
   padding: 9px 12px; width: min(94%, 490px); background: #151f2bf7; color: #ffe4cf;
   border: 1px solid #ec9e81; border-radius: 8px; font-size: 14px;
 }
-#launch-explanation.above { top: 8px; bottom: auto; }
+.table:has(> #launch-explanation:not([hidden])) { position: static; }
+.arena #launch-explanation { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); white-space: pre-line; max-height: 95%; overflow: auto; pointer-events: auto; }
 .arena:has(#launch-explanation:not([hidden])) :is(.coordinate, .board-key) { display: none; }
 @media (max-width: 520px) {
   #dialog[open]:has(.puzzle-list) { padding: 12px 10px; }

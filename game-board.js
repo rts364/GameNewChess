@@ -354,6 +354,10 @@ function createChessBoard(canvas, onCell, onLaunch) {
   function draw() {
     if (!state || !layout) return;
     const { unit: u } = layout;
+    // Reserve room on the right when a blocked direction can be explained.
+    const margin = (layout.w - layout.columns * u) / 2;
+    layout.x = view.launch?.explain && view.launch.options.length < 4 && margin >= 132
+      ? Math.min(margin, 2 * margin - 222) : margin;
     backdrop();
     // Draw the sky first so the front faces of floating tiles stay visible.
     for (const solid of [false, true]) {
@@ -454,7 +458,9 @@ function createChessBoard(canvas, onCell, onLaunch) {
         const scale = stack.length > 1 ? .65 : (p.dir + rotation) % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
         flyingPawn(p, px, py, scale);
       } else {
-        const scale = stack.length > 1 ? .79 : 1;
+        const behindPawn = view.launch?.crossingDir === 0 && rotation === 0 && p.id === view.launch.piece.id;
+        const scale = stack.length > 1 ? .79 : behindPawn ? .78 : 1;
+        if (behindPawn) py += layout.rowHeight * .24;
         body(p, px, py, scale);
         pieceHits.push({ position: [p.x, p.y], px, py, radius: u * scale * .19, height: u * scale * .71 });
       }
@@ -518,21 +524,35 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (!view.launch) return;
     const { piece, options, explain } = view.launch;
     const center = project(piece.x + .5, piece.y + .5);
-    // Leave the launch buttons visible even near the bottom edge or after rotation.
-    document.getElementById("launch-explanation")?.classList.toggle("above", center[1] > layout.h * .62);
+    const note = document.getElementById("launch-explanation");
+    if (note) {
+      const space = layout.w - layout.x - layout.columns * layout.unit;
+      const arena = canvas.parentElement;
+      if (space >= 214) {
+        note.style.maxWidth = `${space - 24}px`;
+        if (note.parentElement !== arena) arena.append(note);
+      } else {
+        note.style.removeProperty("max-width");
+        if (note.parentElement === arena) arena.after(note);
+      }
+    }
     for (const dir of explain ? [0, 1, 2, 3] : options) {
       const blocked = !options.includes(dir);
       const [dx, dy] = R.directions[dir];
       const along = project(piece.x + .5 + dx, piece.y + .5 + dy);
       const angle = Math.atan2(along[1] - center[1], along[0] - center[0]);
-      const radius = Math.max(34, layout.unit * .69);
+      // Keep the crossing pawn visible in the launch lesson, including after rotation.
+      const crossing = dir === view.launch.crossingDir;
+      const radius = crossing ? Math.max(46, 2 * Math.hypot(along[0] - center[0], along[1] - center[1]))
+        : Math.max(34, layout.unit * .69);
+      const offset = crossing && layout.rowHeight < 34 ? Math.max(36, layout.unit * .84) : 0;
       const button = document.createElement("button");
       button.type = "button";
       button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
       button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[dir]}` : `Запустить пешку · ${launchLabels[dir]}`;
       button.setAttribute("aria-label", button.title);
-      button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;
-      button.style.top = `${clamp(center[1] + Math.sin(angle) * radius, 21, layout.h - 21)}px`;
+      button.style.left = `${clamp(center[0] + Math.cos(angle) * radius - Math.sin(angle) * offset, 21, layout.w - 21)}px`;
+      button.style.top = `${clamp(center[1] + Math.sin(angle) * radius + Math.cos(angle) * offset, 21, layout.h - 21)}px`;
       button.style.setProperty("--angle", `${angle + Math.PI / 2}rad`);
       const icon = document.createElement("span");
       icon.textContent = blocked ? "×" : "↑";
