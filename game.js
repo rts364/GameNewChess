@@ -320,7 +320,7 @@
     const id = bindings.size;
     bindings.set(id, handler);
     const classes = ["action", options.red ? "red" : "", options.chosen ? "chosen" : ""].join(" ");
-    return `<button type="button" class="${classes}" data-action="${id}" ${options.disabled ? "disabled" : ""}>
+    return `<button type="button" class="${classes}" ${options.blast ? `data-blast="${options.blast}"` : ""} data-action="${id}" ${options.disabled ? "disabled" : ""}>
       <span class="action-icon" aria-hidden="true">${icon}</span><span><strong>${label}</strong>${detail ? `<small>${detail}</small>` : ""}</span></button>`;
   }
 
@@ -372,7 +372,8 @@
           const detail = c.type === "blast"
             ? "Удар по клеткам " + [...new Set(R.clashVictims(state, c).map(p => R.coordinate(p.x, p.y)))].join(", ")
             : "2 объекта на клетке";
-          return action(`${cardNames[c.type]} · ${R.coordinate(c.x, c.y)}`, detail, "✦", () => onCell(c.x, c.y));
+          return action(`${cardNames[c.type]} · ${R.coordinate(c.x, c.y)}`, detail, "✦", () => onCell(c.x, c.y),
+            { blast: c.type === "blast" ? R.coordinate(c.x, c.y) : null });
         }).join(""),
         next: primary("Оставить столкновения", () => commit(R.endClashes))
       };
@@ -528,6 +529,15 @@
     }));
     undoButton.disabled = !undo.length;
     if (!opponent) atlas.update(s, puzzle, outcome);
+    if (s.phase === "clashes" && outcome === null) {
+      const buttons = [...controls.querySelectorAll("[data-blast]"), cards.querySelector('[data-id="blast"]')];
+      for (const button of buttons) {
+        if (!button) continue;
+        const preview = () => renderBoard(button.dataset.blast || "all");
+        button.onpointerenter = button.onfocus = preview;
+        button.onpointerleave = button.onblur = () => renderBoard();
+      }
+    }
     opponent?.render();
     renderBoard();
   }
@@ -547,7 +557,7 @@
     note.hidden = false;
   }
 
-  function renderBoard() {
+  function renderBoard(blastPreview = null) {
     $("launch-explanation").hidden = true;
     const s = state;
     const outcome = puzzle === null ? null : ChessPuzzles.result(puzzle, s);
@@ -580,7 +590,7 @@
     const currentPiece = R.piece(s, selected);
     const markedPawn = R.piece(s, maneuverId);
     const turns = R.maneuverTargets(s);
-    drawBoard(s, { split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
+    drawBoard(s, { blastPreview, split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? {
         piece: currentPiece, options: launchOptions,
         explain: dir => explainLaunch(s, currentPiece, dir)
