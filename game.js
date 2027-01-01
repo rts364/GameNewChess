@@ -499,7 +499,8 @@
     if (s.phase === "launch" && !R.launchOptions(s, selected).length) {
       selected = R.figures(s, s.active).find(p => R.launchOptions(s, p.id).length)?.id ?? null;
     }
-    $("goal").textContent = R.enabled(s, "clone") ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
+    $("goal").hidden = !opponent && puzzle === null;
+    if (opponent) $("goal").textContent = R.enabled(s, "clone") ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
     const turn = s.phase === "draft" ? "Расстановка" : s.phase === "end" ? "Партия завершена" : `Ход ${s.turn}`;
     $("turn").textContent = R.fields[s.field].name + "  ·  " + turn;
     const badge = $("active-side");
@@ -634,7 +635,8 @@
     const box = $("dialog-content");
     const restarting = (savedGame?.undo ?? undo).length && (savedGame?.state ?? state).phase !== "end";
     box.innerHTML = `<h2>Новая партия</h2>
-      <div class="field-heading">Поле <small>Пропасти отмечены тёмным</small></div>
+      <p id="setup-goal"></p>
+      <div class="field-heading">Поле <small>Пропасти отмечены ${opponent ? "тёмным" : "белым"}</small></div>
       <div class="field-list" role="radiogroup" aria-label="Поле">${Object.entries(R.fields).map(fieldOption).join("")}</div>
       <p class="deck-note" id="duel-note">1×1 · Два тайла, по одному королю. Без ладей и подкреплений.</p>
       <label class="manual-setup"><input type="checkbox" id="manual-draft"> Расставить фигуры вручную</label>
@@ -654,6 +656,8 @@
       const duel = box.querySelector("input[name=field]:checked").value === "duel";
       $("duel-note").hidden = !duel;
       byId.clone.disabled = duel;
+      $("setup-goal").textContent = !duel && byId.clone.checked
+        ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
       byId.clone.closest("label").hidden = duel;
       const pawns = byId.launch.checked;
       byId.turn.disabled = byId.bridge.disabled = !pawns;
