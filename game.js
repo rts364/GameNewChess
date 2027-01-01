@@ -155,8 +155,9 @@
     else next = primary("Вернуться к партии", resumeGame);
     return {
       title: outcome ? "Задача решена" : "Попробуйте ещё раз",
-      hint: outcome ? item.lesson : state.refutation || item.miss || (state.winner === 1
-        ? "Ваш король погиб при столкновении."
+      hint: outcome ? item.lesson : state.refutation || item.miss ||
+        (state.winner === "draw" ? "Ничья. Оба короля погибли. Для победы сохраните своего короля."
+        : state.winner === 1 ? "Ваш король погиб при столкновении."
         : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие."),
       actions: choice("К списку задач", puzzleMenu),
       next
@@ -436,9 +437,7 @@
     const p = launchers.find(item => item.id === selected);
     return {
       title: R.singleLaunch(state) ? "Первый ход · одна пешка" : "Запуск после марша",
-      hint: R.singleLaunch(state) && launchers.length > 1
-        ? `Выберите короля или ладью и нажмите стрелку. Сейчас выбрана ${R.coordinate(p.x, p.y)}.`
-        : `Выберите стрелку на ${R.coordinate(p.x, p.y)}. Пешка сразу летит на две клетки. Столкновение на первой клетке останавливает её.`,
+      hint: `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите стрелку. Пешка летит до двух клеток и останавливается при столкновении.`,
       actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(q.id), { chosen: selected === q.id })).join("")
     };
   }

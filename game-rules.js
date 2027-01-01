@@ -47,7 +47,7 @@ const ChessRules = (() => {
     if (!Object.hasOwn(fields, field)) field = "forks";
     return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, sharedClones: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: fields[field].rows[0].length - 1 },
-      splitAvoidPartner: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
+      splitAvoidPartner: true, kingFirstLaunch: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: [field === "duel" ? "Расстановка королей 1×1." : "Началась расстановка 2–2."] };
   }
 
@@ -523,6 +523,14 @@ const ChessRules = (() => {
 
   function launchOptions(s, id) {
     const p = piece(s, id);
+    // Positions saved before 0.29 allow either type to fire first.
+    if (s.kingFirstLaunch && p?.kind === "rook" &&
+        figures(s, s.active).some(q => q.kind === "king" && launchDirections(s, q).length)) return [];
+    return launchDirections(s, p);
+  }
+
+  function launchDirections(s, p) {
+    const id = p?.id;
     if (!enabled(s, "launch") || s.phase !== "launch" || !p || p.owner !== s.active || p.kind === "pawn" || p.frozen || s.launchDone.includes(id) || at(s, p.x, p.y, id).length) return [];
     return directions.map((_, dir) => dir).filter(dir => {
       let point = step(p.x, p.y, dir);
@@ -537,6 +545,12 @@ const ChessRules = (() => {
 
   function placePawn(s, id, dir) {
     const p = piece(s, id);
+    // A rook's shot can open a blocked line. The kings' turn has already passed.
+    if (s.kingFirstLaunch && p.kind === "rook") {
+      for (const king of figures(s, s.active)) {
+        if (king.kind === "king" && !s.launchDone.includes(king.id)) s.launchDone.push(king.id);
+      }
+    }
     s.launchDone.push(id);
     if (s.cataclysm && enabled(s, "cataclysm")) s.cataclysm.launches++;
     log(s, `Запуск с ${coordinate(p.x, p.y)} · ${["север", "восток", "юг", "запад"][dir]}.`);
