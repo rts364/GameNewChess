@@ -61,6 +61,7 @@ test("Победа через разлёт и взрыв, размен прои�
 });
 
 const lessons = {
+  "standard-turn": [["startAt", 0, 5], ["moveTo", 2, 7, 9], ["launch", 1, 0], ["launch", 2, 0]],
   "head-on": [["launch", 1, 1], ["resolve", 4, 7]],
   "side-on": [["launch", 1, 3], ["resolve", 0, 7]],
   "block-line": [["launch", 1, 0]],
@@ -86,6 +87,39 @@ for (const item of P.sections[0].items) {
 }
 
 const lessonIndex = key => P.list.findIndex(p => p.key === key);
+
+test("Стандартный ход завершается после двух запусков при любом выборе", () => {
+  const index = lessonIndex("standard-turn");
+  assert.equal(P.sections[0].items[0], P.list[index]);
+  function play(s, launches) {
+    if (launches === 2) {
+      assert.equal(s.active, 1);
+      assert.equal(P.result(index, s), true);
+      return;
+    }
+    assert.equal(P.result(index, s), null);
+    const moves = [];
+    if (s.phase === "launch") {
+      for (const p of R.figures(s, 0)) {
+        for (const dir of R.launchOptions(s, p.id)) moves.push([R.launch, p.id, dir]);
+      }
+    } else {
+      const first = s.phase === "choose";
+      const routes = first ? R.openingRoutes(s) : R.moveRoutes(s, 2);
+      for (const choices of routes.values()) {
+        const path = first ? choices.values().next().value : choices;
+        moves.push(first ? [R.startAt, ...path.at(-1)] : [R.moveTo, 2, ...path.at(-1)]);
+      }
+    }
+    assert.ok(moves.length, s.phase);
+    for (const [action, ...args] of moves) {
+      const next = structuredClone(s);
+      assert.ok(action(next, ...args));
+      play(next, launches + Number(action === R.launch));
+    }
+  }
+  play(P.start(index), 0);
+});
 
 test("Встречный запуск закрыт, при повороте той же пешки запуск разрешён", () => {
   const s = P.start(lessonIndex("head-on"));
