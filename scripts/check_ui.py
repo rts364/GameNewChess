@@ -159,15 +159,15 @@ def check(browser, url, width, height, touch):
     press('.launch-arrow[title$="Север"]')
     expect(find("#active-side")).to_have_text("Решено")
     press("#controls .primary")
-    expect(find("#goal")).to_have_text("Почему нет стрелки?")
+    expect(find("#goal")).to_have_text("Почему пешка красная?")
     expect(find("#deck-open")).to_be_hidden()
     north, south, east, west = [find(f'.launch-arrow[title$="{direction}"]').bounding_box()
                                 for direction in ("Север", "Юг", "Восток", "Запад")]
-    expect(find(".launch-arrow.occupied")).to_have_count(1)
-    expect(find(".launch-arrow.occupied")).to_have_text("↑")
-    expect(find(".launch-arrow.occupied")).to_have_attribute("title", "Запустить пешку · Север")
+    for direction, cell in zip(("Север", "Юг", "Восток", "Запад"), ("C4", "C7", "E5", "A5")):
+        selector = ".blocked" if cell == "A5" else ":not(.blocked)"
+        expect(find(f'.launch-arrow{selector}[title$="· {cell} · {direction}"]')).to_have_count(1)
     assert abs(north["x"] - south["x"]) < 1
-    assert abs(north["y"] + south["y"] - 2 * east["y"]) < 1
+    assert abs(2 * north["y"] + south["y"] - 3 * east["y"]) < 1
     assert abs(east["x"] + west["x"] - 2 * north["x"]) < 1
     expect(find(".puzzle-note p")).to_contain_text("Запустить пешку")
     expect(note).to_be_visible()
