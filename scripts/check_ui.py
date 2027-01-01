@@ -66,7 +66,16 @@ def check(browser, url, width, height, touch):
     for key in ["ArrowLeft", *["ArrowDown"] * 4, "Enter", *["ArrowRight"] * 3, "Enter"]:
         board.press(key)
     press('.launch-arrow[title$="Север"]')
-    press("#controls .primary")
+    expect(find("#board-skip button")).to_have_text("Без манёвра")
+    pawn_log = find("#history").text_content()
+    press(".maneuver-arrow[title$='вправо']")
+    expect(find("#active-side")).to_contain_text("Чёрные")
+    expect(find("#turn")).to_contain_text("Ход 2")
+    expect(find("#board-skip button")).to_have_count(0)
+    press("#undo")
+    expect(find("#history")).to_have_text(pawn_log)
+    expect(find(".maneuver-arrow")).to_have_count(2)
+    press("#board-skip button")
     for key in ["ArrowRight", "ArrowRight", *["ArrowUp"] * 3, "Enter", *["ArrowLeft"] * 3, "Enter"]:
         board.press(key)
     expect(find(".launch-arrow.blocked")).to_have_count(0)

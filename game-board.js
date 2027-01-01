@@ -12,7 +12,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
     { light: "#ffffff", middle: "#f2f1e9", dark: "#a6acb4", shadow: "#283039", edge: "#404653" },
     { light: "#575e68", middle: "#20242b", dark: "#06080c", shadow: "#050609", edge: "#c5ccd3" }
   ];
-  const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
+  const atlas = document.body?.dataset?.theme === "atlas";
+  const grass = atlas ? ["#b6b989","#c3c39b","#babe91","#aab48a","#babe91","#b1b887"] : ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
   function toCamera(x, y) {
@@ -80,10 +81,10 @@ function createChessBoard(canvas, onCell, onLaunch) {
   function backdrop() {
     const { w, h } = layout;
     const gradient = ctx.createLinearGradient(0, 0, w * .55, h);
-    gradient.addColorStop(0, "#385978");
-    gradient.addColorStop(.35, "#304b69");
-    gradient.addColorStop(.75, "#1c3656");
-    gradient.addColorStop(1, "#101a30");
+    gradient.addColorStop(0, atlas ? "#899ca1" : "#385978");
+    gradient.addColorStop(.35, atlas ? "#637e89" : "#304b69");
+    gradient.addColorStop(.75, atlas ? "#385466" : "#1c3656");
+    gradient.addColorStop(1, atlas ? "#304049" : "#101a30");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 38; i++) {
@@ -111,7 +112,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const [cx, cy] = toCameraCell(x, y);
     const top = cellTop(cx, cy, .017, projectView);
     if (type === ".") {
-      polygon(top, "#10243ed4", "#98bee72e", .8);
+      polygon(top, atlas ? "#1b3645bd" : "#10243ed4", "#98bee72e", .8);
       return;
     }
     const u = layout.unit;
@@ -479,7 +480,9 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (!layout) return;
     if (view.maneuver) {
       const { pieces, directions, turn } = view.maneuver;
-      const size = Math.min(26, layout.unit * .32, layout.rowHeight * .78);
+      const single = pieces.length === 1;
+      const size = single ? Math.min(40, Math.max(32, layout.unit * .55))
+        : Math.min(28, layout.unit * .36, layout.rowHeight * .85);
       for (const piece of pieces) {
         const [x, y] = project(piece.x + .5, piece.y + .5);
         for (const dir of directions) {
@@ -488,8 +491,9 @@ function createChessBoard(canvas, onCell, onLaunch) {
           button.className = "maneuver-arrow";
           button.title = `Повернуть пешку ${R.coordinate(piece.x, piece.y)} ${dir < 0 ? "влево" : "вправо"}`;
           button.setAttribute("aria-label", button.title);
-          button.style.left = `${x + dir * (layout.unit - size - 2) / 2}px`;
-          button.style.top = `${y - layout.rowHeight * .43}px`;
+          const offset = single ? Math.max(size, layout.unit * .69) : (layout.unit - size - 2) / 2;
+          button.style.left = `${clamp(x + dir * offset, size/2 + 1, layout.w - size/2 - 1)}px`;
+          button.style.top = `${y - (single ? 0 : layout.rowHeight * .43)}px`;
           button.style.setProperty("--size", `${size}px`);
           button.textContent = dir < 0 ? "↶" : "↷";
           button.addEventListener("click", () => turn(piece.id, dir));

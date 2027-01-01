@@ -31,7 +31,7 @@
   });
   let undo = [];
   let bindings = new Map();
-  let selected, draftKind, mode, clash, maneuverId, message;
+  let selected, draftKind, clash, maneuverId, message;
 
   const cards = $("action-cards");
   const toggleCards = $("toggle-cards");
@@ -62,7 +62,6 @@
     forecastTurns = 0;
     selected = null;
     draftKind = null;
-    mode = R.maneuverTargets(state).length ? "maneuver" : null;
     clash = null;
     maneuverId = null;
     message = "";
@@ -170,6 +169,20 @@
     if (!action(state, ...args)) return fail("Это действие сейчас недоступно.");
     if (opponent) opponent.record([Object.keys(R).find(name => R[name] === action), ...args]);
     else undo.push(snapshot);
+
+    // Keep the command stream replayable, but undo the player's action and
+    // its automatic transition together. Lessons can end mid-turn.
+    if (state.phase === "pawns" && !R.maneuverTargets(state).length && !R.buildTargets(state).length
+        && (puzzle === null || ChessPuzzles.result(puzzle, state) === null)) {
+      if (R.endPawns(state)) opponent?.record(["endPawns"]);
+    }
+    // A frozen side has no distance to choose. A custom deck can freeze
+    // both sides indefinitely, so do not spin through more than one round.
+    if (!opponent && puzzle === null) {
+      for (let i = 0; i < 2 && state.phase === "choose" && !R.movingFigure(state); i++) {
+        R.startsMove(state, R.distances[0]);
+      }
+    }
     if (puzzle !== null && state.active === 1) {
       ChessPuzzles.list[puzzle].reply?.(state);
       hintOpen = false;
@@ -179,7 +192,6 @@
       try { localStorage.setItem(puzzleKey(puzzle), "1"); } catch {}
     }
     clearSelection();
-    if (action === R.moveFigure && state.phase === "move") mode = "step";
     $("announce").textContent = state.log.at(-1);
     render();
   }
@@ -198,8 +210,7 @@
     render();
   }
 
-  function select(kind, id = null) {
-    mode = kind;
+  function select(id) {
     selected = id;
     maneuverId = null;
     message = "";
@@ -228,7 +239,7 @@
 
   function targets(routes) {
     const s = state;
-    if (mode === "clone") return R.cloneTargets(s, selected);
+    if (s.phase === "reinforce") return R.cloneTargets(s, selected);
     switch (s.phase) {
       case "draft": {
         const cells = [];
@@ -243,8 +254,7 @@
       case "move":
         return routes ? [...routes.values()].map(path => path.at(-1)) : R.moveTargets(s, selected);
       case "pawns":
-        if (mode === "build") return R.buildTargets(s).map(p => [p.x, p.y]);
-        return R.maneuverTargets(s).map(p => [p.x, p.y]);
+        return [...R.maneuverTargets(s), ...R.buildTargets(s)].map(p => [p.x, p.y]);
       default:
         return [];
     }
@@ -256,7 +266,14 @@
     if (puzzle !== null && ChessPuzzles.result(puzzle, state) !== null) return;
     const s = state;
     const pieces = R.at(s, x, y);
-    if (mode === "clone") return commit(R.clone, selected, x, y);
+    if (s.phase === "reinforce") {
+      const source = pieces.find(p => R.cloneTargets(s, p.id).length);
+      if (source) return select(source.id);
+      if (!R.cloneTargets(s, selected).some(([tx, ty]) => tx === x && ty === y)) {
+        return fail("Нажмите свободную подсвеченную клетку рядом с выбранной фигурой.");
+      }
+      return commit(R.clone, selected, x, y);
+    }
     switch (s.phase) {
       case "cataclysm":
         return R.cataclysmTargets(s).includes(x) ? commit(R.cataclysm, x) : fail("Выберите подсвеченную крайнюю вертикаль.");
@@ -264,13 +281,10 @@
         if (!R.canPlace(s, x, y)) return fail("Выберите подсвеченную стартовую клетку. На каждом тайле 4×4 может стоять только одна стартовая фигура.");
         return commit(R.place, draftKind, x, y);
       case "pawns": {
-        if (mode === "build") {
-          const target = R.buildTargets(s).find(p => p.x === x && p.y === y);
-          return target ? commit(R.build, target.id) : fail("Выберите свою пешку над подсвеченной пропастью.");
-        }
+        const bridge = R.buildTargets(s).find(p => p.x === x && p.y === y);
+        if (bridge) return commit(R.build, bridge.id);
         const target = R.maneuverTargets(s).find(p => p.x === x && p.y === y);
         if (!target) return fail("Для манёвра выберите подсвеченную пешку.");
-        mode = "maneuver";
         maneuverId = maneuverId === target.id ? null : target.id;
         message = "";
         return render();
@@ -290,18 +304,15 @@
         if (!options) return fail("Выберите подсвеченную конечную клетку.");
         return commit(R.startAt, x, y);
       }
-      case "move": {
-        if (mode !== "step") return commit(R.moveTo, selected, x, y);
-        if (R.moveTargets(s, selected).some(([tx, ty]) => tx === x && ty === y)) return commit(R.moveFigure, selected, x, y);
-        return fail("Выберите подсвеченную клетку для следующего шага.");
-      }
+      case "move":
+        return commit(R.moveTo, selected, x, y);
       case "launch": {
         const p = pieces.find(item => R.launchOptions(s, item.id).length);
-        if (p) return select(null, p.id);
+        if (p) return select(p.id);
         return;
       }
     }
-    if (pieces.length) return select(null, pieces.find(p => p.kind === "pawn")?.id ?? pieces[0].id);
+    if (pieces.length) return select(pieces.find(p => p.kind === "pawn")?.id ?? pieces[0].id);
   }
 
   function action(label, detail, icon, handler, options = {}) {
@@ -324,14 +335,6 @@
     return `<button type="button" class="primary" data-action="${id}">${label}</button>`;
   }
 
-  function cloneControls() {
-    if (mode === "clone") return primary("Вернуться к этапу", () => select(null));
-    return state.clones.filter(id => R.cloneTargets(state, id).length).map(id => {
-      const p = R.piece(state, id);
-      return action("Подкрепление", `${R.kinds[p.kind]} · ${R.coordinate(p.x, p.y)}`, symbols[p.kind], () => select("clone", id));
-    }).join("");
-  }
-
   function draftControls() {
     const available = R.draftKinds(state);
     if (!available.includes(draftKind)) draftKind = available[0];
@@ -344,20 +347,17 @@
   }
 
   function pawnControls() {
-    const build = R.buildTargets(state).length;
-    const maneuver = R.maneuverTargets(state).length;
-    const directions = R.maneuverDirections(state);
-    const menu = (R.enabled(state, "bridge") ? action("Мост", `Земля в запасе: ${state.stock[state.active]} из 2`, "▧", () => mode === "build" ? select(maneuver ? "maneuver" : null) : select("build"), { chosen: mode === "build", disabled: !build }) : "")
-      + (R.enabled(state, "turn") ? action("Манёвр", "Одна пешка на 90° за ход", "↶", () => select(mode === "maneuver" ? null : "maneuver"), { chosen: mode === "maneuver", disabled: !maneuver }) : "");
-    const options = mode === "maneuver" && maneuverId != null ? `<div class="choice-grid">${directions.map(dir => choice(dir < 0 ? "Влево" : "Вправо", () => commit(R.maneuver, [maneuverId], dir))).join("")}</div>` : "";
-    let hint = "Запуски завершены. Можно перейти дальше.";
-    if (build) hint = "Под пешкой над пропастью можно построить мост.";
-    if (mode === "build") hint = "Выберите подсвеченную пешку над пропастью.";
-    else if (mode === "maneuver") hint = maneuverId != null
-      ? "Выберите направление поворота или нажмите на другую пешку."
-      : "Нажмите стрелку у пешки, чтобы повернуть её на 90°.";
-    else if (maneuver) hint = "Можно повернуть одну подсвеченную пешку.";
-    return { title: "Действия пешек", hint, actions: menu + options, next: primary("Завершить этап", () => commit(R.endPawns)) };
+    const build = R.buildTargets(state);
+    const maneuver = R.maneuverTargets(state);
+    const hints = [];
+    if (maneuver.length) hints.push("Стрелка у пешки поворачивает её на 90°.");
+    if (build.length) hints.push("Для моста нажмите на саму пешку над пропастью.");
+    const label = maneuver.length && build.length ? "Без манёвра и моста"
+      : build.length ? "Пропустить мост" : "Без манёвра";
+    const options = maneuverId == null ? "" : R.maneuverDirections(state).map(dir =>
+      choice(dir < 0 ? "Влево" : "Вправо", () => commit(R.maneuver, [maneuverId], dir))).join("");
+    return { title: build.length ? (maneuver.length ? "Манёвр и мост" : "Мост") : "Манёвр",
+      hint: hints.join(" "), actions: options, next: primary(label, () => commit(R.endPawns)) };
   }
 
   function clashControls() {
@@ -373,7 +373,7 @@
             : "2 объекта на клетке";
           return action(`${cardNames[c.type]} · ${R.coordinate(c.x, c.y)}`, detail, "✦", () => onCell(c.x, c.y));
         }).join(""),
-        next: primary("Завершить ход", () => commit(R.endClashes))
+        next: primary("Оставить столкновения", () => commit(R.endClashes))
       };
     }
     const { item, options, play } = split;
@@ -386,7 +386,7 @@
     };
     return {
       title: `Разлёт · ${R.coordinate(item.x, item.y)} · ${R.sides[a.owner]}`,
-      hint: "Выберите номер на поле или строку ниже. При вылете за край на поле показан только оставшийся участник пары.",
+      hint: "Нажмите на миниатюру на поле. Одинаковые номера обозначают одну пару.",
       actions: options.map(o => choice(
         `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${label(b, o.b)}</span>`,
         () => play(o.dir))).join("") + choice("Другие клетки", () => { clash = null; message = ""; render(); })
@@ -399,40 +399,33 @@
       const title = !p ? "Движение" : p.kind === "king" ? "Ход короля" : "Ход ладьи";
       if (!p) return { title, hint: "Нет свободных фигур.", actions: "",
         next: primary("Продолжить", () => commit(R.startsMove, R.distances[0])) };
-      if (mode === "manual") {
-        return { title,
-          hint: "Выберите дистанцию для пошагового движения.",
-          actions: R.distances.map(d => choice(d + " шага", () => {
-            commit(R.startsMove, d);
-            select("step", p.id);
-          })).join("") + choice("Назад", () => select(null))
-        };
-      }
       const fall = [...opening.values()].some(options => !R.land(state, ...options.values().next().value.at(-1)));
       return { title,
-        hint: `Выберите клетку в 2 или 3 шагах от ${R.coordinate(p.x, p.y)}. ${[...opening.values()].some(o => o.size > 1) ? "На клетке «2/3» дистанцию задаст следующая фигура." : "Дистанция общая для всех ваших фигур."}`
+        hint: `Нажмите подсвеченную клетку в 2 или 3 шагах от ${R.coordinate(p.x, p.y)}. ${[...opening.values()].some(o => o.size > 1) ? "На клетке «2/3» дистанцию задаст следующая фигура." : "Дистанция общая для всех ваших фигур."}`
           + (fall ? " На клетке пропасти фигура погибнет." : ""),
-        actions: choice("Идти по шагам", () => select("manual"))
+        actions: ""
       };
     }
     if (state.phase === "move") {
       const p = R.piece(state, selected);
       const left = state.move.distance - state.move.visited.length;
-      const manual = mode === "step";
       const forced = R.moveTargets(state, p.id).every(([x, y]) => !R.land(state, x, y));
       return {
         title: p.kind === "rook" ? "Ход ладьи" : "Ход короля",
-        hint: `Ходит ${R.kinds[p.kind]} с ${R.coordinate(p.x, p.y)}. Осталось шагов: ${left}. `
-          + (forced ? "Нет хода по земле. Выберите пропасть — фигура погибнет." : manual ? "Выберите следующий шаг." : "Выберите конечную клетку. Кольцо — ход, ромб — столкновение."),
-        actions: choice(manual ? "Показать конечные клетки" : "Идти по шагам", () => select(manual ? null : "step", p.id))
+        hint: `От ${R.coordinate(p.x, p.y)} · ${left} шага. `
+          + (forced ? "Нет хода по земле. Выберите пропасть — фигура погибнет." : "Нажмите конечную клетку. Ромб отмечает столкновение."),
+        actions: ""
       };
     }
     if (state.phase === "reinforce") {
+      const sources = state.clones.filter(id => R.cloneTargets(state, id).length);
+      if (!sources.includes(selected)) selected = sources[0];
+      const p = R.piece(state, selected);
       return {
         title: "Подкрепление",
-        hint: mode === "clone" ? "Поставьте клон на подсвеченную клетку земли." : "Выберите клона из общего резерва или завершите этап. Второго клона того же типа за партию получить нельзя.",
-        actions: cloneControls(),
-        next: mode === "clone" ? "" : primary("Завершить этап", () => commit(R.endTurn))
+        hint: `Поставьте клона рядом с ${R.coordinate(p.x, p.y)} на подсвеченную клетку.`
+          + (sources.length > 1 ? " Для смены фигуры нажмите на неё." : ""),
+        actions: "", next: primary("Без подкрепления", () => commit(R.endTurn))
       };
     }
   }
@@ -445,7 +438,7 @@
       hint: R.singleLaunch(state) && launchers.length > 1
         ? `Выберите короля или ладью и нажмите стрелку. Сейчас выбрана ${R.coordinate(p.x, p.y)}.`
         : `Выберите стрелку на ${R.coordinate(p.x, p.y)}. Пешка сразу летит на две клетки. Столкновение на первой клетке останавливает её.`,
-      actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(null, q.id), { chosen: selected === q.id })).join("")
+      actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(q.id), { chosen: selected === q.id })).join("")
     };
   }
 
@@ -486,8 +479,8 @@
     $("deck-open").hidden = puzzle !== null;
     opening = outcome === null && s.phase === "choose" ? R.openingRoutes(s) : null;
     if (opening) selected = R.movingFigure(s)?.id;
-    if (s.phase === "move" && mode !== "clone") selected = R.movingFigure(s).id;
-    if (s.phase === "launch" && mode !== "clone" && !R.launchOptions(s, selected).length) {
+    if (s.phase === "move") selected = R.movingFigure(s).id;
+    if (s.phase === "launch" && !R.launchOptions(s, selected).length) {
       selected = R.figures(s, s.active).find(p => R.launchOptions(s, p.id).length)?.id ?? null;
     }
     $("goal").textContent = R.enabled(s, "clone") ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
@@ -531,6 +524,7 @@
       return item;
     }));
     $("undo").disabled = !undo.length;
+    if (!opponent) atlas.update(s, puzzle, outcome);
     opponent?.render();
     renderBoard();
   }
@@ -575,23 +569,26 @@
       return;
     }
     const routes = opening ? new Map([...opening].map(([cell, options]) => [cell, options.values().next().value]))
-      : s.phase === "move" && mode !== "step" ? R.moveRoutes(s, selected) : null;
+      : s.phase === "move" ? R.moveRoutes(s, selected) : null;
     const cells = targets(routes);
-    const danger = (opening || s.phase === "move") && selected != null && mode !== "clone"
+    const danger = (opening || s.phase === "move") && selected != null
       ? cells.filter(([x, y]) => !R.land(s, x, y) || R.at(s, x, y).length) : [];
-    const launchOptions = mode !== "clone" ? R.launchOptions(s, selected) : [];
+    const launchOptions = R.launchOptions(s, selected);
     const currentPiece = R.piece(s, selected);
     const markedPawn = R.piece(s, maneuverId);
+    const turns = R.maneuverTargets(s);
     drawBoard(s, { split: splitPreview(), selected: currentPiece, targets: cells, danger, routes, opening,
       launch: launchOptions.length ? {
         piece: currentPiece, options: launchOptions,
         explain: dir => explainLaunch(s, currentPiece, dir)
       } : null,
-      maneuver: mode === "maneuver" ? {
-        pieces: R.maneuverTargets(s), directions: R.maneuverDirections(s),
+      maneuver: turns.length ? {
+        pieces: markedPawn ? [markedPawn] : turns, directions: R.maneuverDirections(s),
         turn: (id, dir) => commit(R.maneuver, [id], dir)
       } : null,
-      marked: markedPawn ? [[markedPawn.x, markedPawn.y]] : [] });
+      marked: s.phase === "reinforce"
+        ? s.clones.filter(id => R.cloneTargets(s, id).length).map(id => R.piece(s, id)).map(p => [p.x,p.y])
+        : R.buildTargets(s).map(p => [p.x, p.y]).concat(markedPawn ? [[markedPawn.x, markedPawn.y]] : []) });
   }
 
   function fieldOption([id, field]) {
@@ -667,13 +664,15 @@
     clearSelection(); render();
   }
 
-  controls.addEventListener("click", event => {
+  function performAction(event) {
     const button = event.target.closest("button[data-action]");
     if (button && !button.disabled) {
       if (forecastTurns) return closeForecast();
       bindings.get(Number(button.dataset.action))();
     }
-  });
+  }
+  controls.addEventListener("click", performAction);
+  const atlas = opponent ? null : setupAtlas(controls, resumeGame, closeForecast, performAction);
   $("undo").addEventListener("click", stepBack);
   $("puzzles").addEventListener("click", puzzleMenu);
   if (!opponent) $("restart").addEventListener("click", setup);
