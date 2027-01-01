@@ -47,6 +47,16 @@ const ChessCards = (() => {
     return `<span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%"></span>`;
   }
 
+  function description(id, s) {
+    const [, title, , current] = cards.get(id);
+    const classic = {
+      split: "Разведите пару на противоположные соседние клетки. Пути пешек не должны пересекаться. Пешке нельзя смотреть на уцелевшую фигуру из пары.",
+      blast: "В центре и на всей горизонтали и вертикали погибают и фигуры, и пешки."
+    };
+    const rule = s.freeClashes ? current : classic[id] || current;
+    return { title, rule };
+  }
+
   function mount(container, s) {
     container.innerHTML = rows.map(([name, group]) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
         ${group.map(([id, title, caption]) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
@@ -59,12 +69,7 @@ const ChessCards = (() => {
       for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
       details.hidden = !button;
       if (!button) return;
-      const [, title, , current] = cards.get(button.dataset.id);
-      const classic = {
-        split: "Разведите пару на противоположные соседние клетки. Пути пешек не должны пересекаться. Пешке нельзя смотреть на уцелевшую фигуру из пары.",
-        blast: "В центре и на всей горизонтали и вертикали погибают и фигуры, и пешки."
-      };
-      const rule = s.freeClashes ? current : classic[button.dataset.id] || current;
+      const { title, rule } = description(button.dataset.id, s);
       const heading = document.createElement("strong");
       heading.textContent = title;
       const lead = document.createElement("b");
@@ -140,5 +145,5 @@ const ChessCards = (() => {
       button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
-  return { render, rows, availableCards, required, cardArt };
+  return { description, render, rows, availableCards, required, cardArt };
 })();

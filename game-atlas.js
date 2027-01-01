@@ -13,7 +13,10 @@ function setupAtlas(controls, resumeGame, closeForecast) {
   steps.innerHTML = `
     <div id="steps" aria-label="Этапы хода"><span>Фигуры</span><span>Пешки</span><span>Столкновения</span></div>`;
   controls.setAttribute("aria-live", "polite");
-  steps.append(controls);
+  const currentCards = document.createElement("section");
+  currentCards.id = "current-cards";
+  currentCards.setAttribute("aria-label", "Карты текущего действия");
+  steps.append(controls, currentCards);
   shell.append(steps);
   one(".arena").after(tools);
   forecast.insertAdjacentHTML("afterbegin", "<span>Прогноз пешек</span>");
@@ -40,10 +43,17 @@ function setupAtlas(controls, resumeGame, closeForecast) {
   actions.setAttribute("aria-label", "Действия хода");
   actions.append($("undo"), skip);
 
-  function update(s, puzzle, outcome) {
+  function update(s, puzzle, outcome, selectedCard) {
     const finished = outcome !== null || s.phase === "end";
     const phase = finished || s.phase === "draft" ? -1 : s.phase === "clashes" ? 2 :
       ["air","launch","pawns"].includes(s.phase) ? 1 : 0;
+    const ids = phase < 0 ? [] : selectedCard ? [selectedCard] : [...ChessCards.availableCards(s)];
+    currentCards.hidden = !ids.length;
+    currentCards.innerHTML = ids.map(id => {
+      const { title, rule } = ChessCards.description(id, s);
+      return `<article class="current-card${ChessCards.required.has(id) ? " mandatory" : ""}" data-id="${id}">
+        <strong>${title}</strong>${ChessCards.cardArt(id)}<p>${rule}</p></article>`;
+    }).join("");
     $("steps").hidden = phase < 0;
     Array.from($("steps").children).forEach((el,i) => {
       if (i === phase) el.setAttribute("aria-current","step");
