@@ -13,7 +13,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     { light: "#575e68", middle: "#20242b", dark: "#06080c", shadow: "#050609", edge: "#c5ccd3" }
   ];
   const atlas = document.body?.dataset?.theme === "atlas";
-  const grass = atlas ? ["#b6b989","#c3c39b","#babe91","#aab48a","#babe91","#b1b887"] : ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
+  const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
   function toCamera(x, y) {
@@ -110,9 +110,24 @@ function createChessBoard(canvas, onCell, onLaunch) {
   function terrain(x, y) {
     const type = state.board[y][x];
     const [cx, cy] = toCameraCell(x, y);
-    const top = cellTop(cx, cy, .017, projectView);
+    const top = cellTop(cx, cy, atlas ? 0 : .017, projectView);
+    if (atlas) {
+      polygon(top, type === "." ? "#fff" : "#00eeee", "#162c33", 1);
+    } else {
+      drawIsland(top, type, x, y, cx, cy);
+    }
+    if (type === "A" || type === "B") {
+      const row = type === "A" ? y + .14 : y + .86;
+      const start = project(x + .13, row), end = project(x + .87, row);
+      const thickness = Math.max(3, layout.rowHeight * .11);
+      line(start, end, type === "A" ? "#b4d2cb" : "#345450", thickness + 2);
+      line(start, end, type === "A" ? "#10151e" : "#fffef3", thickness);
+    }
+  }
+
+  function drawIsland(top, type, x, y, cx, cy) {
     if (type === ".") {
-      polygon(top, atlas ? "#1b3645bd" : "#10243ed4", "#98bee72e", .8);
+      polygon(top, "#10243ed4", "#98bee72e", .8);
       return;
     }
     const u = layout.unit;
@@ -135,13 +150,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
     polygon(top, surface, "#193e43", 1);
     line(a, b, "#d5ffe454", 1.4);
     line(d, c, "#17494175", 1.6);
-    if (type === "A" || type === "B") {
-      const row = type === "A" ? y + .14 : y + .86;
-      const start = project(x + .13, row), end = project(x + .87, row);
-      const thickness = Math.max(3, layout.rowHeight * .11);
-      line(start, end, type === "A" ? "#b4d2cb" : "#345450", thickness + 2);
-      line(start, end, type === "A" ? "#10151e" : "#fffef3", thickness);
-    }
   }
 
   function tint(x, y, color, edge, width = 1.6) {
@@ -488,7 +496,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const sideways = rotation % 2 === 1;
     for (let x = 0; x < layout.columns; x++) {
       const [px, py] = projectView(x + .5, layout.rows);
-      ctx.fillText(label(toBoardCell(x, 0), sideways), px, py + u * .2 + 11);
+      ctx.fillText(label(toBoardCell(x, 0), sideways), px, py + (atlas ? 14 : u * .2 + 11));
     }
     for (let y = 0; y < layout.rows; y++) {
       const [px, py] = projectView(0, y + .5);
@@ -576,14 +584,24 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     const columns = rotation % 2 ? boardHeight : boardWidth;
     const rows = rotation % 2 ? boardWidth : boardHeight;
-    // Leave room for the camera controls above and the coordinates and key below.
-    const maxWidth = columns * (h - 100) / (rows * .58 + .2);
-    const top = Math.max((w - maxWidth) / 2 < 100 ? 56 : 40, Math.ceil(maxWidth / columns * .42 + 7));
-    const available = h - top - 60;
-    const unit = Math.min((w - 56) / columns, available / (rows * .58 + .2));
-    const rowHeight = Math.min(unit * .86, (available - unit * .2) / rows);
+    let unit, rowHeight, top;
+    if (atlas) {
+      // Flat tiles need only the crown above and coordinates and legend below.
+      const available = h - 62;
+      unit = Math.min((w - 44) / columns, available / (rows * .58 + .43));
+      rowHeight = Math.min(unit, (available - unit * .43) / rows);
+      top = 6 + (available + unit * .43 - rows * rowHeight) / 2;
+    } else {
+      // Leave room for the camera controls above and the coordinates and key below.
+      const maxWidth = columns * (h - 100) / (rows * .58 + .2);
+      const padding = Math.max((w - maxWidth) / 2 < 100 ? 56 : 40, Math.ceil(maxWidth / columns * .42 + 7));
+      const available = h - padding - 60;
+      unit = Math.min((w - 56) / columns, available / (rows * .58 + .2));
+      rowHeight = Math.min(unit * .86, (available - unit * .2) / rows);
+      top = padding + (available - rows * rowHeight - unit * .2) / 2;
+    }
     layout = { w, h, unit, rowHeight, columns, rows,
-      x: (w - columns * unit) / 2, y: top + (available - rows * rowHeight - unit * .2) / 2 };
+      x: (w - columns * unit) / 2, y: top };
     draw();
     renderBoardArrows();
   }

@@ -24,6 +24,7 @@ def check(browser, url, width, height, touch):
 
     page.goto(url)
     expect(find("#turn")).to_contain_text("Ход 1")
+    expect(find("#goal")).to_be_hidden()
     expect(find(".instruction .cue")).to_have_text(["C12", "2 или 3 шага"])
     board = find("#board")
     expect(board).to_be_visible()
@@ -52,9 +53,11 @@ def check(browser, url, width, height, touch):
     expect(find("[data-puzzle]").first).to_be_visible()
     press("#resume")
     press("#restart")
+    expect(find("#setup-goal")).to_have_text("Уничтожьте последнего короля соперника")
     press("#confirm-restart")
     expect(find("#dialog")).to_be_hidden()
     expect(find("#turn")).to_contain_text("Ход 1")
+    expect(find("#goal")).to_be_hidden()
     expect(find("#undo")).to_be_disabled()
     if not touch:
         # Keyboard selection starts at D6. Move the white king from C12 to C10.
@@ -263,6 +266,7 @@ def check(browser, url, width, height, touch):
     expect(find(".puzzle-tabs button").last).to_contain_text("6/6")
     press("#resume")
     expect(find("#turn")).to_contain_text("Ход 1")
+    expect(find("#goal")).to_be_hidden()
     expect(find("#undo")).to_be_disabled()
     for key, title in [("far-bank", "Дальний берег"), ("pendulum", "Маятник"), ("last-salvo", "Последний залп")]:
         page.goto(url + "?puzzle=" + key)
