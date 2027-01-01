@@ -161,6 +161,11 @@ def check(browser, url, width, height, touch):
     press("#controls .primary")
     expect(find("#goal")).to_have_text("Почему нет стрелки?")
     expect(find("#deck-open")).to_be_hidden()
+    north, south, east, west = [find(f'.launch-arrow[title$="{direction}"]').bounding_box()
+                                for direction in ("Север", "Юг", "Восток", "Запад")]
+    assert abs(north["x"] - south["x"]) < 1
+    assert abs(north["y"] + south["y"] - 2 * east["y"]) < 1
+    assert abs(east["x"] + west["x"] - 2 * north["x"]) < 1
     press(".launch-arrow.blocked")
     expect(find("#launch-explanation")).to_contain_text("встречный запуск")
     expect(note).to_be_in_viewport(ratio=0.99)

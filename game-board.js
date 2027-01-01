@@ -530,18 +530,22 @@ function createChessBoard(canvas, onCell, onLaunch) {
       const [dx, dy] = R.directions[dir];
       const along = project(piece.x + .5 + dx, piece.y + .5 + dy);
       const angle = Math.atan2(along[1] - center[1], along[0] - center[0]);
-      // Keep the crossing pawn visible in the launch lesson.
-      const crossing = dir === view.launch.crossingDir;
-      const radius = crossing ? Math.max(46, 2 * Math.hypot(along[0] - center[0], along[1] - center[1]))
-        : Math.max(34, layout.unit * .69);
-      const offset = crossing && layout.rowHeight < 34 ? Math.max(36, layout.unit * .84) : 0;
       const button = document.createElement("button");
+      let radius = Math.max(34, layout.unit * .69);
+      if (view.launch.crossingDir != null) {
+        // Centre the lesson buttons on C6, C10, B8 and D8 at every zoom level.
+        const steps = dir % 2 === view.launch.crossingDir % 2 ? 2 : 1;
+        radius = steps * Math.hypot(along[0] - center[0], along[1] - center[1]);
+        const size = clamp(layout.rowHeight, 24, 40);
+        button.style.width = button.style.height = `${size}px`;
+        button.style.fontSize = `${size * .64}px`;
+      }
       button.type = "button";
       button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
       button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[opposite(dir)]}` : `Запустить пешку · ${launchLabels[opposite(dir)]}`;
       button.setAttribute("aria-label", button.title);
-      button.style.left = `${clamp(center[0] + Math.cos(angle) * radius - Math.sin(angle) * offset, 21, layout.w - 21)}px`;
-      button.style.top = `${clamp(center[1] + Math.sin(angle) * radius + Math.cos(angle) * offset, 21, layout.h - 21)}px`;
+      button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;
+      button.style.top = `${clamp(center[1] + Math.sin(angle) * radius, 21, layout.h - 21)}px`;
       button.style.setProperty("--angle", `${angle + Math.PI / 2}rad`);
       const icon = document.createElement("span");
       icon.textContent = blocked ? "×" : "↑";
