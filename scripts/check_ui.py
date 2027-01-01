@@ -69,7 +69,7 @@ def check(browser, url, width, height, touch):
     press("#toggle-cards")
     expect(find("#action-cards")).to_be_hidden()
     expect(find(".current-card strong")).to_have_text("Движение")
-    expect(find(".current-card p")).to_be_visible()
+    expect(find(".current-card .card-rule")).to_be_visible()
     press("#toggle-cards")
     expect(find("#action-cards")).to_be_visible()
     press("#help")
@@ -112,16 +112,19 @@ def check(browser, url, width, height, touch):
     expect(find(".current-card strong")).to_have_text("Запуск")
     opening = "В первый ход белые запускают только одну пешку."
     expect(find(".instruction")).to_contain_text(opening)
-    expect(find(".current-card p")).not_to_contain_text("первый ход")
-    expect(find(".current-card p b")).to_have_text("Пешка летит до 2 клеток.")
-    expect(find(".current-card p b")).to_have_css("display", "block")
-    expect(find(".current-card p")).to_contain_text("Встречный запуск по свободной линии запрещён.")
-    expect(find(".current-card p")).to_be_visible()
+    expect(find(".current-card .card-rule")).not_to_contain_text("первый ход")
+    expect(find(".current-card .card-rule b")).to_have_text("Пешка летит до 2 клеток.")
+    expect(find(".current-card .card-rule b")).to_have_css("display", "block")
+    expect(find(".current-card li")).to_have_text([
+        "Каждая доступная фигура запускает одну пешку.",
+        "Встречный запуск запрещён.",
+    ])
+    expect(find(".current-card .card-rule")).to_be_visible()
     press('.launch-arrow[title$="Север"]')
     expect(find("#board-skip button")).to_have_text("Пропустить манёвр")
     expect(find(".rule-card.available[data-id=turn]")).to_be_visible()
     expect(find(".current-card strong")).to_have_text("Манёвр")
-    expect(find(".current-card p")).to_be_visible()
+    expect(find(".current-card .card-rule")).to_be_visible()
     expect(find("#players .player")).to_have_count(0)
     expect(find("#players .shared-reserve")).to_be_visible()
     # Check before clicking. Playwright would scroll an offscreen button into view.
@@ -200,7 +203,7 @@ def check(browser, url, width, height, touch):
         launch.tap()
     else:
         launch.hover()
-    expect(find("#intro-detail")).to_contain_text("Сначала стреляют короли")
+    expect(find("#intro-detail li:last-child")).to_contain_text("Встречный запуск запрещён.")
     expect(find("#intro-detail")).to_be_in_viewport(ratio=0.99)
     deck.locator('[data-id="split"]').focus()
     expect(find("#intro-detail")).to_contain_text("пару одного цвета")

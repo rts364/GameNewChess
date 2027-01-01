@@ -33,25 +33,26 @@ function createGuide(){
   guide.className="card-guide";
   guide.innerHTML=`<summary>Карточки действий</summary>
     <p class="guide-status"></p><div class="guide-list"></div>
-    <p id="guide-rule" aria-live="polite" hidden></p>`;
+    <div id="guide-rule" aria-live="polite" hidden></div>`;
   controls.after(guide);
   const list=guide.querySelector(".guide-list");
   const rule=guide.querySelector("#guide-rule");
   const status=guide.querySelector(".guide-status");
   const items=[];
+  let guideState;
   let selected=null;
   for(const [phase,group] of ChessCards.rows){
     const row=document.createElement("div");
     row.setAttribute("role","group");
     row.setAttribute("aria-label",phase);
     list.append(row);
-    for(const [id,title,,text] of group){
+    for(const [id,title] of group){
       const type=id==="march" ? "Автоматически" : ChessCards.required.has(id) ? "Обязательно" : "По желанию";
       const card=button(row,title,()=>{
         selected=selected===card ? null : card;
         for(const item of items) item.card.setAttribute("aria-expanded",String(item.card===selected));
         rule.hidden=!selected;
-        rule.textContent=selected ? type+" · "+text : "";
+        rule.innerHTML=selected ? type+" "+ChessCards.description(id,guideState).html : "";
       },"guide-card");
       card.dataset.id=id;
       card.setAttribute("aria-expanded","false");
@@ -60,6 +61,7 @@ function createGuide(){
     }
   }
   return s=>{
+    guideState=s;
     const available=ChessCards.availableCards(s);
     for(const {id,title,card} of items){
       card.hidden=!R.enabled(s,id);

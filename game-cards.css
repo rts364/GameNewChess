@@ -209,4 +209,6 @@
 .card-details { line-height: 1.4; }
 .card-details strong { display: block; color: var(--gold); margin-bottom: 4px; }
 .card-details b { color: var(--blue); }
-:is(.current-card, .card-details)[data-id="launch"] b { display: block; margin-bottom: .35em; }
+:is(.card-rule, .card-details) b { display: block; }
+:is(.card-rule, .card-details) ul { margin: .35em 0 0; padding-left: 1.25em; }
+:is(.card-rule, .card-details) li + li { margin-top: .2em; }
