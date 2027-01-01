@@ -47,6 +47,16 @@ const ChessPuzzles = (() => {
       lesson: "С A4 вы отправили пешку на C4. На следующем «Марше» она накрыла бы D4. Чёрные выбрали C3, и вы вернулись на B3 для решающего запуска.",
       field: "duel", pieces: [[0, "king", "B3"], [1, "king", "D2"], [1, "pawn", "D3", 0]],
       reply: defendPendulum
+    },
+    {
+      key: "last-salvo", title: "Последний залп",
+      goal: "Поставьте мат в два хода при любой защите. Играйте королём и ладьёй. Чёрная пешка F2 летит к F3. «Манёвр» отключён.",
+      hint: "Одна пешка на следующем «Марше» может накрыть и C1, и B1. Как второй пешкой перекрыть выход на B5?",
+      secondGoal: "Чёрные ушли на B4. Обе их пешки теперь над пропастью, на D4 и F4. Ваш второй ход.",
+      secondHint: "Соберите тройку на F4. Ладья должна успеть выстрелить, прежде чем в неё попадёт пешка короля.",
+      lesson: "Пешки с D1 и C5 закрыли три выхода. На B4 короля достал взрыв над пропастью. Ладья выстрелила первой и приняла пешку короля. «Разлёт» сбросил ладью в пропасть на H4, а пешка стала третьей на F4.",
+      field: "passes", pieces: [[0, "king", "H1"], [0, "rook", "G5"], [1, "king", "C3"], [1, "pawn", "F2", 2]],
+      reply: defendSalvo
     }
   ];
 
@@ -261,6 +271,30 @@ const ChessPuzzles = (() => {
     R.startAt(s, 3, 2);
     R.resolve(s, 3, 2, net ? 3 : 2);
     if (!net) s.refutation = "Чёрные сыграли «Разлёт» и ушли на D4. За один ход мат не поставить.";
+  }
+
+  function defendSalvo(s) {
+    if (s.active !== 1 || s.turn !== 6 || s.phase !== "choose") return;
+    // Either figure can fire first. Identify the two threats independently of pawn IDs.
+    const covers = square => R.pawns(s, 0).some(p => p.dir === 3 && at(s, p.id, square));
+    if (at(s, 1, "F2")) {
+      R.startAt(s, 2, 0);
+      R.launch(s, 3, 2);
+      R.resolve(s, 5, 1);
+      s.refutation = "Ваш король застрял на F2 вместе с чёрной пешкой. Чёрные разыграли столкновение и победили.";
+    } else if (!covers("C5")) {
+      R.startAt(s, 1, 4);
+      R.launch(s, 3, 1);
+      s.refutation = "Чёрный король ушёл на B5 и выстрелил на D5. Теперь за один ход его не достать.";
+    } else if (!covers("D1")) {
+      R.startAt(s, 2, 0);
+      R.launch(s, 3, 2);
+      s.refutation = "Чёрные ушли на C1 и поставили пешку на C3. На первой горизонтали король в безопасности.";
+    } else {
+      R.startAt(s, 1, 3);
+      R.launch(s, 3, 1);
+    }
+    if (s.phase === "clashes") R.endClashes(s);
   }
 
   function result(index, s) {

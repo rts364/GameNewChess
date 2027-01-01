@@ -152,12 +152,13 @@ test("Пропуск и ошибочное действие не засчиты�
     assert.equal(P.result(index, s), false, key);
   }
   assert.equal(new Set(P.list.map(item => item.key)).size, P.list.length);
-  assert.deepEqual(P.sections[1].items.map(item => item.key), ["1", "blast27", "double-bottom", "far-bank", "pendulum"]);
+  assert.deepEqual(P.sections[1].items.map(item => item.key),
+    ["1", "blast27", "double-bottom", "far-bank", "pendulum", "last-salvo"]);
 });
 
-// Enumerate complete turns in a one-king duel without optional pawn actions.
-// Paths to the same square are equivalent since no second figure must move.
-function duelTurns(s, side = s.active) {
+// Use the board's destination choices, including a deferred distance after an early stop.
+// These studies have no optional pawn actions.
+function puzzleTurns(s, side = s.active) {
   if (s.phase === "end" || s.active !== side) return [s];
   const moves = [];
   if (s.phase === "choose") {
@@ -165,9 +166,13 @@ function duelTurns(s, side = s.active) {
     for (const cell of R.openingRoutes(s).keys()) {
       moves.push(["startAt", cell % R.width, Math.floor(cell / R.width)]);
     }
+  } else if (s.phase === "move") {
+    const { id } = R.movingFigure(s);
+    for (const path of R.moveRoutes(s, id).values()) moves.push(["moveTo", id, ...path.at(-1)]);
   } else if (s.phase === "launch") {
-    const [king] = R.figures(s, side);
-    for (const dir of R.launchOptions(s, king.id)) moves.push(["launch", king.id, dir]);
+    for (const { id } of R.figures(s, side)) {
+      for (const dir of R.launchOptions(s, id)) moves.push(["launch", id, dir]);
+    }
   } else if (s.phase === "clashes") {
     moves.push(["endClashes"]);
     for (const clash of R.playableClashes(s)) {
@@ -181,41 +186,41 @@ function duelTurns(s, side = s.active) {
   return moves.flatMap(([command, ...args]) => {
     const next = structuredClone(s);
     assert.ok(R[command](next, ...args));
-    return duelTurns(next, side);
+    return puzzleTurns(next, side);
   });
 }
 
-function proveMate(key, firstCount, replyCount, uniqueFinish = true) {
+function proveMate(key, firstCount, replyCount, { uniqueFinish = true, winningStarts = 1 } = {}) {
   const index = lessonIndex(key);
-  const openings = duelTurns(P.start(index));
+  const openings = puzzleTurns(P.start(index));
   assert.equal(openings.length, firstCount);
-  const wins = s => duelTurns(s).filter(q => q.winner === 0);
+  const wins = s => puzzleTurns(s).filter(q => q.winner === 0);
   const keys = [];
   for (const first of openings) {
     assert.notEqual(first.winner, 0, "Нет мата в один");
     if (first.phase === "end") continue;
-    const defenses = duelTurns(first);
-    const forced = defenses.every(d => wins(d).length > 0);
+    const defenses = puzzleTurns(first);
     const shown = structuredClone(first);
     P.list[index].reply(shown);
     assert.ok(defenses.some(d => JSON.stringify(d.pieces) === JSON.stringify(shown.pieces)
-      && d.phase === shown.phase && d.turn === shown.turn));
+      && d.phase === shown.phase && d.turn === shown.turn && d.winner === shown.winner));
+    // A legal defense with no winning continuation already disproves mate.
+    // Otherwise verify every defense, even those the player never sees.
     const finishes = wins(shown).length;
-    assert.equal(finishes > 0, forced);
-    if (forced && uniqueFinish) assert.equal(finishes, 1);
-    assert.equal(P.result(index, shown), forced ? null : false);
-    if (forced) {
-      assert.equal(defenses.length, replyCount);
-      keys.push(first);
-    }
+    assert.equal(P.result(index, shown), finishes ? null : false);
+    if (!finishes) continue;
+    if (uniqueFinish) assert.equal(finishes, 1);
+    assert.equal(defenses.length, replyCount);
+    for (const defense of defenses) assert.ok(wins(defense).length, defense.log.join("\n"));
+    keys.push(first);
   }
-  assert.equal(keys.length, 1);
-  return keys[0];
+  assert.equal(keys.length, winningStarts);
+  return keys;
 }
 
 test("Мат за два хода начинается с движения и выдерживает любую защиту", () => {
   const index = lessonIndex("1");
-  const key = proveMate("1", 20, 5, false);
+  const [key] = proveMate("1", 20, 5, { uniqueFinish: false });
   const s = P.start(index);
   assert.equal(s.phase, "choose");
   assert.ok(R.startAt(s, 1, 4));
@@ -230,7 +235,7 @@ test("Мат за два хода начинается с движения и в
 
 test("Двойное дно · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("double-bottom");
-  const key = proveMate("double-bottom", 23, 9);
+  const [key] = proveMate("double-bottom", 23, 9);
   const s = P.start(index);
   assert.ok(R.startAt(s, 3, 1));
   assert.ok(R.resolve(s, 3, 1, 2));
@@ -245,7 +250,7 @@ test("Двойное дно · единственный ключ и мат пр�
 
 test("Дальний берег · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("far-bank");
-  const key = proveMate("far-bank", 22, 11);
+  const [key] = proveMate("far-bank", 22, 11);
   const s = P.start(index);
   assert.ok(R.startAt(s, 0, 7));
   assert.ok(R.launch(s, 1, 0));
@@ -259,7 +264,7 @@ test("Дальний берег · единственный ключ и мат �
 
 test("Маятник · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("pendulum");
-  const key = proveMate("pendulum", 18, 20);
+  const [key] = proveMate("pendulum", 18, 20);
   const s = P.start(index);
   assert.ok(R.startAt(s, 0, 3));
   assert.ok(R.launch(s, 1, 1));
@@ -269,4 +274,31 @@ test("Маятник · единственный ключ и мат при лю�
   assert.ok(R.launch(s, 1, 1));
   assert.ok(R.resolve(s, 2, 2));
   assert.equal(P.result(index, s), true);
+});
+
+test("Последний залп · обе фигуры нужны на обоих ходах, порядок запусков решает в финале", () => {
+  const index = lessonIndex("last-salvo");
+  const keys = proveMate("last-salvo", 187, 23, { winningStarts: 2 });
+  for (const [first, second] of [[1, 2], [2, 1]]) {
+    const s = P.start(index);
+    assert.ok(R.startAt(s, 5, 0)); // H1 → F1
+    assert.ok(R.moveTo(s, 2, 4, 4)); // G5 → E5
+    assert.ok(R.launch(s, first, 3));
+    assert.ok(R.launch(s, second, 3));
+    assert.deepEqual(s.pieces, keys[first - 1].pieces);
+    P.list[index].reply(s);
+    assert.equal(P.result(index, s), null);
+    assert.ok(R.startAt(s, 6, 2)); // F1 → G3
+    assert.ok(R.moveTo(s, 2, 6, 3)); // E5 → G4
+    const premature = structuredClone(s);
+    assert.ok(R.launch(premature, 1, 2));
+    assert.ok(R.piece(premature, 2).frozen);
+    assert.ok(puzzleTurns(premature).every(end => end.winner !== 0));
+    assert.ok(R.launch(s, 2, 3));
+    assert.ok(R.launch(s, 1, 2));
+    assert.ok(R.resolve(s, 6, 3, 1)); // Ладья падает на H4, пешка попадает на F4.
+    assert.equal(R.piece(s, 2), undefined);
+    assert.ok(R.resolve(s, 5, 3));
+    assert.equal(P.result(index, s), true);
+  }
 });
