@@ -578,7 +578,7 @@
   function explainLaunch(piece, { x, y }) {
     const note = $("launch-explanation");
     note.textContent = ChessPuzzles.list[puzzle]?.launchNote ??
-      `Пешка на ${R.coordinate(x, y)} летит прямо к вам. Путь свободен, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
+      `Пешка на ${R.coordinate(x, y)} летит прямо к вам, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
     note.hidden = false;
     note.scrollIntoView({ block: "nearest" });
   }
