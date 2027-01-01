@@ -27,7 +27,7 @@ const ChessCards = (() => {
     ]],
     ["Пешки", [
       ["march", "Марш", "До 2 клеток", "Ваши свободные пешки летят до 2 клеток. При встрече со своей фигурой оба участника замирают. Фигура пропускает запуск."],
-      ["launch", "Запуск", "По 1 с фигуры", "Сначала стреляют короли, затем ладьи. В первый ход белых один выстрел, далее по одному с каждой доступной фигуры. Пешка летит до 2 клеток или до столкновения. Встречный запуск по свободной линии запрещён."],
+      ["launch", "Запуск", "До 2 клеток", "Пешка летит до 2 клеток. При столкновении полёт прерывается. Сначала стреляют короли, затем ладьи. Каждая доступная фигура запускает одну пешку. Встречный запуск по свободной линии запрещён."],
       ["bridge", "Мост", "Земля под пешкой", "Превратите пропасть под своей пешкой в землю. Нельзя замыкать квадрат земли 2×2 даже на стыке тайлов."],
       ["turn", "Манёвр", "1 пешка за ход", "Раз за ход поверните свою свободную пешку на 90° влево или вправо. Можно даже навстречу другой пешке."]
     ]],
@@ -79,6 +79,7 @@ const ChessCards = (() => {
       heading.textContent = title;
       const emphasis = document.createElement("b");
       emphasis.textContent = lead;
+      details.dataset.id = button.dataset.id;
       details.replaceChildren(heading, emphasis, rest);
       const box = container.getBoundingClientRect();
       const bounds = button.getBoundingClientRect();
@@ -152,7 +153,6 @@ const ChessCards = (() => {
         else if (!count) summary = "Клонов нет";
       }
       if (id === "turn" && s.phase === "pawns" && s.turnedPawns.length) summary = "Уже сыграно";
-      if (id === "launch" && R.singleLaunch(s)) summary = "1 пешка за ход";
       if (id === "move" && s.move?.distance) summary = s.move.distance + " шага";
       button.querySelector("small").textContent = summary;
       button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].filter(Boolean).join(". "));
