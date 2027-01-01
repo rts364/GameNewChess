@@ -2,18 +2,13 @@ const ChessPuzzles = (() => {
   const R = typeof module === "undefined" ? ChessRules : require("./game-rules");
   const tactics = [
     {
-      key: "0", title: "Удар через пропасть",
-      goal: "Уничтожьте чёрного короля за один ход.",
-      hint: "Пешки летят над пропастями. Найдите клетку в двух шагах по прямой от A3.",
-      lesson: "С C3 пешка долетает до A3. Размен стоит одной пешки, а соперник теряет короля.",
-      field: "forks", pieces: [[0, "king", "C6"], [1, "king", "A3"]]
-    },
-    {
-      key: "1", reply, phase: "launch", title: "Мат за два хода",
-      goal: "Начните с запуска. После ответа чёрных выиграйте вторым ходом.",
-      hint: "У короля в углу два выхода. Как одной пешкой занять B3 и угрожать B2? Затем освободите ей дорогу.",
-      lesson: "На B3 король сразу попадает в ловушку. На B2 его догоняет та же пешка во время «Марша».",
-      field: "chasm", pieces: [[0, "king", "B5"], [1, "king", "A1"]]
+      key: "1", progressKey: "corner-v2", reply, title: "Мат за два хода",
+      goal: "Сначала передвиньте белого короля с E5, затем запустите пешку. После ответа чёрных поставьте мат вторым ходом.",
+      hint: "Из угла у чёрного короля два выхода, B2 и B3. Откуда можно одним запуском перекрыть оба?",
+      secondGoal: "Чёрные ушли на B2 и запустили пешку на D2. Ваш второй ход.",
+      secondHint: "Дайте пешке на B3 пройти вперёд во время «Марша». После запуска выберите «Размен».",
+      lesson: "Пешка на B3 сразу ловит короля, если он идёт туда. На B2 она догоняет его во время следующего «Марша».",
+      field: "chasm", pieces: [[0, "king", "E5"], [1, "king", "A1"]]
     },
     {
       key: "blast27", title: "Ударьте взрывом",
@@ -44,13 +39,13 @@ const ChessPuzzles = (() => {
       reply: defendBank
     },
     {
-      key: "pendulum", title: "Маятник",
-      goal: "Мат в два хода при любой защите. Белые начинают. Единственная пешка чёрная и смотрит с D1 на C1. «Манёвр» отключён.",
-      hint: "При встрече королей чёрные могут добиться ничьей. Как оставить на месте белого короля другую мишень?",
-      secondGoal: "Чёрные сыграли «Разлёт» на D1. Их король вернулся на D2, пешка вылетела за край. Ваш второй ход.",
-      secondHint: "Как не дать своей пешке улететь с доски во время «Марша»?",
-      lesson: "Вы оставили пешку на D3 вместо короля. Чёрные обошли ловушку через D1, но вернулись на D2. Король с B3 перехватил свою пешку до «Марша» и отправил её прямо в цель.",
-      field: "duel", pieces: [[0, "king", "D3"], [1, "king", "D2"], [1, "pawn", "D1", 3]],
+      key: "pendulum", progressKey: "pendulum-v2", title: "Маятник",
+      goal: "Поставьте мат в два хода при любой защите. Чёрная пешка на D3 смотрит на D2. «Манёвр» отключён.",
+      hint: "Чёрный король может встать на свою пешку и уйти «Разлётом». Как перекрыть ему путь на D4, не занимая эту клетку королём?",
+      secondGoal: "После «Разлёта» чёрный король оказался на C3. Ваш второй ход.",
+      secondHint: "Куда можно вернуться, чтобы выстрелить в упор?",
+      lesson: "С A4 вы отправили пешку на C4. На следующем «Марше» она накрыла бы D4. Чёрные выбрали C3, и вы вернулись на B3 для решающего запуска.",
+      field: "duel", pieces: [[0, "king", "B3"], [1, "king", "D2"], [1, "pawn", "D3", 0]],
       reply: defendPendulum
     }
   ];
@@ -177,7 +172,6 @@ const ChessPuzzles = (() => {
     { title: "Обучение", items: training },
     { title: "Тактика", items: tactics }
   ];
-  // Keep the original three indices for saved games and existing callers.
   const list = [...tactics, ...training];
   const section = index => index < tactics.length ? sections[1] : sections[0];
 
@@ -200,17 +194,12 @@ const ChessPuzzles = (() => {
     return s;
   }
 
-  // B3 blocks the countershot. Otherwise Black can reach B3 and take B5.
   function reply(s) {
     if (s.active !== 1 || s.turn !== 6 || s.phase !== "choose") return;
-    if (R.at(s, 1, 2).length) {
-      R.startAt(s, 1, 1);
-      R.launch(s, 2, 1);
-    } else {
-      R.startAt(s, 1, 2);
-      R.launch(s, 2, 2);
-      R.resolve(s, 1, 4);
-    }
+    const net = at(s, 1, "B5") && at(s, 3, "B3");
+    R.startAt(s, 1, 1);
+    R.launch(s, 2, net ? 1 : 2);
+    if (!net) s.refutation = "Чёрные ушли на B2 и поставили пешку на B4. За один ход их уже не достать.";
   }
 
   // With the pawn on D1, A1–A3 leaves just one winning continuation.
@@ -261,21 +250,17 @@ const ChessPuzzles = (() => {
 
   function defendPendulum(s) {
     if (s.active !== 1 || s.turn !== 6 || s.phase !== "choose") return;
-    if (at(s, 1, "D2")) return tradeKings(s);
-    if (at(s, 4, "D3") || at(s, 4, "D4") || at(s, 4, "C3")) {
-      R.startAt(s, 3, 0);
-      const key = at(s, 1, "B3");
-      R.resolve(s, 3, 0, key || at(s, 4, "C3") ? 2 : 3);
-      if (!key) s.refutation = "После «Разлёта» король ушёл на " + (at(s, 2, "C1") ? "C1" : "D2") + ". Мата за один ход нет.";
+    if (at(s, 1, "D3")) {
+      R.startAt(s, 2, 0);
+      R.launch(s, 2, 0);
+      R.resolve(s, 3, 2);
+      s.refutation = "На D3 ваш король встретился с чёрной пешкой. Чёрные выиграли разменом.";
       return;
     }
-    const king = R.piece(s, 1);
-    const vertical = king.x === 3;
-    if (vertical) R.startAt(s, 3, 3);
-    else R.startAt(s, 2, 2);
-    R.launch(s, 2, vertical ? 2 : 3);
-    R.resolve(s, king.x, king.y);
-    s.refutation = "Чёрные нанесли ответный удар и разменяли пешку на вашего короля.";
+    const net = at(s, 1, "A4") && at(s, 4, "C4");
+    R.startAt(s, 3, 2);
+    R.resolve(s, 3, 2, net ? 3 : 2);
+    if (!net) s.refutation = "Чёрные сыграли «Разлёт» и ушли на D4. За один ход мат не поставить.";
   }
 
   function result(index, s) {
