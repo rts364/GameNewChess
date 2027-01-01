@@ -275,7 +275,7 @@ body dialog {color:#eef2f4}
 button:focus-visible {outline-color:var(--accent)}
 dialog button:focus-visible {outline-color:#ffcf80}
 
-#controls .cue {color:var(--accent)}
+#controls .cue, .current-card b {color:var(--accent)}
 
 /* First lesson */
 #turn-intro {

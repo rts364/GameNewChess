@@ -54,7 +54,8 @@ const ChessCards = (() => {
       blast: "В центре и на всей горизонтали и вертикали погибают и фигуры, и пешки."
     };
     const rule = s.freeClashes ? current : classic[id] || current;
-    return { title, rule };
+    const end = rule.indexOf(".") + 1 || rule.length;
+    return { title, lead: rule.slice(0, end), rest: rule.slice(end) };
   }
 
   function mount(container, s, detailId = "rule-detail") {
@@ -73,13 +74,12 @@ const ChessCards = (() => {
       }
       details.hidden = !button;
       if (!button) return;
-      const { title, rule } = description(button.dataset.id, s);
+      const { title, lead, rest } = description(button.dataset.id, s);
       const heading = document.createElement("strong");
       heading.textContent = title;
-      const lead = document.createElement("b");
-      const end = rule.indexOf(".") + 1;
-      lead.textContent = rule.slice(0, end);
-      details.replaceChildren(heading, lead, rule.slice(end));
+      const emphasis = document.createElement("b");
+      emphasis.textContent = lead;
+      details.replaceChildren(heading, emphasis, rest);
       const box = container.getBoundingClientRect();
       const bounds = button.getBoundingClientRect();
       const dialog = container.closest("dialog")?.getBoundingClientRect();
