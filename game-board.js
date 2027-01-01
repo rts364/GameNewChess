@@ -11,7 +11,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
     { light: "#ffffff", middle: "#f2f1e9", dark: "#a6acb4", shadow: "#283039", edge: "#404653" },
     { light: "#575e68", middle: "#20242b", dark: "#06080c", shadow: "#050609", edge: "#c5ccd3" }
   ];
-  const blockedPawn = { light: "#ffdad0", middle: "#fa463a", dark: "#95161b", edge: "#68131a" };
   const atlas = document.body?.dataset?.theme === "atlas";
   const edgeDepth = atlas ? .15 : .2;
   const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
@@ -150,7 +149,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
   }
 
   // The head leads the flight. Keep lighting and shadow fixed in screen space.
-  function flyingPawn(p, x, y, scale, c = palette[p.owner]) {
+  function flyingPawn(p, x, y, scale) {
+    const c = palette[p.owner];
     const dir = p.dir;
     const horizontal = dir % 2;
     const u = layout.unit * scale;
@@ -450,8 +450,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       }
       if (p.kind === "pawn") {
         const scale = stack.length > 1 ? .65 : p.dir % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
-        const blocked = targets.some(t => t.blocked && t.x === p.x && t.y === p.y && (t.dir + 2) % 4 === p.dir && !p.frozen);
-        flyingPawn(p, px, py, scale, blocked ? blockedPawn : palette[p.owner]);
+        flyingPawn(p, px, py, scale);
       } else {
         const scale = stack.length > 1 ? .79 : 1;
         body(p, px, py, scale);

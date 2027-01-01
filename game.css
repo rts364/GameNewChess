@@ -82,7 +82,7 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(19px, 2.45c
   background: #ffce531a;
   box-shadow: inset 0 0 0 1px #35260055, 0 0 2px #1c2633;
 }
-.launch-arrows .launch-arrow.blocked { border: 2px solid #ff6656; background: #ff392118; }
+.launch-arrows .launch-arrow.blocked { border: 2px solid #ff6656; background: transparent; }
 .launch-arrows .launch-arrow:is(:hover, :focus-visible) {
   border-style: solid;
   box-shadow: 0 0 0 2px #142534, inset 0 0 8px #fff9;
