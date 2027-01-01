@@ -308,7 +308,7 @@ const ChessRules = (() => {
     return s.pieces.filter(p => {
       if (p.x === x && p.y === y) return true;
       if (p.x !== x && p.y !== y) return false;
-      if (s.freeClashes) return p.kind !== "pawn";
+      if (s.freeClashes) return false;
       return !s.legacyClashes || p.kind === "pawn";
     });
   }
