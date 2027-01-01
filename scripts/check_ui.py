@@ -22,6 +22,23 @@ def check(browser, url, width, height, touch):
         else:
             button.click()
 
+    def check_blocked_pawn(white):
+        marker = find(".launch-arrow.blocked")
+        expect(marker).to_have_css("border-top-color", "rgb(255, 102, 86)")
+        expect(marker).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+        # Sample the head of the pawn facing north on C8 or east on A5.
+        rgb = marker.evaluate("""(button, white) => {
+            const canvas = document.querySelector("#board");
+            const box = canvas.getBoundingClientRect();
+            const cell = button.getBoundingClientRect();
+            const x = cell.left - box.left + cell.width * (white ? .5 : .67);
+            const y = cell.top - box.top + cell.height * (white ? .22 : .5);
+            return Array.from(canvas.getContext("2d").getImageData(
+                x * canvas.width / box.width, y * canvas.height / box.height, 1, 1
+            ).data).slice(0, 3);
+        }""", white)
+        assert (min(rgb) > 160 if white else max(rgb) < 120), rgb
+
     page.goto(url)
     expect(find("#turn")).to_contain_text("Ход 1")
     expect(find("#goal")).to_be_hidden()
@@ -122,6 +139,7 @@ def check(browser, url, width, height, touch):
     expect(find("#controls .actions .choice")).to_contain_text("C3")
     expect(find(".launch-arrow:not(.blocked)")).to_have_count(3)
     history = find("#history").text_content()
+    check_blocked_pawn(white=True)
     press('.launch-arrow.blocked[title$="Юг"]')
     note = find("#launch-explanation")
     expect(note).to_be_visible()
@@ -159,7 +177,7 @@ def check(browser, url, width, height, touch):
     press('.launch-arrow[title$="Север"]')
     expect(find("#active-side")).to_have_text("Решено")
     press("#controls .primary")
-    expect(find("#goal")).to_have_text("Почему пешка красная?")
+    expect(find("#goal")).to_have_text("Что означает красная рамка?")
     expect(find("#deck-open")).to_be_hidden()
     north, south, east, west = [find(f'.launch-arrow[title$="{direction}"]').bounding_box()
                                 for direction in ("Север", "Юг", "Восток", "Запад")]
@@ -172,6 +190,7 @@ def check(browser, url, width, height, touch):
     expect(find(".puzzle-note p")).to_contain_text("Запустить пешку")
     expect(note).to_be_visible()
     expect(note).to_contain_text("E5")
+    check_blocked_pawn(white=False)
     press(".launch-arrow.blocked")
     expect(find("#launch-explanation")).to_contain_text("встречный запуск")
     expect(note).to_be_in_viewport(ratio=0.99)

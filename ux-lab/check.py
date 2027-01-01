@@ -114,7 +114,7 @@ def check(browser, url, w, h):
     cell("C8")
     expect(find(".split-pair").first).to_be_visible()
     log = find("#history").inner_text()
-    scene("Почему пешка красная")
+    scene("Что означает красная рамка")
     shot("launch")
     click(".launch-arrow.blocked")
     expect(find("#launch-explanation")).to_contain_text("встречный запуск")
