@@ -141,9 +141,9 @@
       const current = panel();
       const second = state.turn === 7 && item.secondGoal;
       const goal = second || (state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal);
-      current.note = `<div class="puzzle-note"><p>${goal}</p>
+      current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${goal}</p>
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${second ? item.secondHint : item.hint}</details>
-        ${choice("Начать заново", () => startPuzzle(puzzle))}</div>`;
+        ${choice("Начать заново", () => startPuzzle(puzzle))}</div><span class="puzzle-label current-action">Сейчас</span>`;
       return current;
     }
     const group = section(puzzle);

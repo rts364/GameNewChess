@@ -54,8 +54,11 @@ body dialog {color:#eef2f4}
 #controls h2 {font:normal 29px/1.14 Georgia,serif;letter-spacing:-.02em}
 #controls .instruction {font-size:16px;line-height:1.45;margin:9px 0 13px;color:var(--sub)}
 #controls :is(.choice,.action):not(.red) {background:var(--wash);color:var(--ink);border-color:var(--stroke);min-height:42px}
-#controls .action small, #controls .message, #controls .puzzle-note p {color:var(--sub)}
+#controls .action small, #controls .message {color:var(--sub)}
 #controls .puzzle-note {border-color:var(--stroke)}
+#controls .puzzle-note p {padding:10px 12px;background:#f6e8d2;border-left:3px solid var(--accent);border-radius:4px;color:var(--ink);line-height:1.4}
+#controls .puzzle-label {display:block;font:700 12px/1.3 system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+#controls .current-action {color:#28634f;order:4}
 #controls .puzzle-note summary,#controls .split-pair small {color:var(--accent)}
 #controls :is(.action,.choice).chosen {border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 #controls .primary {background:var(--accent);color:var(--accent-ink);border-color:transparent;min-height:44px}
@@ -164,8 +167,9 @@ body dialog {color:#eef2f4}
   #controls .puzzle-note {display:contents}
   #command:has(.puzzle-note,[data-phase="clashes"],[data-phase="pawns"]) #steps {order:2;background:var(--wash);border-radius:8px}
   #command:has(.puzzle-note) #steps {display:none}
-  #controls .puzzle-note p {order:2;font-weight:550;color:var(--ink);font-size:14px}
+  #controls .puzzle-note p {order:2;padding:6px 9px;margin:0;font-size:14px}
   #controls h2 {order:2}
+  #controls .current-action {margin:3px 0 0}
   #command:has(.puzzle-note) #controls h2 {order:4;font-size:16px}
   #controls .instruction {order:2}
   #command:has(.puzzle-note) #controls .instruction {order:4;margin:0}
