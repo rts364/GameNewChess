@@ -485,7 +485,8 @@
     const p = launchers.find(item => item.id === selected);
     return {
       title: "Запуск",
-      hint: `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите полупрозрачную пешку. Пешка летит до 2 клеток или до столкновения.`,
+      hint: (R.singleLaunch(state) ? "В первый ход белые запускают только одну пешку. " : "")
+        + `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите полупрозрачную пешку.`,
       actions: !opponent ? "" : launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(q.id), { chosen: selected === q.id })).join("")
     };
   }
