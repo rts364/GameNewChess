@@ -571,7 +571,7 @@
       return item;
     }));
     undoButton.disabled = !undo.length;
-    if (!opponent) atlas.update(s, puzzle, outcome);
+    if (!opponent) atlas.update(s, puzzle, outcome, maneuverId != null ? "turn" : activeClash()?.type);
     if (s.phase === "clashes" && outcome === null) {
       const buttons = [...controls.querySelectorAll("[data-blast]"), cards.querySelector('[data-id="blast"]')];
       for (const button of buttons) {
