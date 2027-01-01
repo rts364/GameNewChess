@@ -19,7 +19,7 @@ test("Победа через разлёт и взрыв, размен прои�
 
 const lessons = {
   "standard-turn": [["startAt", 0, 5], ["moveTo", 2, 7, 9], ["launch", 1, 0], ["launch", 2, 0]],
-  "head-on": [["launch", 1, 1], ["resolve", 4, 7]],
+  "head-on": [["launch", 1, 1]],
   "block-line": [["launch", 1, 0]],
   march: [["startAt", 0, 4]],
   turn: [["maneuver", [3], 1]],
@@ -115,6 +115,15 @@ test("Подкрепление засчитывается на любой сос
   }
 });
 
+test("Урок 2 засчитывает любой разрешённый запуск", () => {
+  const index = lessonIndex("head-on");
+  for (const dir of [0, 1, 2, 3]) {
+    const s = P.start(index);
+    R.launch(s, 1, dir);
+    assert.equal(P.result(index, s), dir === 3 ? null : true);
+  }
+});
+
 test("Встречный запуск закрыт, при повороте той же пешки запуск разрешён", () => {
   const s = P.start(lessonIndex("head-on"));
   const before = structuredClone(s);
@@ -124,17 +133,17 @@ test("Встречный запуск закрыт, при повороте то
   assert.ok(R.launch(s, 1, 3));
 });
 
-test("Пешка на C7 позволяет запустить пешку навстречу угрозе с C5", () => {
+test("Пешка на C4 позволяет запустить пешку навстречу угрозе с C2", () => {
   const s = P.start(lessonIndex("head-on"));
   assert.deepEqual(R.launchOptions(s, 1), [0, 1, 2]);
   const clear = structuredClone(s);
-  const crossing = R.at(clear, 2, 6)[0];
+  const crossing = R.at(clear, 2, 3)[0];
   clear.pieces = clear.pieces.filter(p => p !== crossing);
   assert.deepEqual(R.launchOptions(clear, 1), [1, 2]);
-  R.at(clear, 2, 10)[0].dir = 0;
+  R.at(clear, 2, 7)[0].dir = 0;
   assert.deepEqual(R.launchOptions(clear, 1), [1]);
   assert.ok(R.launch(s, 1, 0));
-  assert.equal(R.at(s, 2, 6).length, 2);
+  assert.equal(R.at(s, 2, 3).length, 2);
 });
 
 test("Первый запуск закрывает ответ ладьи на дальнем конце линии", () => {
@@ -149,7 +158,7 @@ test("Первый запуск закрывает ответ ладьи на д
 
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
-    "head-on": ["launch", 1, 2], "block-line": ["launch", 1, 1],
+    "block-line": ["launch", 1, 1],
     turn: ["endPawns"], split: ["resolve", 2, 4, 1],
     blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
   };

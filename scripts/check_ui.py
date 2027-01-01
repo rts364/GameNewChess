@@ -169,6 +169,9 @@ def check(browser, url, width, height, touch):
     assert abs(north["x"] - south["x"]) < 1
     assert abs(north["y"] + south["y"] - 2 * east["y"]) < 1
     assert abs(east["x"] + west["x"] - 2 * north["x"]) < 1
+    expect(find(".puzzle-note p")).to_contain_text("Запустить пешку")
+    expect(note).to_be_visible()
+    expect(note).to_contain_text("E5")
     press(".launch-arrow.blocked")
     expect(find("#launch-explanation")).to_contain_text("встречный запуск")
     expect(note).to_be_in_viewport(ratio=0.99)
@@ -176,14 +179,15 @@ def check(browser, url, width, height, touch):
     popup = note.bounding_box()
     if popup["y"] < box["y"] + box["height"]:
         assert popup["x"] > box["x"] + box["width"] / 2
-    for cell in ("C5", "C7", "C11"):
+    for cell in ("C2", "C4", "C8"):
         expect(note).to_contain_text(cell)
     expect(find("#undo")).to_be_disabled()
     press('.launch-arrow[title$="Север"]')
-    expect(find(".puzzle-note")).to_contain_text("C7")
+    expect(find("#active-side")).to_have_text("Решено")
+    expect(note).to_be_hidden()
     press("#undo")
+    expect(note).to_be_visible()
     press('.launch-arrow[title$="Восток"]')
-    press("#controls .action")
     expect(find("#active-side")).to_have_text("Решено")
     press("#controls .primary")
     expect(find("#goal")).to_have_text("Закройте ответный огонь")

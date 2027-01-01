@@ -146,7 +146,7 @@
     if (outcome === null) {
       const current = panel();
       const second = state.turn === 7 && item.secondGoal;
-      const goal = second || (state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal);
+      const goal = second || item.goal;
       current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${item.classic ? "Правила 0.29 · Разлёт только в противоположные стороны. " : ""}${emphasize(goal)}</p>
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${emphasize(second ? item.secondHint : item.hint)}</details>
         ${choice("Начать заново", () => startPuzzle(puzzle))}</div><span class="puzzle-label current-action">Сейчас</span>`;
@@ -567,7 +567,7 @@
       y += dy;
     }
     const note = $("launch-explanation");
-    note.textContent = ChessPuzzles.list[puzzle]?.blocked ??
+    note.textContent = ChessPuzzles.list[puzzle]?.launchNote ??
       `Пешка на ${R.coordinate(x, y)} летит прямо к вам. Путь свободен, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
     note.hidden = false;
     note.scrollIntoView({ block: "nearest" });
@@ -603,6 +603,12 @@
     const danger = (opening || s.phase === "move") && selected != null
       ? cells.filter(([x, y]) => !R.land(s, x, y) || R.at(s, x, y).length) : [];
     const launchOptions = R.launchOptions(s, selected);
+    const launchNote = ChessPuzzles.list[puzzle]?.launchNote;
+    if (launchOptions.length && launchNote) {
+      const note = $("launch-explanation");
+      note.textContent = launchNote;
+      note.hidden = false;
+    }
     const currentPiece = R.piece(s, selected);
     const markedPawn = R.piece(s, maneuverId);
     const turns = R.maneuverTargets(s);
