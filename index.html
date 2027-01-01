@@ -9,12 +9,12 @@
   <link rel="stylesheet" href="game-cards.css?v=copy1">
   <link rel="stylesheet" href="game-atlas.css?v=copy1">
   <script src="game-atlas.js?v=atlas2" defer></script>
-  <script src="game-rules.js?v=king29" defer></script>
-  <script src="game-board.js?v=blastpreview1" defer></script>
-  <script src="game-cards.js?v=copy1" defer></script>
-  <script src="game-puzzles.js?v=copy1" defer></script>
+  <script src="game-rules.js?v=clashes30" defer></script>
+  <script src="game-board.js?v=clashes30" defer></script>
+  <script src="game-cards.js?v=clashes30" defer></script>
+  <script src="game-puzzles.js?v=clashes30" defer></script>
   <script src="game-questions.js?v=copy1" defer></script>
-  <script src="game.js?v=copy1" defer></script>
+  <script src="game.js?v=clashes30" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -167,13 +167,13 @@
         </details>
         <details data-card="split">
           <summary>Разлёт · двое одного цвета<small></small></summary>
-          <p>Разведите свою или чужую пару на <strong>противоположные соседние клетки</strong> по горизонтали или вертикали. Вы решаете, кто куда попадёт. На занятой клетке возникнет новое столкновение.</p>
+          <p>Разведите свою или чужую пару на <strong>любые две разные клетки</strong> из четырёх соседних по стороне. Вы решаете, кто куда попадёт. На занятой клетке возникнет новое столкновение.</p>
           <p><strong>За край</strong> можно вытолкнуть любого. Пешка покинет поле, фигура погибнет. В пропасти фигура тоже погибнет, а пешка останется.</p>
-          <p>Пешки <strong>сохраняют направление</strong>. Пути двух пешек на поле не должны пересекаться. Пешка не может смотреть на уцелевшую фигуру из своей пары. Другие объекты при проверке направлений не учитываются.</p>
+          <p>Пешки <strong>сохраняют направление</strong>. После Разлёта пешка может смотреть на ладью или короля из своей пары. Пути пешек могут пересекаться.</p>
         </details>
         <details data-card="blast">
           <summary>Взрыв · трое и больше<small></small></summary>
-          <p>Взрыв одновременно уничтожает всех на клетке столкновения и на <strong>всей её горизонтали и вертикали</strong>, включая ваших королей. Цвет не важен. Пропасти, фигуры и пешки не останавливают удар.</p>
+          <p>Взрыв уничтожает всех в центре. На остальной части <strong>горизонтали и вертикали</strong> фигуры гибнут, а пешки обоих цветов разворачиваются на <strong>180°</strong> на месте. Пропасти и другие объекты не останавливают удар.</p>
         </details>
         <p id="no-rules" role="status" hidden>Ничего не найдено. Попробуйте часть слова.</p>
       </div>

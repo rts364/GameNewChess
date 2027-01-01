@@ -294,14 +294,16 @@ function createChessBoard(canvas, onCell, onLaunch) {
 
   // Each destination can belong to two opposite assignments. Use the same
   // screen-space slots for drawing and clicks, including after camera rotation.
-  function splitSlots({ item, options }) {
+  function splitSlots({ item, options, picking, first }) {
     const cells = new Map();
     for (const option of options) {
       [option.a, option.b].forEach((cell, i) => {
+        if (picking && i === 1) return;
+        if (first && i === 0 && option !== options[0]) return;
         if (!R.inside(state, ...cell)) return;
         const key = R.key(...cell);
         if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push({ cell, piece: item.group[i], option });
+        cells.get(key).push({ cell, piece: item.group[i], option, fixed: first && i === 0 });
       });
     }
     return [...cells.values()].flatMap(entries => entries.map((entry, i) => {
@@ -318,7 +320,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.x, y = event.clientY - rect.y;
     return splitSlots(view.split).find(slot =>
-      Math.abs(x - slot.x) <= slot.width / 2 && Math.abs(y - slot.y) <= layout.rowHeight / 2
+      !slot.fixed && Math.abs(x - slot.x) <= slot.width / 2 && Math.abs(y - slot.y) <= layout.rowHeight / 2
     )?.option || null;
   }
 
@@ -326,11 +328,11 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    for (const { piece, option, cell, x, y, width } of splitSlots(split)) {
+    for (const { piece, option, cell, x, y, width, fixed } of splitSlots(split)) {
       const size = Math.min(width, layout.rowHeight) * .9;
       const active = option === hoveredPair;
       const falls = piece.kind !== "pawn" && !R.land(state, ...cell);
-      const color = option.color;
+      const color = fixed ? "#fff" : option.color;
       ctx.beginPath();
       ctx.roundRect(x - size / 2, y - size / 2, size, size, size * .2);
       ctx.fillStyle = falls ? "#692637" : active ? "#354f62" : "#102336";
@@ -341,6 +343,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       const scale = size / layout.unit;
       if (piece.kind === "pawn") flyingPawn(piece, x, y, scale * 1.42);
       else body(piece, x, y + size * .31, scale);
+      if (fixed) continue;
       const r = size * .21;
       const nx = x - size * .34, ny = y - size * .34;
       circle(nx, ny, r, r, color, "#102336");
@@ -635,7 +638,10 @@ function createChessBoard(canvas, onCell, onLaunch) {
     keyboard ||= [boardWidth / 2 - 1, boardHeight / 2 - 1];
     hover = null;
     if (dir < 0) {
-      const pair = view.split?.options.find(o => o.a[0] === keyboard[0] && o.a[1] === keyboard[1]);
+      const pair = view.split?.options.find(o => {
+        const cell = view.split.first ? o.b : o.a;
+        return cell[0] === keyboard[0] && cell[1] === keyboard[1];
+      });
       if (pair) view.split.play(pair.dir);
       else onCell(...keyboard);
     }

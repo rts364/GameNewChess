@@ -147,7 +147,7 @@
       const current = panel();
       const second = state.turn === 7 && item.secondGoal;
       const goal = second || (state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal);
-      current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${emphasize(goal)}</p>
+      current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${item.classic ? "Правила 0.29 · Разлёт только в противоположные стороны. " : ""}${emphasize(goal)}</p>
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${emphasize(second ? item.secondHint : item.hint)}</details>
         ${choice("Начать заново", () => startPuzzle(puzzle))}</div><span class="puzzle-label current-action">Сейчас</span>`;
       return current;
@@ -238,10 +238,17 @@
     const item = activeClash();
     if (item?.type !== "split") return null;
     const colors = ["#ffda88", "#9edbff", "#83f1bf", "#e0b3ff"];
-    const options = R.splitOptions(state, item).map((o, i) => ({
-      ...o, number: i + 1, color: colors[i]
-    }));
-    return { item, options, play: dir => commit(R.resolve, item.x, item.y, dir) };
+    const first = clash[2];
+    const picking = state.freeClashes && !first;
+    const options = R.splitOptions(state, item)
+      .filter(o => picking ? o.dir < 4 : !first || (o.a[0] === first[0] && o.a[1] === first[1]))
+      .map((o, i) => ({ ...o, number: i + 1, color: colors[i] }));
+    function play(dir) {
+      if (!picking) return commit(R.resolve, item.x, item.y, dir);
+      clash[2] = options.find(o => o.dir === dir).a;
+      render();
+    }
+    return { item, options, play, picking, first };
   }
 
   function targets(routes) {
@@ -375,8 +382,10 @@
         title: "Столкновения",
         hint: cells.length ? "Выберите подсвеченную клетку. Каждую карту можно сыграть раз за ход." : "Нет доступных столкновений.",
         actions: cells.map(c => {
+          const turned = c.type === "blast" ? R.blastPawns(state, c) : [];
           const detail = c.type === "blast"
-            ? "Удар по клеткам " + [...new Set(R.clashVictims(state, c).map(p => R.coordinate(p.x, p.y)))].join(", ")
+            ? "Гибель на " + [...new Set(R.clashVictims(state, c).map(p => R.coordinate(p.x, p.y)))].join(", ")
+              + (turned.length ? " · Разворот на " + [...new Set(turned.map(p => R.coordinate(p.x, p.y)))].join(", ") : "")
             : "2 объекта на клетке";
           return action(`${cardNames[c.type]} · ${R.coordinate(c.x, c.y)}`, detail, "✦", () => onCell(c.x, c.y),
             { blast: c.type === "blast" ? R.coordinate(c.x, c.y) : null });
@@ -384,7 +393,7 @@
         next: primary("Оставить столкновения", () => commit(R.endClashes))
       };
     }
-    const { item, options, play } = split;
+    const { item, options, play, picking, first } = split;
     const [a, b] = item.group;
     const label = (p, cell) => {
       const inside = R.inside(state, ...cell);
@@ -394,10 +403,11 @@
     };
     return {
       title: `Разлёт · ${R.coordinate(item.x, item.y)} · ${R.sides[a.owner]}`,
-      hint: "Выберите миниатюру на поле. Один номер — одна пара.",
+      hint: picking ? "Выберите клетку для первого объекта."
+        : first ? "Выберите клетку для второго объекта." : "Выберите миниатюру на поле. Один номер — одна пара.",
       actions: options.map(o => choice(
-        `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${label(b, o.b)}</span>`,
-        () => play(o.dir))).join("") + choice("Другие клетки", () => { clash = null; message = ""; render(); })
+        `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${picking ? "" : label(b, o.b)}</span>`,
+        () => play(o.dir))).join("") + choice(first ? "Изменить первую клетку" : "Другие клетки", () => { clash = first ? clash.slice(0, 2) : null; message = ""; render(); })
     };
   }
 
