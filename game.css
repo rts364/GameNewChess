@@ -76,7 +76,23 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(19px, 2.45c
 .launch-arrow { display: grid; place-items: center; padding: 0; width: 40px; height: 40px; font-size: 24px; color: #e6f0ed; border: 1px solid #698083; background: #172a37ed; }
 .launch-arrows { position: absolute; inset: 0; pointer-events: none; }
 .maneuver-arrow, .launch-arrow { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; border-radius: 50%; color: #ffdfa3; background: #223b43; border: 2px solid #ffd78c; box-shadow: 0 2px 8px #101c24bf; font-weight: 700; }
-.launch-arrow span { transform: rotate(var(--angle)); line-height: 1; pointer-events: none; }
+.launch-arrows .launch-arrow {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.launch-arrow::before {
+  content: "";
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  border: 2px solid #ffd78c;
+  background: #223b43;
+  box-shadow: 0 1px 5px #101c2499;
+}
+.launch-arrow.occupied::before { background: #223b437a; }
+.launch-arrow.occupied span { text-shadow: 0 0 2px #101c24, 0 1px 3px #101c24; }
+.launch-arrow span { font-size: .85em; transform: rotate(var(--angle)); line-height: 1; pointer-events: none; }
 .maneuver-arrow {
   display: grid;
   place-items: center;
@@ -87,7 +103,7 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(19px, 2.45c
   font-size: calc(var(--size) * .8);
   line-height: 1;
 }
-.maneuver-arrow:hover, .maneuver-arrow:focus-visible, .launch-arrow:hover, .launch-arrow:focus-visible { color: #1d282c; background: #ffd78c; }
+.maneuver-arrow:hover, .maneuver-arrow:focus-visible { color: #1d282c; background: #ffd78c; }
 .board-key, .coordinate { bottom: 10px; position: absolute; color: #d7e2e2; font-size: 12px; display: flex; align-items: center; border-radius: 5px; background: #111d28dc; pointer-events: none; }
 .board-key { left: 10px; flex-wrap: wrap; gap: 11px; padding: 5px 8px; }
 .board-key span { display: inline-flex; gap: 6px; align-items: center; }
@@ -235,9 +251,14 @@ dialog:has(.field-list) h2 { margin: 0 0 12px; }
 .puzzle-note p { margin: 0 0 6px; color: var(--blue); }
 .puzzle-note summary { cursor: pointer; color: var(--gold); }
 .puzzle-note .choice { background: transparent; font-size: 14px; margin-top: 8px; }
-.launch-arrow.blocked { color: #ffb59d; border-color: #ff9a80; background: #512e30; }
-.launch-arrow.blocked span { transform: none; }
-.launch-arrow.blocked:is(:hover, :focus-visible) { background: #ffb59d; color: #381e24; }
+.launch-arrow:is(:hover, :focus-visible) { color: #1d282c; }
+.launch-arrow:is(:hover, :focus-visible)::before { background: #ffd78c; }
+.launch-arrow:is(:hover, :focus-visible) span { text-shadow: none; }
+.launch-arrow.blocked { color: #ffb59d; }
+.launch-arrow.blocked::before { border-color: #ff9a80; background: #512e30; }
+.launch-arrow.blocked span { transform: none; position: relative; }
+.launch-arrow.blocked:is(:hover, :focus-visible) { color: #381e24; }
+.launch-arrow.blocked:is(:hover, :focus-visible)::before { background: #ffb59d; }
 #launch-explanation {
   order: 3; justify-self: end; pointer-events: none;
   padding: 9px 12px; width: min(94%, 490px); background: #151f2bf7; color: #ffe4cf;

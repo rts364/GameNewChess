@@ -541,6 +541,9 @@ function createChessBoard(canvas, onCell, onLaunch) {
       }
       button.type = "button";
       button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
+      if (!blocked && R.at(state, piece.x + dx, piece.y + dy).length) {
+        button.classList.add("occupied");
+      }
       button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[dir]}` : `Запустить пешку · ${launchLabels[dir]}`;
       button.setAttribute("aria-label", button.title);
       button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;

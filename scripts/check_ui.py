@@ -163,6 +163,9 @@ def check(browser, url, width, height, touch):
     expect(find("#deck-open")).to_be_hidden()
     north, south, east, west = [find(f'.launch-arrow[title$="{direction}"]').bounding_box()
                                 for direction in ("Север", "Юг", "Восток", "Запад")]
+    expect(find(".launch-arrow.occupied")).to_have_count(1)
+    expect(find(".launch-arrow.occupied")).to_have_text("↑")
+    expect(find(".launch-arrow.occupied")).to_have_attribute("title", "Запустить пешку · Север")
     assert abs(north["x"] - south["x"]) < 1
     assert abs(north["y"] + south["y"] - 2 * east["y"]) < 1
     assert abs(east["x"] + west["x"] - 2 * north["x"]) < 1
