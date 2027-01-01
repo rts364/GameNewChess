@@ -48,15 +48,19 @@ def check(browser, url, width, height, touch):
     if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         raise AssertionError(f"Horizontal overflow at {width}px")
     expect(find("#rotate-left, #rotate-right")).to_have_count(0)
-    # C10 is the third row from the bottom and the third file from the left.
-    box = board.bounding_box()
-    margin = 32 if find(".arena.side-key").count() else 62
-    space = box["height"] - margin
-    unit = min((box["width"] - 44) / 8, space / (12 * .58 + .43 + .15))
-    row = min(unit * .86, (space - unit * .58) / 12)
-    center_y = 6 + space / 2 + unit * (.43 - .15) / 2
-    (board.tap if touch else board.click)(position={
-        "x": box["width"] / 2 - 1.5 * unit, "y": center_y + 3.5 * row})
+    def click_square(square):
+        # Centre of a square on the full board with the current legend layout.
+        box = board.bounding_box()
+        margin = 32 if find(".arena.side-key").count() else 62
+        space = box["height"] - margin
+        unit = min((box["width"] - 44) / 8, space / (12 * .58 + .43 + .15))
+        row = min(unit * .86, (space - unit * .58) / 12)
+        center_y = 6 + space / 2 + unit * (.43 - .15) / 2
+        x = box["width"] / 2 + (ord(square[0]) - ord("A") - 3.5) * unit
+        y = center_y + (int(square[1:]) - 6.5) * row
+        (board.tap if touch else board.click)(position={"x": x, "y": y})
+
+    click_square("C10")
     expect(find("#undo")).to_be_enabled()
     press("#undo")
     press(".rule-card[data-id=split]")
@@ -102,8 +106,9 @@ def check(browser, url, width, height, touch):
     page.reload()
     for key in ["ArrowLeft", *["ArrowDown"] * 4, "Enter", *["ArrowRight"] * 3, "Enter"]:
         board.press(key)
-    expect(find("#controls .actions .choice")).to_have_count(1)
-    expect(find("#controls .actions .choice")).to_contain_text("C10")
+    expect(find("#controls h2")).to_have_text("Запуск")
+    expect(find("#controls .actions button")).to_have_count(0)
+    expect(find(".instruction")).to_contain_text("C10")
     expect(find(".current-card strong")).to_have_text("Запуск")
     expect(find(".current-card p b")).to_have_text("Сначала стреляют короли, затем ладьи.")
     expect(find(".current-card p")).to_contain_text("Встречный запуск по свободной линии запрещён.")
@@ -124,10 +129,11 @@ def check(browser, url, width, height, touch):
     for button in (undo, skip):
         expect(button).to_be_in_viewport(ratio=1)
         assert button.bounding_box()["height"] >= 44
-    assert undo.bounding_box()["y"] == skip.bounding_box()["y"]
+    expect(find("#active-side + #undo")).to_be_visible()
     if not touch:
-        undo.press("Tab")
-        expect(skip).to_be_focused()
+        assert find("#active-side").bounding_box()["x"] < undo.bounding_box()["x"] < find(".forecast").bounding_box()["x"]
+        undo.focus()
+        expect(undo).to_be_focused()
         page.set_viewport_size({"width": width, "height": height})
     pawn_log = find("#history").text_content()
     press(".maneuver-arrow[title$='вправо']")
@@ -141,10 +147,10 @@ def check(browser, url, width, height, touch):
     for key in ["ArrowRight", "ArrowRight", *["ArrowUp"] * 3, "Enter", *["ArrowLeft"] * 3, "Enter"]:
         board.press(key)
     expect(find(".launch-arrow.blocked")).to_have_count(0)
-    expect(find("#controls .actions .choice")).to_have_count(1)
-    expect(find("#controls .actions .choice")).to_contain_text("F3")
+    expect(find("#controls h2")).to_have_text("Запуск")
+    expect(find(".instruction")).to_contain_text("F3")
     press('.launch-arrow[title$="Юг"]')
-    expect(find("#controls .actions .choice")).to_contain_text("C3")
+    expect(find(".instruction")).to_contain_text("C3")
     expect(find(".launch-arrow:not(.blocked)")).to_have_count(3)
     history = find("#history").text_content()
     check_blocked_pawn(white=True)
@@ -154,7 +160,7 @@ def check(browser, url, width, height, touch):
     expect(note).to_have_text("Пешка на C8 летит прямо к вам, поэтому встречный запуск с C3 запрещён.")
     press("#undo")
     expect(note).to_be_hidden()
-    expect(find("#controls .actions .choice")).to_contain_text("F3")
+    expect(find(".instruction")).to_contain_text("F3")
     press('.launch-arrow[title$="Юг"]')
     board.press("ArrowDown")
     expect(note).to_be_visible()
@@ -268,31 +274,6 @@ def check(browser, url, width, height, touch):
     for key in [*["ArrowLeft"] * 3, "ArrowUp", "ArrowUp", "Enter"]:
         board.press(key)
     press('.launch-arrow[title$="Север"]')
-    press("#controls .action")
-    expect(find("#active-side")).to_have_text("Решено")
-    press("#puzzles")
-    press('[data-puzzle]:has-text("Двойное дно")')
-    expect(find("#goal")).to_have_text("Двойное дно")
-    expect(find(".puzzle-note")).to_contain_text("D2 направлена к C2")
-    # Keyboard starts at B4 on the duel board and resets on blur.
-    for key in ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp", "Enter"]:
-        board.press(key)
-    press("#controls .action")
-    press('.choice:has(.split-pair):has-text("король D1")')
-    expect(find("#active-side")).to_have_text("Ещё раз")
-    press("#undo")
-    press("#controls .action")
-    press('.choice:has(.split-pair):has-text("король D3")')
-    expect(find(".puzzle-note")).to_contain_text("Ваш второй ход")
-    board.press("ArrowUp")
-    board.press("Enter")
-    press('.launch-arrow[title$="Север"]')
-    press("#controls .action")
-    press('.choice:has(.split-pair):has-text("A1")')
-    press("#controls .action")
-    expect(find("#active-side")).to_have_text("Решено")
-    press("#controls .primary")
-    expect(find("#goal")).to_have_text("Дальний берег")
 
     def move_to(square, start="B4"):
         # Blurring resets the cursor to B4 on a duel board, D6 on a full board.
@@ -303,12 +284,47 @@ def check(browser, url, width, height, touch):
             board.press("ArrowDown" if dy > 0 else "ArrowUp")
         board.press("Enter")
 
+    def play_cell(square, start="D6"):
+        expect(find("#controls .action, #controls .split-pair")).to_have_count(0)
+        if start == "D6":
+            click_square(square)
+            return
+        board.blur()
+        move_to(square, start)
+        board.blur()
+
+    play_cell("B2")
+    expect(find("#active-side")).to_have_text("Решено")
+    press("#puzzles")
+    press('[data-puzzle]:has-text("Двойное дно")')
+    expect(find("#goal")).to_have_text("Двойное дно")
+    expect(find(".puzzle-note")).to_contain_text("D2 направлена к C2")
+    # Keyboard starts at B4 on the duel board and resets on blur.
+    for key in ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp", "Enter"]:
+        board.press(key)
+    play_cell("D2", "B4")
+    play_cell("D1", "B4")
+    expect(find("#active-side")).to_have_text("Ещё раз")
+    press("#undo")
+    play_cell("D2", "B4")
+    play_cell("D3", "B4")
+    expect(find(".puzzle-note")).to_contain_text("Ваш второй ход")
+    board.press("ArrowUp")
+    board.press("Enter")
+    press('.launch-arrow[title$="Север"]')
+    play_cell("B1", "B4")
+    play_cell("A1", "B4")
+    play_cell("A1", "B4")
+    expect(find("#active-side")).to_have_text("Решено")
+    press("#controls .primary")
+    expect(find("#goal")).to_have_text("Дальний берег")
+
     move_to("A8")
     press('.launch-arrow[title$="Север"]')
     expect(find(".puzzle-note")).to_contain_text("Ваш второй ход")
     move_to("D8")
     press('.launch-arrow[title$="Север"]')
-    press("#controls .action")
+    play_cell("D7", "B4")
     expect(find("#active-side")).to_have_text("Решено")
     press("#controls .primary")
     expect(find("#goal")).to_have_text("Маятник")
@@ -317,7 +333,7 @@ def check(browser, url, width, height, touch):
     expect(find(".puzzle-note")).to_contain_text("Ваш второй ход")
     move_to("B3")
     press('.launch-arrow[title$="Восток"]')
-    press("#controls .action")
+    play_cell("C3", "B4")
     expect(find("#active-side")).to_have_text("Решено")
     press("#controls .primary")
     expect(find("#goal")).to_have_text("Последний залп")
@@ -339,13 +355,13 @@ def check(browser, url, width, height, touch):
     press('.launch-arrow[title$="Север"]')
     expect(find(".instruction")).to_contain_text("ладья на D3")
     press('.launch-arrow[title$="Запад"]')
-    press('[data-blast="B2"]')
+    play_cell("B2")
     expect(find("#active-side")).to_have_text("Ещё раз")
     expect(find(".instruction")).to_contain_text("Ничья")
     press("#undo")
-    press('#controls .action:has-text("Разлёт · B3")')
-    press('.choice:has(.split-pair):has-text("король C3")')
-    press('[data-blast="B2"]')
+    play_cell("B3")
+    play_cell("C3")
+    play_cell("B2")
     expect(find("#active-side")).to_have_text("Решено")
     press("#puzzles")
     expect(find(".puzzle-tabs button").last).to_contain_text("6/6")
@@ -366,39 +382,39 @@ def check(browser, url, width, height, touch):
     for key in ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowUp", "Enter"]:
         board.press(key)
     press('.launch-arrow[title$="Север"]')
-    press('#controls .action:has-text("Размен")')
+    play_cell("C4")
     expect(find("#active-side")).to_have_text("Решено")
     page.goto(url + "?puzzle=split")
-    press("#controls .action")
-    expect(find(".split-pair")).to_have_count(4)
-    press('.choice:has(.split-pair):has-text("ладья C6")')
-    expect(find(".split-pair")).to_have_count(3)
+    play_cell("C5")
+    expect(find(".split-pair")).to_have_count(0)
+    play_cell("C6")
     press('.choice:has-text("Изменить первую клетку")')
-    expect(find(".split-pair")).to_have_count(4)
-    press('.choice:has(.split-pair):has-text("ладья C6")')
-    press('.choice:has(.split-pair):has-text("пешка B5")')
+    play_cell("C6")
+    play_cell("B5")
     expect(find("#active-side")).to_have_text("Ещё раз")
     press("#undo")
-    press("#controls .action")
-    press('.choice:has(.split-pair):has-text("ладья C6")')
-    press('.choice:has(.split-pair):has-text("пешка C4")')
+    play_cell("C5")
+    play_cell("C6")
+    play_cell("C4")
     expect(find("#active-side")).to_have_text("Решено")
     if not touch:
         page.goto(url + "?puzzle=blast")
-        expect(find('[data-blast="C5"]')).to_contain_text("Разворот на F5")
+        expect(find("#controls .action")).to_have_count(0)
         def frame():
             return board.evaluate("canvas => canvas.toDataURL()")
         find("#goal").hover()
         before = frame()
-        find('[data-blast="C5"]').hover()
+        board.press("ArrowLeft")
+        board.press("ArrowUp")
         first = frame()
         assert first != before
-        find('[data-blast="F5"]').hover()
+        for _ in range(3):
+            board.press("ArrowRight")
         assert frame() not in (before, first)
-        find("#goal").hover()
+        board.blur()
         assert frame() == before
         expect(find("#undo")).to_be_disabled()
-        press('[data-blast="C5"]')
+        play_cell("C5")
         expect(find("#active-side")).to_have_text("Решено")
     page.goto(url + "?puzzle=double-bottom")
     expect(find("#goal")).to_have_text("Двойное дно")

@@ -41,7 +41,8 @@ function setupAtlas(controls, resumeGame, closeForecast) {
   actions.id = "turn-actions";
   actions.setAttribute("role", "group");
   actions.setAttribute("aria-label", "Действия хода");
-  actions.append($("undo"), skip);
+  $("active-side").after($("undo"));
+  actions.append(skip);
 
   function update(s, puzzle, outcome, selectedCard) {
     const finished = outcome !== null || s.phase === "end";
@@ -60,7 +61,6 @@ function setupAtlas(controls, resumeGame, closeForecast) {
       else el.removeAttribute("aria-current");
     });
     $("backGame").hidden = puzzle === null;
-    // Keep the controls above even a long list of possible clashes.
     controls.querySelector(".actions").before(actions);
     skip.replaceChildren();
     if (!finished && ["pawns", "clashes", "reinforce", "choose"].includes(s.phase)) {

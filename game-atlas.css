@@ -137,7 +137,7 @@ body dialog {color:#eef2f4}
   }
   .table {display:contents}
   .game-shell :is(.sidebar,#command,.table-header,.arena,.board-tools) {grid-area:auto;min-width:0}
-  .table-header {order:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+  .table-header {order:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
   #command {order:2}
   .arena {order:3}
   .board-tools {order:4}
@@ -225,25 +225,24 @@ body dialog {color:#eef2f4}
 }
 
 #turn-actions {display:flex;gap:8px;margin-top:14px;order:2}
-#turn-actions button {
+:is(#turn-actions button,.table-header #undo) {
   margin:0;min-height:44px;padding:8px 10px;border-radius:7px;
   font-size:14px;line-height:1.2;font-weight:700
 }
-#turn-actions #undo {
+.table-header #undo {
   display:flex;align-items:center;justify-content:center;gap:6px;
   border:1px solid #869487;color:var(--ink);background:var(--sheet)
 }
-#turn-actions #undo:enabled:hover {background:var(--wash);border-color:var(--ink)}
+.table-header #undo:enabled:hover {background:var(--wash);border-color:var(--ink)}
 #board-skip {flex:1}
-#board-skip:empty,.game-shell:has(#forecast-status:not([hidden])) #board-skip {display:none}
+#turn-actions:has(#board-skip:empty),.game-shell:has(#forecast-status:not([hidden])) #turn-actions {display:none}
 #turn-actions #board-skip .primary {margin:0;height:100%;background:#a53e16;color:white;box-shadow:0 2px 3px #6c301929}
 #turn-actions #board-skip .primary:hover {background:#7b2c10}
-#turn-actions button:focus-visible {outline:3px solid #125a71;outline-offset:2px}
+:is(#turn-actions button,.table-header #undo):focus-visible {outline:3px solid #125a71;outline-offset:2px}
 @media(max-width:820px) {
   #turn-actions {margin-top:4px}
-  #turn-actions:has(#undo:disabled):has(#board-skip:empty) {display:none}
-  #turn-actions button {padding:6px;font-size:13px}
-  #turn-actions #undo {gap:4px}
+  :is(#turn-actions button,.table-header #undo) {padding:6px;font-size:13px}
+  .table-header #undo {gap:4px}
   #command:has(.puzzle-note) #turn-actions {order:4}
 }
 @media(max-width:820px) and (max-height:680px) {
@@ -356,4 +355,12 @@ dialog button:focus-visible {outline-color:#ffcf80}
   .game-shell #command {display:contents}
   #command #steps,#command #controls {order:2}
   #current-cards:not([hidden]) {padding:0;width:min(100%,380px);justify-self:center}
+}
+
+.table-header #undo {flex-shrink:0;margin-left:auto}
+@media(max-width:1150px) {
+  .game-shell .table-header #undo {font-size:0;gap:0;width:44px}
+}
+@media(min-width:1050px) and (max-width:1180px) {
+  .forecast span {display:none}
 }
