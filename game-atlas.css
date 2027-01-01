@@ -129,7 +129,7 @@ body dialog {color:#eef2f4}
   #controls .puzzle-note {margin-bottom:6px;padding-bottom:5px;font-size:14px}
   #controls .puzzle-note details {display:inline-block;margin-right:8px}
   #controls .puzzle-note .choice {margin:0;min-height:34px}
-  body .arena {height:clamp(330px,104vw,62dvh);min-height:310px}
+  body .arena {height:clamp(330px,145vw,62dvh);min-height:310px}
   .board-tools button {min-width:36px;width:38px;height:38px}
   .forecast span {margin-right:0;font-size:13px}
   #leavePreview {font-size:12px;padding:3px}
@@ -145,8 +145,13 @@ body dialog {color:#eef2f4}
   .table-header #goal {font-size:15px}
   .table-header .turn {font-size:11px;padding:6px}
 }
-.key-land,.field-preview i {background:#00eeee}
-.key-gap,.field-preview .gap {background:white}
+.arena {background:#302e2b}
+.board-key,.coordinate {background:#242320;color:#eeeede}
+.key-land {background:linear-gradient(135deg,#ebecd0 50%,#779556 50%)}
+.key-gap,.field-preview .gap {background:#505249;border-color:#96978b}
+.field-preview {gap:0;background:#302e2b}
+.field-preview i {background:#ebecd0}
+.field-preview .dark {background:#779556}
 .field-preview .A {box-shadow:inset 0 2px #10151e}
 .field-preview .B {box-shadow:inset 0 -2px white}
 #setup-goal {margin-bottom:12px}

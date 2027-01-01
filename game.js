@@ -623,10 +623,15 @@
 
   function fieldOption([id, field]) {
     const cells = [...field.rows.join("")];
+    const preview = cells.map((cell, i) => {
+      const dark = (i + Math.floor(i / field.rows[0].length)) % 2;
+      const style = cell === "." ? "gap" : cell + (dark ? " dark" : "");
+      return `<i class="${style}"></i>`;
+    }).join("");
     const holes = cells.filter(c => c === ".").length;
     return `<label class="field-option">
       <input type="radio" name="field" value="${id}" ${(savedGame?.state ?? state).field === id ? "checked" : ""}>
-      <span class="field-preview" style="--cols:${field.rows[0].length};--rows:${field.rows.length}" aria-hidden="true">${cells.map(c => `<i class="${c === "." ? "gap" : c}"></i>`).join("")}</span>
+      <span class="field-preview" style="--cols:${field.rows[0].length};--rows:${field.rows.length}" aria-hidden="true">${preview}</span>
       <b>${field.name}</b><small>${holes} из ${cells.length}</small>
     </label>`;
   }
@@ -636,7 +641,7 @@
     const restarting = (savedGame?.undo ?? undo).length && (savedGame?.state ?? state).phase !== "end";
     box.innerHTML = `<h2>Новая партия</h2>
       <p id="setup-goal"></p>
-      <div class="field-heading">Поле <small>Пропасти отмечены ${opponent ? "тёмным" : "белым"}</small></div>
+      <div class="field-heading">Поле <small>Пропасти отмечены тёмным</small></div>
       <div class="field-list" role="radiogroup" aria-label="Поле">${Object.entries(R.fields).map(fieldOption).join("")}</div>
       <p class="deck-note" id="duel-note">1×1 · Два тайла, по одному королю. Без ладей и подкреплений.</p>
       <label class="manual-setup"><input type="checkbox" id="manual-draft"> Расставить фигуры вручную</label>
