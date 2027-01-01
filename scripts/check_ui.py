@@ -128,6 +128,8 @@ def check(browser, url, width, height, touch):
         raise AssertionError(f"Puzzle text clipped at {width}px")
     press('[data-puzzle]:has-text("Стандартный ход")')
     expect(find(".puzzle-note")).to_contain_text("два ключевых решения")
+    expect(find(".puzzle-note .puzzle-label")).to_have_text("Условие задачи")
+    expect(find(".current-action")).to_have_text("Сейчас")
     for key in [*["ArrowLeft"] * 3, "Enter", *["ArrowRight"] * 7, *["ArrowDown"] * 4, "Enter"]:
         board.press(key)
     press('.launch-arrow[title$="Север"]')
