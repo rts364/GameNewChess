@@ -66,7 +66,24 @@ def check(browser, url, width, height, touch):
     for key in ["ArrowLeft", *["ArrowDown"] * 4, "Enter", *["ArrowRight"] * 3, "Enter"]:
         board.press(key)
     press('.launch-arrow[title$="Север"]')
-    expect(find("#board-skip button")).to_have_text("Без манёвра")
+    expect(find("#board-skip button")).to_have_text("Пропустить манёвр")
+    expect(find(".rule-card.available[data-id=turn]")).to_be_visible()
+    expect(find("#players .player")).to_have_count(0)
+    expect(find("#players .shared-reserve")).to_be_visible()
+    # Check before clicking. Playwright would scroll an offscreen button into view.
+    if not touch:
+        page.set_viewport_size({"width": 1256, "height": 540})
+    page.evaluate("window.scrollTo(0, 0)")
+    undo = find("#undo")
+    skip = find("#board-skip button")
+    for button in (undo, skip):
+        expect(button).to_be_in_viewport(ratio=1)
+        assert button.bounding_box()["height"] >= 44
+    assert undo.bounding_box()["y"] == skip.bounding_box()["y"]
+    if not touch:
+        undo.press("Tab")
+        expect(skip).to_be_focused()
+        page.set_viewport_size({"width": width, "height": height})
     pawn_log = find("#history").text_content()
     press(".maneuver-arrow[title$='вправо']")
     expect(find("#active-side")).to_contain_text("Чёрные")
