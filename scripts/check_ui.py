@@ -105,6 +105,8 @@ def check(browser, url, width, height, touch):
     expect(find("#controls .actions .choice")).to_have_count(1)
     expect(find("#controls .actions .choice")).to_contain_text("C10")
     expect(find(".current-card strong")).to_have_text("Запуск")
+    expect(find(".current-card p b")).to_have_text("Сначала стреляют короли, затем ладьи.")
+    expect(find(".current-card p")).to_contain_text("Встречный запуск по свободной линии запрещён.")
     expect(find(".current-card p")).to_be_visible()
     press('.launch-arrow[title$="Север"]')
     expect(find("#board-skip button")).to_have_text("Пропустить манёвр")
