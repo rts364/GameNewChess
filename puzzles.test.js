@@ -20,7 +20,6 @@ test("Победа через разлёт и взрыв, размен прои�
 const lessons = {
   "standard-turn": [["startAt", 0, 5], ["moveTo", 2, 7, 9], ["launch", 1, 0], ["launch", 2, 0]],
   "head-on": [["launch", 1, 1], ["resolve", 4, 7]],
-  "side-on": [["launch", 1, 3], ["resolve", 0, 7]],
   "block-line": [["launch", 1, 0]],
   march: [["startAt", 0, 4]],
   turn: [["maneuver", [3], 1]],
@@ -123,12 +122,19 @@ test("Встречный запуск закрыт, при повороте то
   assert.deepEqual(s, before);
   R.piece(s, 3).dir = 0;
   assert.ok(R.launch(s, 1, 3));
-  const index = lessonIndex("side-on");
-  const wrong = P.start(index);
-  assert.ok(R.launch(wrong, 1, 1));
-  assert.ok(R.resolve(wrong, 4, 7));
-  assert.equal(wrong.winner, 0);
-  assert.equal(P.result(index, wrong), false);
+});
+
+test("Пешка на C7 позволяет запустить пешку навстречу угрозе с C5", () => {
+  const s = P.start(lessonIndex("head-on"));
+  assert.deepEqual(R.launchOptions(s, 1), [0, 1, 2]);
+  const clear = structuredClone(s);
+  const crossing = R.at(clear, 2, 6)[0];
+  clear.pieces = clear.pieces.filter(p => p !== crossing);
+  assert.deepEqual(R.launchOptions(clear, 1), [1, 2]);
+  R.at(clear, 2, 10)[0].dir = 0;
+  assert.deepEqual(R.launchOptions(clear, 1), [1]);
+  assert.ok(R.launch(s, 1, 0));
+  assert.equal(R.at(s, 2, 6).length, 2);
 });
 
 test("Первый запуск закрывает ответ ладьи на дальнем конце линии", () => {
@@ -141,7 +147,7 @@ test("Первый запуск закрывает ответ ладьи на д
 
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
-    "head-on": ["launch", 1, 0], "side-on": ["launch", 1, 0], "block-line": ["launch", 2, 0],
+    "head-on": ["launch", 1, 2], "block-line": ["launch", 2, 0],
     turn: ["endPawns"], split: ["resolve", 2, 4, 1],
     blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
   };
