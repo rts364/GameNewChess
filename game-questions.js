@@ -131,7 +131,7 @@ const ChessQuestions = (() => {
       <select aria-label="Раздел правил"><option value="">Подобрать правила автоматически</option></select>
       <label class="with-board"><input type="checkbox" checked> Добавить текущую позицию</label>
       <aside hidden><strong></strong><p></p></aside>
-      <p>Скопируйте вопрос с выдержками и вставьте его в ChatGPT обычным сообщением.</p>
+      <p>Скопируйте вопрос с правилами и отправьте в ChatGPT.</p>
       <div class="ask-actions">
         <button type="button" disabled>Скопировать вопрос</button>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Открыть ChatGPT</a>
@@ -162,7 +162,7 @@ const ChessQuestions = (() => {
           const active = board && ChessCards.availableCards(board);
           source = topics.filter(topic => active?.has(topic.card));
           if (!source.length) source = [topics.find(t => t.title.startsWith("Порядок хода"))];
-          status.textContent = "Точного совпадения нет. Можно выбрать раздел вручную.";
+          status.textContent = "Совпадений нет. Выберите раздел вручную.";
         }
         match = {title: source[0].title, paragraph: source[0].paragraphs[0]};
       }

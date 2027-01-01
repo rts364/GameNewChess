@@ -232,3 +232,5 @@ body dialog {color:#eef2f4}
 #controls .action small {color:var(--sub)}
 button:focus-visible {outline-color:var(--accent)}
 dialog button:focus-visible {outline-color:#ffcf80}
+
+#controls .cue {color:var(--accent)}

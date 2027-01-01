@@ -134,6 +134,12 @@
     window.scrollTo(0, 0);
   }
 
+  // Static game copy only. Keep puzzle data and accessible text free of markup.
+  function emphasize(text) {
+    return text.replace(/\b[A-H](?:1[0-2]|[1-9])\b|2 или 3 шага|90°|«(?:Размен|Разлёт|Взрыв|Марш|Манёвр)»|Выберите стрелку|фигура погибнет|30 запусков/g,
+      match => `<strong class="cue">${match}</strong>`);
+  }
+
   function puzzlePanel(outcome) {
     const { list, section, sections } = ChessPuzzles;
     const item = list[puzzle];
@@ -141,8 +147,8 @@
       const current = panel();
       const second = state.turn === 7 && item.secondGoal;
       const goal = second || (state.phase === "clashes" && item.clashGoal ? item.clashGoal : item.goal);
-      current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${goal}</p>
-        <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${second ? item.secondHint : item.hint}</details>
+      current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${emphasize(goal)}</p>
+        <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${emphasize(second ? item.secondHint : item.hint)}</details>
         ${choice("Начать заново", () => startPuzzle(puzzle))}</div><span class="puzzle-label current-action">Сейчас</span>`;
       return current;
     }
@@ -156,9 +162,9 @@
     return {
       title: outcome ? "Задача решена" : "Попробуйте ещё раз",
       hint: outcome ? item.lesson : state.refutation || item.miss ||
-        (state.winner === "draw" ? "Ничья. Оба короля погибли. Для победы сохраните своего короля."
+        (state.winner === "draw" ? "Ничья. Оба короля погибли. Сохраните своего."
         : state.winner === 1 ? "Ваш король погиб при столкновении."
-        : "Ход окончен, а цель ещё не достигнута. Можно отменить последнее действие."),
+        : "Цель не достигнута. Отмените последнее действие."),
       actions: choice("К списку задач", puzzleMenu),
       next
     };
@@ -167,7 +173,7 @@
   function commit(action, ...args) {
     if (opponent && (state.active || opponent.locked)) return;
     const snapshot = structuredClone(state);
-    if (!action(state, ...args)) return fail("Это действие сейчас недоступно.");
+    if (!action(state, ...args)) return fail("Действие недоступно.");
     if (opponent) opponent.record([Object.keys(R).find(name => R[name] === action), ...args]);
     else undo.push(snapshot);
 
@@ -271,7 +277,7 @@
       const source = pieces.find(p => R.cloneTargets(s, p.id).length);
       if (source) return select(source.id);
       if (!R.cloneTargets(s, selected).some(([tx, ty]) => tx === x && ty === y)) {
-        return fail("Нажмите свободную подсвеченную клетку рядом с выбранной фигурой.");
+        return fail("Выберите подсвеченную клетку рядом с фигурой.");
       }
       return commit(R.clone, selected, x, y);
     }
@@ -279,7 +285,7 @@
       case "cataclysm":
         return R.cataclysmTargets(s).includes(x) ? commit(R.cataclysm, x) : fail("Выберите подсвеченную крайнюю вертикаль.");
       case "draft":
-        if (!R.canPlace(s, x, y)) return fail("Выберите подсвеченную стартовую клетку. На каждом тайле 4×4 может стоять только одна стартовая фигура.");
+        if (!R.canPlace(s, x, y)) return fail("Выберите подсвеченную стартовую клетку. На тайл 4×4 можно поставить только одну фигуру.");
         return commit(R.place, draftKind, x, y);
       case "pawns": {
         const bridge = R.buildTargets(s).find(p => p.x === x && p.y === y);
@@ -340,7 +346,7 @@
     const available = R.draftKinds(state);
     if (!available.includes(draftKind)) draftKind = available[0];
     return {
-      title: "Расстановка", hint: state.field === "duel" ? `Поставьте своего короля на стартовую клетку · ${state.draft + 1}/2` : `Поставьте ${state.active === 0 ? "белую" : "чёрную"} фигуру ${available.length === 1 ? "на другой тайл" : "на стартовую клетку"} · ${state.draft + 1}/4`,
+      title: "Расстановка", hint: state.field === "duel" ? `Поставьте короля на старт · ${state.draft + 1}/2` : `Поставьте ${state.active === 0 ? "белую" : "чёрную"} фигуру ${available.length === 1 ? "на другой тайл" : "на стартовую клетку"} · ${state.draft + 1}/4`,
       actions: available.map(kind => action(kind === "king" ? "Король" : "Ладья", "", symbols[kind], () => {
         draftKind = kind; message = ""; render();
       }, { chosen: draftKind === kind })).join("")
@@ -351,8 +357,8 @@
     const build = R.buildTargets(state);
     const maneuver = R.maneuverTargets(state);
     const hints = [];
-    if (maneuver.length) hints.push("Стрелка у пешки поворачивает её на 90°.");
-    if (build.length) hints.push("Для моста нажмите на саму пешку над пропастью.");
+    if (maneuver.length) hints.push("Нажмите стрелку, чтобы повернуть пешку на 90°.");
+    if (build.length) hints.push("Для моста нажмите пешку над пропастью.");
     const label = maneuver.length && build.length ? "Без манёвра и моста"
       : build.length ? "Пропустить мост" : "Пропустить манёвр";
     const options = maneuverId == null ? "" : R.maneuverDirections(state).map(dir =>
@@ -367,7 +373,7 @@
       const cells = R.playableClashes(state);
       return {
         title: "Столкновения",
-        hint: cells.length ? "Каждую карту можно сыграть один раз за ход. Выберите подсвеченную клетку." : "Нет доступных столкновений.",
+        hint: cells.length ? "Выберите подсвеченную клетку. Каждую карту можно сыграть раз за ход." : "Нет доступных столкновений.",
         actions: cells.map(c => {
           const detail = c.type === "blast"
             ? "Удар по клеткам " + [...new Set(R.clashVictims(state, c).map(p => R.coordinate(p.x, p.y)))].join(", ")
@@ -388,7 +394,7 @@
     };
     return {
       title: `Разлёт · ${R.coordinate(item.x, item.y)} · ${R.sides[a.owner]}`,
-      hint: "Нажмите на миниатюру на поле. Одинаковые номера обозначают одну пару.",
+      hint: "Выберите миниатюру на поле. Один номер — одна пара.",
       actions: options.map(o => choice(
         `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${label(b, o.b)}</span>`,
         () => play(o.dir))).join("") + choice("Другие клетки", () => { clash = null; message = ""; render(); })
@@ -403,8 +409,8 @@
         next: primary("Продолжить", () => commit(R.startsMove, R.distances[0])) };
       const fall = [...opening.values()].some(options => !R.land(state, ...options.values().next().value.at(-1)));
       return { title,
-        hint: `Нажмите подсвеченную клетку в 2 или 3 шагах от ${R.coordinate(p.x, p.y)}. ${[...opening.values()].some(o => o.size > 1) ? "На клетке «2/3» дистанцию задаст следующая фигура." : "Дистанция общая для всех ваших фигур."}`
-          + (fall ? " На клетке пропасти фигура погибнет." : ""),
+        hint: `От ${R.coordinate(p.x, p.y)} — 2 или 3 шага. Выберите клетку. ${[...opening.values()].some(o => o.size > 1) ? "При «2/3» дистанцию задаст следующая фигура." : "Дистанция общая для ваших фигур."}`
+          + (fall ? " В пропасти фигура погибнет." : ""),
         actions: ""
       };
     }
@@ -414,8 +420,8 @@
       const forced = R.moveTargets(state, p.id).every(([x, y]) => !R.land(state, x, y));
       return {
         title: p.kind === "rook" ? "Ход ладьи" : "Ход короля",
-        hint: `От ${R.coordinate(p.x, p.y)} · ${left} шага. `
-          + (forced ? "Нет хода по земле. Выберите пропасть — фигура погибнет." : "Нажмите конечную клетку. Ромб отмечает столкновение."),
+        hint: `От ${R.coordinate(p.x, p.y)} · ${left} ${left === 1 ? "шаг" : "шага"}. `
+          + (forced ? "Нет хода по земле. Выберите пропасть — фигура погибнет." : "Выберите конечную клетку. Ромб — столкновение."),
         actions: ""
       };
     }
@@ -425,7 +431,7 @@
       const p = R.piece(state, selected);
       return {
         title: "Подкрепление",
-        hint: `Поставьте клона рядом с ${R.coordinate(p.x, p.y)} на подсвеченную клетку.`
+        hint: `Поставьте клона на подсвеченную клетку у ${R.coordinate(p.x, p.y)}.`
           + (sources.length > 1 ? " Для смены фигуры нажмите на неё." : ""),
         actions: "", next: primary("Без подкрепления", () => commit(R.endTurn))
       };
@@ -437,7 +443,7 @@
     const p = launchers.find(item => item.id === selected);
     return {
       title: R.singleLaunch(state) ? "Первый ход · одна пешка" : "Запуск после марша",
-      hint: `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите стрелку. Пешка летит до двух клеток и останавливается при столкновении.`,
+      hint: `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите стрелку. Пешка летит до 2 клеток или до столкновения.`,
       actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(q.id), { chosen: selected === q.id })).join("")
     };
   }
@@ -510,7 +516,7 @@
     }
     const current = puzzle === null ? panel() : puzzlePanel(outcome);
     controls.dataset.phase = s.phase;
-    controls.innerHTML = `${current.note || ""}<h2>${current.title}</h2><p class="instruction">${current.hint}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
+    controls.innerHTML = `${current.note || ""}<h2>${current.title}</h2><p class="instruction">${emphasize(current.hint)}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
     const hint = controls.querySelector("details");
     if (hint) hint.ontoggle = () => { if (hint.isConnected) hintOpen = hint.open; };
     renderCards();
@@ -551,7 +557,7 @@
     }
     const note = $("launch-explanation");
     note.textContent = ChessPuzzles.list[puzzle]?.blocked ??
-      `Пешка на ${R.coordinate(x, y)} летит прямо к вам. Между вами нет преград, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
+      `Пешка на ${R.coordinate(x, y)} летит прямо к вам. Путь свободен, поэтому встречный запуск с ${R.coordinate(piece.x, piece.y)} запрещён.`;
     note.hidden = false;
     note.scrollIntoView({ block: "nearest" });
   }
@@ -627,8 +633,8 @@
       ${ChessCards.rows.map(([name, cards]) => `<fieldset class="deck-group"><legend>${name}</legend>
         ${cards.map(([id,title,caption]) => `<label><input type="checkbox" value="${id}" ${id === "move" ? "disabled" : ""}>
           <b>${title}</b><small>${id === "move" ? "Основа игры" : caption}</small></label>`).join("")}</fieldset>`).join("")}
-      <p class="deck-note">«Марш» и «Запуск» работают вместе. Без пешек «Мост» и «Манёвр» недоступны.</p>
-      <p class="deck-note" id="freeze" hidden>Без карты столкновения его участники останутся замороженными. Это может заблокировать партию.</p>
+      <p class="deck-note">«Марш» и «Запуск» включаются вместе. Без них нет «Моста» и «Манёвра».</p>
+      <p class="deck-note" id="freeze" hidden>Без нужной карты участники столкновения могут застыть навсегда и заблокировать партию.</p>
       ${restarting ? "<p>Новая партия заменит текущую и её журнал.</p>" : ""}
       <button class="primary" id="confirm-restart"></button>`;
     const inputs = [...box.querySelectorAll(".deck-group input[type=checkbox]")];
