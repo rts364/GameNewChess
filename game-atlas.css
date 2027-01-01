@@ -83,6 +83,31 @@ body dialog {color:#eef2f4}
 .history ol {max-height:105px}
 .cards-phase h3 {font-size:14px}
 .cards-phase h3:before,.cards-phase h3:after {background:var(--stroke)}
+/* Only mandatory actions have a fixed successor. */
+.action-cards {
+  container-type:inline-size;
+  --phase-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1V14M2 8L8 14L14 8' fill='none' stroke='%23994122' stroke-width='2.5'/%3E%3C/svg%3E")
+}
+.action-cards .rule-cards {
+  --space:clamp(12px,5cqi,20px);
+  column-gap:var(--space)
+}
+.rule-card.mandatory:not(:last-child) {overflow:visible}
+.rule-card.mandatory:not(:last-child) strong {border-radius:3px 3px 0 0}
+.rule-card.mandatory:not(:last-child)::after {
+  content:"";position:absolute;pointer-events:none;
+  top:50%;left:calc(100% + 1px + var(--space)/2);
+  width:calc(var(--space) - 4px);aspect-ratio:1;
+  transform:translate(-50%,-50%) rotate(-90deg);
+  background:var(--phase-arrow) center/contain no-repeat
+}
+.cards-phase + .cards-phase h3::before,
+.cards-phase + .cards-phase h3::after {
+  height:16px;
+  background:
+    var(--phase-arrow) center/16px no-repeat,
+    linear-gradient(to right,var(--stroke) calc(50% - 13px),transparent 0 calc(50% + 13px),var(--stroke) 0) center/100% 1px no-repeat
+}
 .rule-card strong {font-size:clamp(11px,1vw,13px)}
 .rule-card.muted:not(:hover,:focus-visible) .card-art::before {filter:grayscale(.8) brightness(.7)}
 #steps {border-bottom:1px solid var(--stroke)}
