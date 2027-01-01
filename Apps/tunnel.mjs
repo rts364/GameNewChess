@@ -44,7 +44,7 @@ export function tunnelError(log, code) {
   const ids = [...new Set(log.match(/ERR_NGROK_\d+/g) || [])];
   const hints = [];
   if(ids.includes("ERR_NGROK_334") || /already online/i.test(log))
-    hints.push("Адрес уже занят. Закройте предыдущий запуск ChessGame и повторите.");
+    hints.push("Адрес уже занят. Закройте предыдущий запуск Royal Salvo и повторите.");
   if(ids.includes("ERR_NGROK_108") || /simultaneous ngrok agent/i.test(log))
     hints.push("Достигнут лимит сеансов ngrok. Проверьте активные агенты в панели ngrok.");
   if(/authentication failed|authtoken/i.test(log))
@@ -75,7 +75,7 @@ export function permanentAddress(domain, directory) {
   if(!existsSync(file)) writeFileSync(file,randomUUID(),{flag:"wx",mode:0o600});
   const id=readFileSync(file,"utf8").trim();
   if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))
-    throw Error("Повреждён идентификатор ChessGame для ngrok.");
+    throw Error("Повреждён идентификатор Royal Salvo для ngrok.");
   return {origin:"https://"+host,endpoint:"/"+id+"/mcp"};
 }
 

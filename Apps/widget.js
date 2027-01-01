@@ -1,6 +1,6 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 
-const app = new App({name:"ChessGame",version:"2.0.0"},{});
+const app = new App({name:"Royal Salvo",version:"2.0.0"},{});
 const controls=document.getElementById("controls");
 const toolbar=document.querySelector(".toolbar");
 const R=ChessRules;
@@ -139,7 +139,7 @@ app.ontoolresult=result=>{
   let board, redraw, timer, syncing=false, sending=false, playing=false, skip=false;
   let hint="", manual=false, replay=result._meta.replay, failures=0;
   const actions=[];
-  const prompt="Твой ход в ChessGame. Вызови chess_position для партии "+game+
+  const prompt="Твой ход в Royal Salvo. Вызови chess_position для партии "+game+
     ", проверь план через chess_preview и сыграй чёрными через chess_black до передачи хода белым. Оставь открытую доску.";
   const waiting=()=>state.active===1 && state.phase!=="end";
   const refresh=button(toolbar,"Обновить",()=>sync(true));
