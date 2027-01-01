@@ -14,6 +14,7 @@ function game18() {
   s.legacyManeuver = true;
   s.legacyClashes = true;
   delete s.splitAvoidPartner;
+  delete s.kingFirstLaunch;
   return s;
 }
 
@@ -71,7 +72,7 @@ test("Просмотр плана показывает маршрут и зап�
   const draft = run("preview", plan);
   assert.equal(draft.preview, true);
   assert.equal(draft.phase, "launch");
-  assert.deepEqual(draft.info.launch[0], [1, [0,1,2,3]]);
+  assert.deepEqual(draft.info.launch, [[1, [0,1,2,3]], [2, []]]);
   assert.notEqual(initial.image, draft.image);
   assert.deepEqual(run("status"), initial);
   const committed = run("play", plan);

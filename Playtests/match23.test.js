@@ -18,6 +18,7 @@ function play(s, actions) {
 function after(n) {
   const s = play(R.create(["bridge"], "forks"), draft);
   delete s.splitAvoidPartner; // Правила 0.27
+  delete s.kingFirstLaunch;
   for (const m of moves.slice(0, n)) {
     assert.equal(s.turn, m.turn);
     assert.equal(s.active, m.active);

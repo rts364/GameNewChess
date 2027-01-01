@@ -29,8 +29,11 @@ test("Apps SDK · белые из виджета, снимок и продолж
   const {game}=start.structuredContent;
   assert.equal(start._meta.state.active,0);
   assert.equal(start._meta.state.splitAvoidPartner,true);
+  assert.equal(start._meta.state.kingFirstLaunch,true);
   const batch=(revision,...list)=>({game,revision,actions:list.map(([command,...args])=>({command,args}))});
   const white=batch(0,["startAt",2,9],["moveTo",2,5,9],["launch",1,0],["endPawns"]);
+  const rookFirst=batch(0,["startAt",2,9],["moveTo",2,5,9],["launch",2,0],["endPawns"]);
+  assert.ok((await call("chess_white",rookFirst)).isError);
   assert.ok((await call("chess_white",batch(0,["startAt",2,9]))).isError);
   assert.equal((await call("chess_white",white)).structuredContent.side,1);
   assert.ok((await call("chess_white",white)).isError);
@@ -70,7 +73,7 @@ test("chess_preview · три хода, запрет встречного зап
     move(3,["moveTo",1,2,8],["moveTo",2,5,8],["launch",1,0]),
     move(3,["moveTo",3,5,3],["moveTo",4,4,1],["launch",3,2],["launch",4,2]),
     move(3,["moveTo",1,0,7],["moveTo",2,7,7],["launch",1,0],["launch",2,0],["maneuver",5,1]),
-    [...move(3,["moveTo",3,5,0],["moveTo",4,2,2],["launch",4,2],["launch",3,2],["maneuver",7,1]),
+    [...move(3,["moveTo",3,5,0],["moveTo",4,2,2],["launch",3,2],["launch",4,2],["maneuver",7,1]),
       ...actions(["resolve",2,4,0])],
     [...move(3,["moveTo",1,2,6],["moveTo",2,7,5],["launch",1,0],["maneuver",8,1]),
       ...actions(["resolve",7,5,2])],
@@ -85,6 +88,9 @@ test("chess_preview · три хода, запрет встречного зап
   for (const [revision,actions] of line.entries()) {
     if (revision===1) {
       const before=await resume();
+      const rookFirst=await preview(1,[...actions.slice(0,3),actions[4]]);
+      assert.deepEqual(rookFirst.structuredContent.rejected,{step:0,index:3,action:actions[4]});
+      assert.deepEqual(rookFirst.structuredContent.steps[0].info.launch,[[3,[0,1,2,3]],[4,[]]]);
       const p=await preview(1,actions,line.slice(2,4));
       assert.equal(p.structuredContent.rejected,null);
       steps=p.structuredContent.steps;
@@ -147,7 +153,7 @@ test("Туннель · отличает предыдущий запуск и с
   assert.match(tunnelError("ERR_NGROK_108",1),/лимит/);
 });
 
-test("Память · вариант партии 23 для 0.28, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
+test("Память · вариант партии 23 для 0.29, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
   const fs=await import("node:fs");
   const {tmpdir}=await import("node:os");
   const {join}=await import("node:path");
@@ -156,14 +162,14 @@ test("Память · вариант партии 23 для 0.28, повтор �
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   // The Windows updater runs this suite without the replay archive.
   const moves=[
-    [["startsMove",3],["moveTo",1,4,10],["moveTo",2,5,8],["launch",2,0],["endPawns"]],
+    [["startsMove",3],["moveTo",1,4,10],["moveTo",2,5,8],["launch",1,1],["maneuver",5,-1],["endPawns"]],
     [["startsMove",3],["moveTo",3,3,1],["moveTo",4,2,3],["launch",3,2],["launch",4,2],["endPawns"]],
     [["startsMove",2],["moveTo",1,2,10],["moveTo",2,4,7],["launch",1,3],["launch",2,0],["maneuver",8,1],["endPawns"]],
     [["startsMove",2],["moveTo",3,2,2],["moveTo",4,1,4],["launch",3,2],["launch",4,2],["endPawns"]],
     [["startsMove",3],["moveTo",1,5,10],["moveTo",2,5,5],["launch",1,0],["launch",2,3],["maneuver",5,-1],["endPawns"],["resolve",3,5]],
     [["startsMove",2],["moveTo",3,2,0],["moveTo",4,2,4],["launch",3,2],["endPawns"],["resolve",2,4,1]],
-    [["startsMove",3],["moveTo",1,2,10],["moveTo",2,5,2],["launch",1,3],["maneuver",9,-1],["endPawns"],["resolve",5,2,0]],
-    [["startsMove",3],["moveTo",3,2,2],["moveTo",4,2,6],["launch",4,1],["maneuver",11,-1],["endPawns"],["resolve",2,10]]
+    [["startsMove",3],["moveTo",1,2,10],["moveTo",2,5,2],["launch",1,3],["launch",2,1],["maneuver",9,-1],["endPawns"]],
+    [["startsMove",3],["moveTo",3,2,2],["moveTo",4,2,6],["launch",4,3],["maneuver",11,-1],["endPawns"],["resolve",2,10]]
   ].map(list=>list.map(([command,...args])=>({command,args})));
   async function connect(){
     const http=server("/mcp",file);

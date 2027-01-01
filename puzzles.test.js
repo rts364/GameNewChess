@@ -142,12 +142,14 @@ test("Первый запуск закрывает ответ ладьи на д
   assert.ok(R.launch(s, 1, 0));
   assert.equal(s.active, 1);
   s.phase = "launch";
+  assert.deepEqual(R.launchOptions(s, 4), []);
+  assert.ok(R.launch(s, 3, 2));
   assert.deepEqual(R.launchOptions(s, 4), [0, 1, 3]);
 });
 
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
-    "head-on": ["launch", 1, 2], "block-line": ["launch", 2, 0],
+    "head-on": ["launch", 1, 2], "block-line": ["launch", 1, 1],
     turn: ["endPawns"], split: ["resolve", 2, 4, 1],
     blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
   };
@@ -196,7 +198,7 @@ function puzzleTurns(s, side = s.active) {
   });
 }
 
-function proveMate(key, firstCount, replyCount, { uniqueFinish = true, winningStarts = 1 } = {}) {
+function proveMate(key, firstCount, replyCount, { uniqueFinish = true } = {}) {
   const index = lessonIndex(key);
   const openings = puzzleTurns(P.start(index));
   assert.equal(openings.length, firstCount);
@@ -220,13 +222,13 @@ function proveMate(key, firstCount, replyCount, { uniqueFinish = true, winningSt
     for (const defense of defenses) assert.ok(wins(defense).length, defense.log.join("\n"));
     keys.push(first);
   }
-  assert.equal(keys.length, winningStarts);
-  return keys;
+  assert.equal(keys.length, 1);
+  return keys[0];
 }
 
 test("Мат за два хода начинается с движения и выдерживает любую защиту", () => {
   const index = lessonIndex("1");
-  const [key] = proveMate("1", 20, 5, { uniqueFinish: false });
+  const key = proveMate("1", 20, 5, { uniqueFinish: false });
   const s = P.start(index);
   assert.equal(s.phase, "choose");
   assert.ok(R.startAt(s, 1, 4));
@@ -241,7 +243,7 @@ test("Мат за два хода начинается с движения и в
 
 test("Двойное дно · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("double-bottom");
-  const [key] = proveMate("double-bottom", 23, 9);
+  const key = proveMate("double-bottom", 23, 9);
   const s = P.start(index);
   assert.ok(R.startAt(s, 3, 1));
   assert.ok(R.resolve(s, 3, 1, 2));
@@ -256,7 +258,7 @@ test("Двойное дно · единственный ключ и мат пр�
 
 test("Дальний берег · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("far-bank");
-  const [key] = proveMate("far-bank", 22, 11);
+  const key = proveMate("far-bank", 22, 11);
   const s = P.start(index);
   assert.ok(R.startAt(s, 0, 7));
   assert.ok(R.launch(s, 1, 0));
@@ -270,7 +272,7 @@ test("Дальний берег · единственный ключ и мат �
 
 test("Маятник · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("pendulum");
-  const [key] = proveMate("pendulum", 18, 20);
+  const key = proveMate("pendulum", 18, 20);
   const s = P.start(index);
   assert.ok(R.startAt(s, 0, 3));
   assert.ok(R.launch(s, 1, 1));
@@ -282,29 +284,29 @@ test("Маятник · единственный ключ и мат при лю�
   assert.equal(P.result(index, s), true);
 });
 
-test("Последний залп · обе фигуры нужны на обоих ходах, порядок запусков решает в финале", () => {
+test("Последний залп · единственный мат с первым выстрелом короля и спасением через Разлёт", () => {
   const index = lessonIndex("last-salvo");
-  const keys = proveMate("last-salvo", 187, 23, { winningStarts: 2 });
-  for (const [first, second] of [[1, 2], [2, 1]]) {
-    const s = P.start(index);
-    assert.ok(R.startAt(s, 5, 0)); // H1 → F1
-    assert.ok(R.moveTo(s, 2, 4, 4)); // G5 → E5
-    assert.ok(R.launch(s, first, 3));
-    assert.ok(R.launch(s, second, 3));
-    assert.deepEqual(s.pieces, keys[first - 1].pieces);
-    P.list[index].reply(s);
-    assert.equal(P.result(index, s), null);
-    assert.ok(R.startAt(s, 6, 2)); // F1 → G3
-    assert.ok(R.moveTo(s, 2, 6, 3)); // E5 → G4
-    const premature = structuredClone(s);
-    assert.ok(R.launch(premature, 1, 2));
-    assert.ok(R.piece(premature, 2).frozen);
-    assert.ok(puzzleTurns(premature).every(end => end.winner !== 0));
-    assert.ok(R.launch(s, 2, 3));
-    assert.ok(R.launch(s, 1, 2));
-    assert.ok(R.resolve(s, 6, 3, 1)); // Ладья падает на H4, пешка попадает на F4.
-    assert.equal(R.piece(s, 2), undefined);
-    assert.ok(R.resolve(s, 5, 3));
-    assert.equal(P.result(index, s), true);
-  }
+  const key = proveMate("last-salvo", 183, 6);
+  const s = P.start(index);
+  assert.ok(R.startAt(s, 2, 4)); // E5 → C5
+  assert.ok(R.moveTo(s, 2, 5, 1)); // G1 → F2
+  assert.equal(R.launch(s, 2, 3), false);
+  assert.ok(R.launch(s, 1, 0));
+  assert.ok(R.launch(s, 2, 3));
+  assert.deepEqual(s.pieces, key.pieces);
+  P.list[index].reply(s);
+  assert.equal(P.result(index, s), null);
+  assert.ok(R.startAt(s, 1, 2)); // C5 → B3
+  assert.ok(R.moveTo(s, 2, 3, 2)); // F2 → D3
+  assert.equal(R.launch(s, 2, 3), false);
+  assert.ok(R.launch(s, 1, 0));
+  assert.ok(R.launch(s, 2, 3));
+  const premature = structuredClone(s);
+  assert.ok(R.resolve(premature, 1, 1));
+  assert.equal(premature.winner, "draw");
+  assert.equal(P.result(index, premature), false);
+  assert.ok(R.resolve(s, 1, 2, 1)); // Король уходит с B3 на C3.
+  assert.ok(R.resolve(s, 1, 1));
+  assert.equal(s.winner, 0);
+  assert.equal(P.result(index, s), true);
 });

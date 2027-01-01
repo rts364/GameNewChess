@@ -18,6 +18,7 @@ function after(n) {
   s.legacyManeuver = true;
   s.legacyClashes = true;
   delete s.splitAvoidPartner;
+  delete s.kingFirstLaunch;
   delete s.sharedClones;
   play(s, draft);
   for (const m of moves.slice(0, n)) {

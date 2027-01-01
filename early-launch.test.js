@@ -17,36 +17,116 @@ function beforeMarch(s) {
 
 for (const field of Object.keys(R.fields)) {
   if (field === "duel") continue; // Only one launcher, covered in fields.test.js.
-  for (const id of [1, 2]) {
-    test(`${field} · белые запускают одну пешку с ${id === 1 ? "короля" : "ладьи"} на выбор`, () => {
-      const s = R.create(R.demo, field);
-      for (const args of [["king",1,11], ["rook",6,11], ["king",0,0], ["rook",7,0]])
-        assert.ok(R.place(s, ...args));
-      assert.equal(R.launch(s, id, 0), false);
-      assert.ok(R.startsMove(s, 2));
-      for (const figure of [1, 2]) {
-        const [path] = R.moveRoutes(s, figure).values();
-        assert.ok(R.moveTo(s, figure, ...path.at(-1)));
-      }
-      assert.equal(R.endPawns(s), false);
-      assert.ok(R.launchOptions(s, 1).includes(0));
-      assert.ok(R.launchOptions(s, 2).includes(0));
-      const { x, y } = R.piece(s, id);
-      assert.ok(R.launch(s, id, 0));
-      assert.equal(R.launch(s, id, 1), false);
-      const other = id === 1 ? 2 : 1;
-      assert.deepEqual(R.launchOptions(s, other), []);
-      assert.equal(R.launch(s, other, 0), false);
-      assert.deepEqual(R.pawns(s, 0).map(p => [p.x,p.y]), [[x,y - 2]]);
-      assert.equal(s.cataclysm.launches, 1);
-      assert.ok(R.maneuver(s, [5], 1));
-      assert.ok(R.endPawns(s));
-      assert.equal(s.turn, 2);
-      assert.equal(s.active, 1);
-      assert.equal(s.phase, "choose");
-    });
+  test(`${field} · единственный первый запуск белых делает король`, () => {
+    const s = R.create(R.demo, field);
+    for (const args of [["king",1,11], ["rook",6,11], ["king",0,0], ["rook",7,0]])
+      assert.ok(R.place(s, ...args));
+    assert.equal(R.launch(s, 1, 0), false);
+    assert.ok(R.startsMove(s, 2));
+    for (const id of [1, 2]) {
+      const [path] = R.moveRoutes(s, id).values();
+      assert.ok(R.moveTo(s, id, ...path.at(-1)));
+    }
+    assert.equal(R.endPawns(s), false);
+    assert.ok(R.launchOptions(s, 1).includes(0));
+    assert.deepEqual(R.launchOptions(s, 2), []);
+    const before = structuredClone(s);
+    assert.equal(R.launch(s, 2, 0), false);
+    assert.deepEqual(s, before);
+    const { x, y } = R.piece(s, 1);
+    assert.ok(R.launch(s, 1, 0));
+    assert.equal(R.launch(s, 1, 1), false);
+    assert.equal(R.launch(s, 2, 0), false);
+    assert.deepEqual(R.pawns(s, 0).map(p => [p.x,p.y]), [[x,y - 2]]);
+    assert.equal(s.cataclysm.launches, 1);
+    assert.ok(R.maneuver(s, [5], 1));
+    assert.ok(R.endPawns(s));
+    assert.equal(s.turn, 2);
+    assert.equal(s.active, 1);
+    assert.equal(s.phase, "choose");
+  });
+}
+
+test("При расстановке ладьёй вперёд первым всё равно стреляет король", () => {
+  const s = R.create();
+  for (const args of [["rook",5,11], ["king",2,11], ["rook",2,0], ["king",5,0]])
+    assert.ok(R.place(s, ...args));
+  beforeMarch(s);
+  assert.equal(R.launch(s, 1, 0), false);
+  assert.ok(R.launch(s, 2, 0));
+  assert.ok(R.endPawns(s));
+  beforeMarch(s);
+  assert.equal(R.launch(s, 3, 1), false);
+  assert.ok(R.launch(s, 4, 2));
+  assert.ok(R.launch(s, 3, 1));
+});
+
+test("Ладья ждёт второго короля, новый клон не участвует в запусках", () => {
+  const s = draft();
+  s.turn = 3;
+  s.pieces.push({ ...R.piece(s, 1), id:s.nextId++, x:4, original:false });
+  s.pieces.push({ ...R.piece(s, 2), id:s.nextId++, x:7, original:false });
+  s.launchDone.push(6);
+  beforeMarch(s);
+  assert.ok(R.launch(s, 1, 0));
+  assert.deepEqual(R.launchOptions(s, 2), []);
+  assert.ok(R.launch(s, 5, 0));
+  assert.deepEqual(R.launchOptions(s, 6), []);
+  assert.ok(R.launch(s, 2, 0));
+  assert.equal(s.phase, "pawns");
+});
+
+function blockLines(s, figure, dirs) {
+  const p = R.piece(s, figure);
+  for (const dir of dirs) {
+    const [dx, dy] = R.directions[dir];
+    s.pieces.push({ id:s.nextId++, owner:1, kind:"pawn", x:p.x + dx, y:p.y + dy, dir:(dir+2)%4 });
   }
 }
+
+test("Ладья с единственным направлением ждёт короля даже при автозапуске", () => {
+  const s = draft();
+  s.turn = 3;
+  Object.assign(R.piece(s, 2), { x:4, y:5 });
+  blockLines(s, 2, [0,1,3]);
+  beforeMarch(s);
+  assert.equal(s.cataclysm.launches, 0);
+  assert.ok(R.launch(s, 1, 0));
+  assert.deepEqual(R.pawns(s, 0).map(p => p.dir), [0,2]);
+  assert.equal(s.phase, "pawns");
+});
+
+test("Единственное направление короля отрабатывает до выбора направления ладьи", () => {
+  const s = draft();
+  s.turn = 3;
+  Object.assign(R.piece(s, 1), { x:4, y:5 });
+  blockLines(s, 1, [1,2,3]);
+  beforeMarch(s);
+  assert.deepEqual(s.launchDone, [1]);
+  assert.ok(R.launch(s, 2, 0));
+  assert.equal(s.phase, "pawns");
+});
+
+test("У короля нет направлений, выстрел ладьи не возвращает ему очередь", () => {
+  const s = draft();
+  s.turn = 3;
+  Object.assign(R.piece(s, 1), { x:4, y:5 });
+  Object.assign(R.piece(s, 2), { x:6, y:4 });
+  blockLines(s, 1, [0,1,2,3]);
+  beforeMarch(s);
+  assert.deepEqual(R.launchOptions(s, 1), []);
+  assert.ok(R.launch(s, 2, 3));
+  assert.equal(s.phase, "clashes");
+  assert.equal(s.cataclysm.launches, 1);
+});
+
+test("В позиции до 0.29 первый запуск можно сделать с ладьи", () => {
+  const s = draft();
+  delete s.kingFirstLaunch;
+  beforeMarch(s);
+  assert.ok(R.launch(s, 2, 0));
+  assert.equal(s.phase, "pawns");
+});
 
 test("Чёрные с первого хода и белые со второго запускают с обеих фигур", () => {
   const s = draft();
