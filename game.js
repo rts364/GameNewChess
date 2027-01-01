@@ -125,15 +125,16 @@
 
   function showTurnIntro() {
     const intro = $("turn-intro");
-    const basic = ["move", "march", "launch"];
-    $("intro-cards").innerHTML = ChessCards.rows.map(([name, group]) =>
-      `<div role="group" aria-label="${name}">${group.map(([id, title]) => {
-        const step = basic.indexOf(id) + 1;
-        return `<div class="intro-card ${ChessCards.required.has(id) ? "mandatory" : "optional"}${step ? " basic" : ""}" data-id="${id}">
-          <strong>${title}</strong>${ChessCards.cardArt(id)}
-          ${step ? `<span class="step-number" aria-hidden="true">${step}</span>` : ""}
-        </div>`;
-      }).join("")}</div>`).join("");
+    const deck = $("intro-cards");
+    // The lesson itself enables fewer actions than the demo deck.
+    ChessCards.mount(deck, R.create(R.demo), "intro-detail");
+    ["move", "march", "launch"].forEach((id, i) => {
+      const button = deck.querySelector(`[data-id="${id}"]`);
+      button.classList.add("basic");
+      button.querySelector(".card-art").insertAdjacentHTML("beforeend",
+        `<span class="step-number" aria-hidden="true">${i + 1}</span>`);
+    });
+    intro.onclose = () => deck.replaceChildren();
 
     function showBasics(active) {
       intro.classList.toggle("basics", active);

@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#ece7da">
   <title>Royal Salvo · Атлас</title>
   <link rel="stylesheet" href="game.css?v=ux11">
-  <link rel="stylesheet" href="game-cards.css?v=ux16">
-  <link rel="stylesheet" href="game-atlas.css?v=ux16">
+  <link rel="stylesheet" href="game-cards.css?v=ux17">
+  <link rel="stylesheet" href="game-atlas.css?v=ux17">
   <script src="game-atlas.js?v=atlas3" defer></script>
   <script src="game-rules.js?v=clashes30" defer></script>
   <script src="game-board.js?v=ux11" defer></script>
-  <script src="game-cards.js?v=ux16" defer></script>
+  <script src="game-cards.js?v=ux17" defer></script>
   <script src="game-puzzles.js?v=ux11" defer></script>
   <script src="game-questions.js?v=copy1" defer></script>
-  <script src="game.js?v=ux16" defer></script>
+  <script src="game.js?v=ux17" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -177,23 +177,26 @@
   </dialog>
   <dialog id="turn-intro" aria-labelledby="intro-title">
     <form method="dialog"><button class="quiet" aria-label="Пропустить вступление">×</button></form>
-    <div class="eyebrow">Урок 1 · Стандартный ход</div>
-    <h2 id="intro-title" tabindex="-1">Карты действий</h2>
-    <p id="intro-overview">Здесь все действия игры. Некоторые карты нужны редко, а за партию могут и вовсе не пригодиться. Их можно изучить по ходу игры.</p>
-    <p id="intro-basics" hidden>На эти три действия приходится примерно <b>80% игры</b>. С них и начнём.</p>
-    <div id="intro-cards"></div>
-    <div id="intro-colors">
-      <p><b>Красные</b> карты обязательны, когда доступны.</p>
-      <p><b>Синие</b> карты играйте по желанию.</p>
+    <div class="intro-copy">
+      <div class="eyebrow">Урок 1 · Стандартный ход</div>
+      <h2 id="intro-title" tabindex="-1" autofocus>Карты действий</h2>
+      <p id="intro-overview">Некоторые карты могут ни разу не пригодиться. Изучайте их по ходу игры.</p>
+      <p id="intro-basics" hidden>Эти три действия — примерно <b>80% игры</b>. С них и начнём.</p>
+      <div id="intro-colors">
+        <p><b>Красные</b> обязательны, если доступны.</p>
+        <p><b>Синие</b> играйте по желанию.</p>
+      </div>
+      <ol id="intro-steps" hidden>
+        <li><b>Движение.</b> Сдвиньте короля и ладью.</li>
+        <li><b>Марш.</b> Пешки идут сами. Пока их нет, этот шаг пропускаем.</li>
+        <li><b>Запуск.</b> Стреляйте из обеих фигур.</li>
+      </ol>
+      <p class="intro-hint">Наведите на карту или нажмите на неё, чтобы прочитать правило.</p>
     </div>
-    <ol id="intro-steps" hidden>
-      <li><b>Движение.</b> Передвиньте короля и ладью.</li>
-      <li><b>Марш.</b> Ваши пешки движутся автоматически. Пока их нет, пропускаем этот шаг.</li>
-      <li><b>Запуск.</b> Выстрелите пешкой из каждой фигуры.</li>
-    </ol>
+    <section id="intro-cards" class="action-cards" aria-label="Карточки действий"></section>
     <div class="intro-actions">
       <button id="intro-back" class="outline" hidden>Назад</button>
-      <button id="intro-next" class="primary" autofocus>Основа хода →</button>
+      <button id="intro-next" class="primary">Основа хода →</button>
     </div>
   </dialog>
   <dialog id="dialog">
