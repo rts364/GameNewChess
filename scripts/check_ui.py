@@ -40,9 +40,11 @@ def check(browser, url, width, height, touch):
     if not touch:
         # In landscape, C10 is the third square from the left and top.
         box = board.bounding_box()
-        unit = min((box["width"] - 44) / 12, (box["height"] - 66) / 8)
+        unit = (box["width"] - 44) / 12
+        row = unit * .86
+        center_y = box["height"] / 2 - 25 + unit * (.43 - .15) / 2
         board.click(position={"x": box["width"] / 2 - 3.5 * unit,
-                              "y": box["height"] / 2 - 25 - 1.5 * unit})
+                              "y": center_y - 1.5 * row})
         expect(find("#undo")).to_be_enabled()
         press("#undo")
     portrait()
@@ -69,6 +71,11 @@ def check(browser, url, width, height, touch):
     expect(find("[data-puzzle]").first).to_be_visible()
     press("#resume")
     press("#restart")
+    for key, cells in [(".key-land", "i:not(.gap)"), (".key-gap", ".gap")]:
+        color = find(key).evaluate("key => getComputedStyle(key).backgroundColor")
+        colors = find(".field-preview " + cells).evaluate_all(
+            "cells => cells.map(cell => getComputedStyle(cell).backgroundColor)")
+        assert set(colors) == {color}
     expect(find("#setup-goal")).to_have_text("Уничтожьте последнего короля соперника")
     press("#confirm-restart")
     expect(find("#dialog")).to_be_hidden()

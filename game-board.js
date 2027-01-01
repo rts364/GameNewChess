@@ -13,6 +13,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     { light: "#575e68", middle: "#20242b", dark: "#06080c", shadow: "#050609", edge: "#c5ccd3" }
   ];
   const atlas = document.body?.dataset?.theme === "atlas";
+  const edgeDepth = atlas ? .15 : .2;
   const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
@@ -80,16 +81,11 @@ function createChessBoard(canvas, onCell, onLaunch) {
 
   function backdrop() {
     const { w, h } = layout;
-    if (atlas) {
-      ctx.fillStyle = "#302e2b";
-      ctx.fillRect(0, 0, w, h);
-      return;
-    }
     const gradient = ctx.createLinearGradient(0, 0, w * .55, h);
-    gradient.addColorStop(0, "#385978");
-    gradient.addColorStop(.35, "#304b69");
-    gradient.addColorStop(.75, "#1c3656");
-    gradient.addColorStop(1, "#101a30");
+    gradient.addColorStop(0, atlas ? "#899ca1" : "#385978");
+    gradient.addColorStop(.35, atlas ? "#637e89" : "#304b69");
+    gradient.addColorStop(.75, atlas ? "#385466" : "#1c3656");
+    gradient.addColorStop(1, atlas ? "#304049" : "#101a30");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 38; i++) {
@@ -115,50 +111,41 @@ function createChessBoard(canvas, onCell, onLaunch) {
   function terrain(x, y) {
     const type = state.board[y][x];
     const [cx, cy] = toCameraCell(x, y);
-    const top = cellTop(cx, cy, atlas ? 0 : .017, projectView);
-    if (atlas) {
-      const dark = (x + y) % 2;
-      ctx.fillStyle = type === "." ? (dark ? "#474942" : "#585b51") : (dark ? "#779556" : "#ebecd0");
-      // Cover fractional edges so adjacent squares meet without a hairline.
-      ctx.fillRect(...top[0], layout.unit + .5, layout.unit + .5);
-    } else {
-      drawIsland(top, type, x, y, cx, cy);
-    }
-    if (type === "A" || type === "B") {
-      const inset = atlas ? .055 : .14;
-      const row = type === "A" ? y + inset : y + 1 - inset;
-      const start = project(x + .13, row), end = project(x + .87, row);
-      const thickness = atlas ? 2 : Math.max(3, layout.rowHeight * .11);
-      line(start, end, type === "A" ? "#b4d2cb" : "#345450", thickness + 2);
-      line(start, end, type === "A" ? "#10151e" : "#fffef3", thickness);
-    }
-  }
-
-  function drawIsland(top, type, x, y, cx, cy) {
+    const top = cellTop(cx, cy, .017, projectView);
     if (type === ".") {
-      polygon(top, "#10243ed4", "#98bee72e", .8);
+      polygon(top, atlas ? "#ebecd0" : "#10243ed4", "#98bee72e", .8);
       return;
     }
     const u = layout.unit;
-    const depth = u * .2;
+    const depth = u * edgeDepth;
     const [a, b, c, d] = top;
     const [,, belowC, belowD] = top.map(([sx, sy]) => [sx, sy + depth]);
     if (!R.land(state, ...toBoardCell(cx, cy + 1))) {
-      polygon([d, c, belowC, belowD], "#1b4848", "#0f2834");
-      polygon([d, c, [c[0], c[1] + depth * .23], [d[0], d[1] + depth * .27]], "#397567");
+      polygon([d, c, belowC, belowD], atlas ? "#405732" : "#1b4848", atlas ? "#33432a" : "#0f2834");
+      polygon([d, c, [c[0], c[1] + depth * .23], [d[0], d[1] + depth * .27]], atlas ? "#59733e" : "#397567");
       for (let i = 0; i < 4; i++) {
         const k = .06 + i * .235;
         const qx = d[0] + (c[0] - d[0]) * k, qy = d[1] + (c[1] - d[1]) * k;
-        polygon([[qx, qy + depth * .3], [qx + u * .13, qy + depth * .49], [qx + u * .045, qy + depth * .91]], i % 2 ? "#285754" : "#17383e");
+        polygon([[qx, qy + depth * .3], [qx + u * .13, qy + depth * .49], [qx + u * .045, qy + depth * .91]], atlas ? "#344829" : i % 2 ? "#285754" : "#17383e");
       }
     }
-    const colorIndex = Math.floor(noise(x + 11, y + 19) * grass.length);
-    const surface = ctx.createLinearGradient(...a, ...d);
-    surface.addColorStop(0, grass[colorIndex]);
-    surface.addColorStop(1, grass[(colorIndex + 2) % grass.length]);
+    let surface = "#779556";
+    if (!atlas) {
+      const colorIndex = Math.floor(noise(x + 11, y + 19) * grass.length);
+      surface = ctx.createLinearGradient(...a, ...d);
+      surface.addColorStop(0, grass[colorIndex]);
+      surface.addColorStop(1, grass[(colorIndex + 2) % grass.length]);
+    }
     polygon(top, surface, "#193e43", 1);
     line(a, b, "#d5ffe454", 1.4);
     line(d, c, "#17494175", 1.6);
+    if (type === "A" || type === "B") {
+      const row = type === "A" ? y + .14 : y + .86;
+      const start = project(x + .13, row), end = project(x + .87, row);
+      const thickness = Math.max(3, layout.rowHeight * .11);
+      line(start, end, type === "A" ? "#b4d2cb" : "#345450", thickness + 2);
+      line(start, end, type === "A" ? "#10151e" : "#fffef3", thickness);
+    }
   }
 
   function tint(x, y, color, edge, width = 1.6) {
@@ -174,35 +161,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.lineTo(...b);
     ctx.stroke();
     ctx.setLineDash([]);
-  }
-
-  // Original flat silhouettes in a 100-unit square, centred on the cell.
-  const shapes = atlas && {
-    king: new Path2D("M46 8H54V15H62V22H54V30H46V22H38V15H46Z M25 67C12 54 11 33 25 31Q35 28 42 39Q39 28 50 26Q61 28 58 39Q65 28 75 31C89 33 88 54 75 67L77 76Q84 79 82 88H18Q16 79 23 76Z M25 67Q50 60 75 67 M23 76Q50 70 77 76 M42 39L50 57L58 39"),
-    rook: new Path2D("M19 15H32V27H43V15H57V27H68V15H81V36L70 45H30L19 36Z M30 45Q32 61 24 72H76Q68 61 70 45Z M24 72L18 80V88H82V80L76 72Z M18 80H82 M19 36H81"),
-    pawn: new Path2D("M42 44A16 16 0 1 1 58 44C67 49 69 57 65 64Q78 69 78 83H22Q22 69 35 64C31 57 33 49 42 44Z M35 64H65")
-  };
-
-  function flatPiece(piece, x, y, scale) {
-    const size = layout.unit * scale / 100;
-    ctx.save();
-    ctx.translate(x, y);
-    if (piece.kind === "pawn") ctx.rotate((piece.dir + rotation) * Math.PI / 2);
-    ctx.scale(size, size);
-    ctx.translate(-50, -50);
-    const shape = shapes[piece.kind];
-    ctx.lineJoin = "round";
-    if (piece.owner && piece.kind === "pawn") {
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = "#eeeedd";
-      ctx.stroke(shape);
-    }
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = "#282622";
-    ctx.fillStyle = piece.owner ? "#484540" : "#fff";
-    ctx.fill(shape);
-    ctx.stroke(shape);
-    ctx.restore();
   }
 
   // The head leads the flight. Keep lighting and shadow fixed in screen space.
@@ -387,8 +345,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       ctx.lineWidth = active ? 3 : 1.6;
       ctx.stroke();
       const scale = size / layout.unit;
-      if (atlas) flatPiece(piece, x, y, scale);
-      else if (piece.kind === "pawn") flyingPawn(piece, x, y, scale * 1.42);
+      if (piece.kind === "pawn") flyingPawn(piece, x, y, scale * 1.42);
       else body(piece, x, y + size * .31, scale);
       if (fixed) continue;
       const r = size * .21;
@@ -418,7 +375,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
 
     const drawBoundary = (a, b) => {
-      if (atlas) return line(a, b, "#28292180", 1.4, true);
       line(a, b, "#182f3bd9", 3.2);
       line(a, b, "#c2d5e0bb", 1.2, true);
     };
@@ -505,9 +461,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
           py = sy + (py-sy)*t - Math.sin(Math.PI*t)*u*(p.kind === "pawn" ? .19 : .07);
         }
       }
-      if (atlas) {
-        flatPiece(p, px, py, stack.length > 1 ? .65 : 1);
-      } else if (p.kind === "pawn") {
+      if (p.kind === "pawn") {
         const scale = stack.length > 1 ? .65 : (p.dir + rotation) % 2 ? 1 : Math.min(1, layout.rowHeight * 1.48 / u);
         flyingPawn(p, px, py, scale);
       } else {
@@ -533,12 +487,12 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.textBaseline = "middle";
     if (view.split) drawSplit(view.split);
     ctx.font = `700 ${clamp(u * .21, 9, 18)}px system-ui`;
-    ctx.fillStyle = atlas ? "#e4e3db" : "#dce9f3de";
+    ctx.fillStyle = "#dce9f3de";
     const label = ([x, y], numeric) => numeric ? String(y + 1) : "ABCDEFGH"[x];
     const sideways = rotation % 2 === 1;
     for (let x = 0; x < layout.columns; x++) {
       const [px, py] = projectView(x + .5, layout.rows);
-      ctx.fillText(label(toBoardCell(x, 0), sideways), px, py + (atlas ? 14 : u * .2 + 11));
+      ctx.fillText(label(toBoardCell(x, 0), sideways), px, py + u * edgeDepth + 11);
     }
     for (let y = 0; y < layout.rows; y++) {
       const [px, py] = projectView(0, y + .5);
@@ -632,9 +586,13 @@ function createChessBoard(canvas, onCell, onLaunch) {
     const rows = rotation % 2 ? boardWidth : boardHeight;
     let unit, rowHeight, top;
     if (atlas) {
-      // Keep space for file labels and the legend below the board.
-      unit = rowHeight = Math.min((w - 44) / columns, (h - 66) / rows);
-      top = 8 + (h - 66 - rows * unit) / 2;
+      // Keep the crown, front edge of the islands and labels inside the canvas.
+      const available = h - 62;
+      const crown = .43;
+      unit = Math.min((w - 44) / columns, available / (rows * .58 + crown + edgeDepth));
+      const gridHeight = available - unit * (crown + edgeDepth);
+      rowHeight = Math.min(unit * .86, gridHeight / rows);
+      top = 6 + unit * crown + (gridHeight - rows * rowHeight) / 2;
     } else {
       // Leave room for the camera controls above and the coordinates and key below.
       const maxWidth = columns * (h - 100) / (rows * .58 + .2);
