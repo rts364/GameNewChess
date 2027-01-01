@@ -5,7 +5,6 @@ function createChessBoard(canvas, onCell, onLaunch) {
   let pieceHits = [];
   let boardWidth = R.width, boardHeight = R.height;
   const arrowLayer = document.getElementById("launch-arrows");
-  const opposite = dir => (dir + 2) % 4;
   const launchLabels = ["Север", "Восток", "Юг", "Запад"];
 
   const palette = [
@@ -17,8 +16,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
   const grass = ["#559080", "#599582", "#619c89", "#508d7b", "#5a9685", "#56937e"];
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
-  // White starts at the top. H12 is the upper left corner on a full board.
-  const toCamera = (x, y) => [boardWidth - x, boardHeight - y];
+  // White starts at the bottom. A1 is the upper left corner on a full board.
+  const toCamera = (x, y) => [x, y];
   const toBoard = toCamera;
 
   function projectView(x, y, z = 0) {
@@ -152,7 +151,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
   // The head leads the flight. Keep lighting and shadow fixed in screen space.
   function flyingPawn(p, x, y, scale) {
     const c = palette[p.owner];
-    const dir = opposite(p.dir);
+    const dir = p.dir;
     const horizontal = dir % 2;
     const u = layout.unit * scale;
     const length = horizontal ? u : Math.min(u, layout.rowHeight * 1.68 * scale);
@@ -474,11 +473,11 @@ function createChessBoard(canvas, onCell, onLaunch) {
     ctx.fillStyle = "#dce9f3de";
     for (let x = 0; x < layout.columns; x++) {
       const [px, py] = projectView(x + .5, layout.rows);
-      ctx.fillText("ABCDEFGH"[boardWidth - 1 - x], px, py + u * edgeDepth + 11);
+      ctx.fillText("ABCDEFGH"[x], px, py + u * edgeDepth + 11);
     }
     for (let y = 0; y < layout.rows; y++) {
       const [px, py] = projectView(0, y + .5);
-      ctx.fillText(String(boardHeight - y), px - Math.min(px / 2, Math.max(13, u * .33)), py);
+      ctx.fillText(String(y + 1), px - Math.min(px / 2, Math.max(13, u * .33)), py);
     }
   }
 
@@ -542,7 +541,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       }
       button.type = "button";
       button.className = blocked ? "launch-arrow blocked" : "launch-arrow";
-      button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[opposite(dir)]}` : `Запустить пешку · ${launchLabels[opposite(dir)]}`;
+      button.title = blocked ? `Почему нельзя запустить пешку? · ${launchLabels[dir]}` : `Запустить пешку · ${launchLabels[dir]}`;
       button.setAttribute("aria-label", button.title);
       button.style.left = `${clamp(center[0] + Math.cos(angle) * radius, 21, layout.w - 21)}px`;
       button.style.top = `${clamp(center[1] + Math.sin(angle) * radius, 21, layout.h - 21)}px`;
@@ -636,9 +635,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (dir < 0 && !["Enter", " "].includes(event.key)) return;
     event.preventDefault();
     if (dir >= 0 && view.launch) {
-      const boardDirection = opposite(dir);
-      if (view.launch.options.includes(boardDirection)) onLaunch(view.launch.piece.id, boardDirection);
-      else view.launch.explain?.(boardDirection);
+      if (view.launch.options.includes(dir)) onLaunch(view.launch.piece.id, dir);
+      else view.launch.explain?.(dir);
       return;
     }
     keyboard ||= [boardWidth / 2 - 1, boardHeight / 2 - 1];
