@@ -50,7 +50,7 @@ test("Второй размен недоступен даже для новой 
   assert.ok(R.playableClashes(s).some(c => c.type === "resonance"));
 });
 
-test("Взрыв через пропасти разворачивает пешку, уничтожает фигуры и оставляет диагональ", () => {
+test("Взрыв через пропасти разворачивает пешку, сохраняет фигуры и оставляет диагональ", () => {
   const s = position();
   s.cataclysm.launches = 31;
   group(s, 0, 11, [0, 1, 1]);
@@ -60,9 +60,9 @@ test("Взрыв через пропасти разворачивает пешк
     { id: 8, owner: 1, kind: "rook", x: 2, y: 9 }
   );
   assert.ok(R.resolve(s, 0, 11));
-  assert.equal(s.winner, "draw");
-  assert.equal(s.cataclysm.launches, 3);
-  assert.deepEqual(s.pieces.map(p => p.id), [7, 8]);
+  assert.equal(s.winner, null);
+  assert.equal(s.cataclysm.launches, 31);
+  assert.deepEqual(s.pieces.map(p => p.id), [1, 2, 6, 7, 8]);
   assert.equal(R.piece(s, 7).dir, 2);
 });
 
