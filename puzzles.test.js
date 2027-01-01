@@ -21,7 +21,7 @@ const lessons = {
   "standard-turn": [["startAt", 0, 5], ["moveTo", 2, 7, 9], ["launch", 1, 0], ["launch", 2, 0]],
   "head-on": [["launch", 1, 1]],
   "block-line": [["launch", 1, 0]],
-  march: [["startAt", 0, 4]],
+  march: [["startAt", 0, 4], ["launch", 1, 0], ["resolve", 2, 3]],
   turn: [["maneuver", [3], 1]],
   split: [["resolve", 2, 4, 2]],
   blast: [["resolve", 2, 4]],
@@ -77,15 +77,22 @@ test("Стандартный ход завершается после двух �
   play(P.start(index), 0);
 });
 
-test("Марш засчитывает любой доступный ход короля", () => {
+test("На C6 король и пешка замирают, задача сразу провалена", () => {
   const i = lessonIndex("march");
-  const routes = R.openingRoutes(P.start(i));
-  assert.ok(routes.size);
-  for (const choices of routes.values()) {
-    const s = P.start(i);
-    assert.ok(R.startAt(s, ...choices.values().next().value.at(-1)));
-    assert.equal(P.result(i, s), true);
-  }
+  const s = P.start(i);
+  assert.ok(R.startAt(s, 2, 5));
+  assert.deepEqual(R.at(s, 2, 5).map(p => [p.kind, p.frozen]), [["king", true], ["pawn", true]]);
+  assert.equal(P.result(i, s), false);
+});
+
+test("Марш до C4 сам по себе не даёт победы, гибель обоих королей тоже", () => {
+  const i = lessonIndex("march");
+  const s = P.start(i);
+  assert.ok(R.startAt(s, 2, 3));
+  assert.equal(P.result(i, s), null);
+  assert.ok(R.resolve(s, 2, 3));
+  assert.equal(s.winner, "draw");
+  assert.equal(P.result(i, s), false);
 });
 
 test("Пешку можно повернуть в обе стороны", () => {
