@@ -397,7 +397,7 @@
     if (build.length) hints.push("Для моста нажмите пешку над пропастью.");
     const label = maneuver.length && build.length ? "Без манёвра и моста"
       : build.length ? "Пропустить мост" : "Пропустить манёвр";
-    const options = maneuverId == null ? "" : R.maneuverDirections(state).map(dir =>
+    const options = !opponent || maneuverId == null ? "" : R.maneuverDirections(state).map(dir =>
       choice(dir < 0 ? "Влево" : "Вправо", () => commit(R.maneuver, [maneuverId], dir))).join("");
     return { title: build.length ? (maneuver.length ? "Манёвр и мост" : "Мост") : "Манёвр",
       hint: hints.join(" "), actions: options, next: primary(label, () => commit(R.endPawns)) };
@@ -410,7 +410,7 @@
       return {
         title: "Столкновения",
         hint: cells.length ? "Выберите подсвеченную клетку. Каждую карту можно сыграть раз за ход." : "Нет доступных столкновений.",
-        actions: cells.map(c => {
+        actions: !opponent ? "" : cells.map(c => {
           const turned = c.type === "blast" ? R.blastPawns(state, c) : [];
           const detail = c.type === "blast"
             ? "Гибель на " + [...new Set(R.clashVictims(state, c).map(p => R.coordinate(p.x, p.y)))].join(", ")
@@ -431,10 +431,13 @@
       return `<span>${pawn}${R.kinds[p.kind]} ${inside ? R.coordinate(...cell) : ""}${warning ? `<small>${warning}</small>` : ""}</span>`;
     };
     return {
-      title: `Разлёт · ${R.coordinate(item.x, item.y)} · ${R.sides[a.owner]}`,
+      title: "Разлёт",
       hint: picking ? "Выберите клетку для первого объекта."
         : first ? "Выберите клетку для второго объекта." : "Выберите миниатюру на поле. Один номер — одна пара.",
-      actions: options.map(o => choice(
+      // Only exits without a clickable miniature need a separate button.
+      actions: options.filter(o => opponent || (picking ? !R.inside(state, ...o.a)
+        : first ? !R.inside(state, ...o.b)
+        : !R.inside(state, ...o.a) && !R.inside(state, ...o.b))).map(o => choice(
         `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${picking ? "" : label(b, o.b)}</span>`,
         () => play(o.dir))).join("") + choice(first ? "Изменить первую клетку" : "Другие клетки", () => { clash = first ? clash.slice(0, 2) : null; message = ""; render(); })
     };
@@ -481,9 +484,9 @@
     const launchers = R.figures(state, state.active).filter(p => R.launchOptions(state, p.id).length);
     const p = launchers.find(item => item.id === selected);
     return {
-      title: R.singleLaunch(state) ? "Первый ход · одна пешка" : "Запуск после марша",
+      title: "Запуск",
       hint: `Стреляет ${R.kinds[p.kind]} на ${R.coordinate(p.x, p.y)}. Выберите полупрозрачную пешку. Пешка летит до 2 клеток или до столкновения.`,
-      actions: launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(q.id), { chosen: selected === q.id })).join("")
+      actions: !opponent ? "" : launchers.map(q => choice(`${symbols[q.kind]} ${R.coordinate(q.x, q.y)}`, () => select(q.id), { chosen: selected === q.id })).join("")
     };
   }
 
@@ -493,7 +496,7 @@
         return {
           title: "Катаклизм",
           hint: `${R.launchLimit} запусков. Обрушьте крайнюю вертикаль. Все фигуры на ней погибнут, пешки останутся.`,
-          actions: R.cataclysmTargets(state).map(x => {
+          actions: !opponent ? "" : R.cataclysmTargets(state).map(x => {
             const victims = state.pieces.filter(p => p.x === x && p.kind !== "pawn");
             const label = victims.map(p => (p.owner ? "чёрн" : "бел") + (p.kind === "rook" ? "ая ладья" : "ый король")).join(", ");
             return choice(`Обрушить ${R.coordinate(x, 0)[0]}<small>${label || "Нет фигур"}</small>`, () => commit(R.cataclysm, x));
