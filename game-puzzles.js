@@ -19,7 +19,7 @@ const ChessPuzzles = (() => {
         [1, "pawn", "F8", 2], [0, "pawn", "B7", 0], [0, "pawn", "C5", 0], [1, "pawn", "C5", 3]]
     },
     {
-      key: "double-bottom", title: "Двойное дно",
+      key: "double-bottom", classic: true, title: "Двойное дно",
       goal: "Мат в два хода при любой защите. Пешка D2 направлена к C2. «Манёвр» отключён.",
       hint: "Что изменится, если за первый ход вернуть короля на исходную клетку?",
       secondGoal: "Чёрные ушли на A1 и выстрелили на A3. Ваш второй ход.",
@@ -39,7 +39,7 @@ const ChessPuzzles = (() => {
       reply: defendBank
     },
     {
-      key: "pendulum", progressKey: "pendulum-v2", title: "Маятник",
+      key: "pendulum", classic: true, progressKey: "pendulum-v2", title: "Маятник",
       goal: "Мат в два хода при любой защите. Чёрная пешка D3 летит к D2. «Манёвр» отключён.",
       hint: "Король может встать на свою пешку и уйти «Разлётом». Как закрыть D4, не ставя туда короля?",
       secondGoal: "После «Разлёта» чёрный король на C3. Ваш второй ход.",
@@ -49,7 +49,7 @@ const ChessPuzzles = (() => {
       reply: defendPendulum
     },
     {
-      key: "last-salvo", progressKey: "last-salvo-v2", title: "Последний залп",
+      key: "last-salvo", classic: true, progressKey: "last-salvo-v2", title: "Последний залп",
       goal: "Мат в два хода при любой защите. Король стреляет первым. Чёрная пешка с B4 летит к B3. «Манёвр» отключён.",
       hint: "У короля два выхода — C1 и B1. Одной пешкой закройте C1 на следующем «Марше», вторую — к месту встречи с чёрной пешкой.",
       secondGoal: "Чёрные ушли на B1 и выстрелили на D1. Ваш второй ход. Сохраните своего короля.",
@@ -118,8 +118,8 @@ const ChessPuzzles = (() => {
     {
       key: "split", title: "Освободите ладью",
       goal: "Разделите пару на C5. Ладью отправьте на C6, пешку — на C4.",
-      hint: "Нажмите на пару на C5, затем на миниатюру ладьи на C6. Пешка сохранит направление к C3.",
-      lesson: "Разлёт разводит союзников в разные стороны. Пешке нельзя смотреть прямо на уцелевшую фигуру из своей пары.",
+      hint: "Нажмите на пару на C5, затем на ладью на C6 и пешку на C4. Пешка сохранит направление к C3.",
+      lesson: "Разлёт разводит союзников в разные стороны. Можно выбрать любые две разные клетки из четырёх.",
       miss: "Посмотрите на обе клетки в строке. Ладье нужна C6.",
       phase: "clashes", pieces: [white("F10"), white("C5", "rook"), black("F1"), pawn("C5", 0)],
       check: s => s.active === 1 ? at(s, 2, "C6") && at(s, 4, "C4") : null
@@ -128,7 +128,7 @@ const ChessPuzzles = (() => {
       key: "blast", title: "Линия взрыва",
       goal: "Одним взрывом уничтожьте короля на C2 и сохраните своего на F8.",
       hint: "Проведите через каждую тройку горизонталь и вертикаль. C5 достаёт C2, а F5 опасна для F8.",
-      lesson: "Три объекта на одной клетке дают «Взрыв». Он поражает весь ряд и столбец, включая своих. Каждая карта столкновения доступна раз за ход.",
+      lesson: "Три объекта на одной клетке дают «Взрыв». В центре гибнут все. На остальной линии фигуры погибают, а пешки разворачиваются на 180°. Каждая карта столкновения доступна раз за ход.",
       miss: "Взрыв на F5 задевает своего короля. Выберите тройку на одной линии с чёрным.",
       phase: "clashes", pieces: [white("F8"), black("C2"), pawn("C5", 0), pawn("C5", 2, 1),
         pawn("C5", 1), pawn("F5", 2), pawn("F5", 0, 1), pawn("F5", 3, 1)]
@@ -179,6 +179,11 @@ const ChessPuzzles = (() => {
     const puzzle = list[index];
     const disabled = ["bridge", "clone", "turn", "cataclysm"].filter(id => !puzzle.enable?.includes(id));
     const s = R.create(disabled, puzzle.field);
+    // These composed mates rely on the 0.29 defenses and unique solutions.
+    if (puzzle.classic) {
+      delete s.freeClashes;
+      s.splitAvoidPartner = true;
+    }
     s.phase = puzzle.phase ?? "choose";
     if (s.phase === "cataclysm") s.cataclysm.launches = R.launchLimit;
     s.turn = puzzle.turn ?? 5;

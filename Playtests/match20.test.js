@@ -17,7 +17,7 @@ function after(n) {
   s.splitRequiresFigure = true;
   s.legacyManeuver = true;
   s.legacyClashes = true;
-  delete s.splitAvoidPartner;
+  delete s.freeClashes;
   delete s.kingFirstLaunch;
   delete s.sharedClones;
   play(s, draft);

@@ -47,7 +47,7 @@ const ChessRules = (() => {
     if (!Object.hasOwn(fields, field)) field = "forks";
     return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, sharedClones: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: fields[field].rows[0].length - 1 },
-      splitAvoidPartner: true, kingFirstLaunch: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
+      freeClashes: true, kingFirstLaunch: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: [field === "duel" ? "Расстановка королей 1×1." : "Началась расстановка 2–2."] };
   }
 
@@ -286,15 +286,31 @@ const ChessRules = (() => {
     if (!clash || clash.type !== "split" || !clashAvailable(s, "split")) return [];
     if (s.splitRequiresFigure && !hasFigureOnTile(s, clash)) return []; // Партии до версии 0.25
     const { x, y, group } = clash;
-    return directions.map((_, dir) => ({ dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4) }))
-      .filter(option => !splitConflict(s, group, option));
+    // Codes 0–3 retain the original opposite exits for saved moves.
+    const options = [];
+    for (const offset of s.freeClashes ? [2, 1, 3] : [2]) {
+      for (let dir = 0; dir < 4; dir++) {
+        const option = { dir: options.length, a: step(x, y, dir), b: step(x, y, (dir + offset) % 4) };
+        options.push(option);
+      }
+    }
+    return s.freeClashes ? options : options.filter(option => !splitConflict(s, group, option));
+  }
+
+  function blastPawns(s, { x, y }) {
+    if (!s.freeClashes) return [];
+    // Only the four rays turn pawns. The centre is destroyed.
+    return s.pieces.filter(p => p.kind === "pawn" && ((p.x === x) !== (p.y === y)));
   }
 
   function clashVictims(s, { type, group, x, y }) {
     if (type !== "blast") return type === "split" ? [] : group;
-    // До 0.27 вне центра взрыва погибали только пешки.
-    return s.pieces.filter(p => (p.x === x || p.y === y) &&
-      (!s.legacyClashes || p.kind === "pawn" || (p.x === x && p.y === y)));
+    return s.pieces.filter(p => {
+      if (p.x === x && p.y === y) return true;
+      if (p.x !== x && p.y !== y) return false;
+      if (s.freeClashes) return p.kind !== "pawn";
+      return !s.legacyClashes || p.kind === "pawn";
+    });
   }
 
   function resolve(s, x, y, dir) {
@@ -312,8 +328,10 @@ const ChessRules = (() => {
     } else {
       const bomb = clash.type === "blast";
       const dead = clashVictims(s, clash);
+      const turned = bomb ? blastPawns(s, clash) : [];
+      for (const p of turned) p.dir = (p.dir + 2) % 4;
       remove(s, dead.map(p => p.id));
-      log(s, `${bomb ? "Взрыв" : "Размен"} на ${coordinate(x, y)} · уничтожено ${dead.length}.`);
+      log(s, `${bomb ? "Взрыв" : "Размен"} на ${coordinate(x, y)} · уничтожено ${dead.length}${turned.length ? `, развёрнуто пешек ${turned.length}` : ""}.`);
     }
     if (!s.legacyClashes) (s.usedClashes ??= []).push(clash.type);
     checkEnd(s);
@@ -682,7 +700,7 @@ const ChessRules = (() => {
 
   return { immediateFlight, fields, forecastPawns, width, height, directions, sides, kinds, key, inside, coordinate, at, piece, figures, pawns, land,
     create, start, defaultDraft, demo, enabled, hasFigureOnTile, playableClashes, draftKinds, canPlace, place, air, buildTargets, build, maneuverTargets, maneuverDirections, maneuver, clashes,
-    splitOptions, clashVictims, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneOwner, cloneTargets,
+    splitOptions, blastPawns, clashVictims, resolve, endPawns, endClashes, distances, openingRoutes, startAt, startsMove, movingFigure, moveTargets, moveFigure, moveRoutes, moveTo, cloneOwner, cloneTargets,
     cataclysm, cataclysmTargets, cataclysmDue, launchLimit, clone, singleLaunch, launchOptions, launch, endTurn };
 })();
 

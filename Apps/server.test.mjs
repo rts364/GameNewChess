@@ -28,7 +28,7 @@ test("Apps SDK · белые из виджета, снимок и продолж
   const start=await call("chess_start");
   const {game}=start.structuredContent;
   assert.equal(start._meta.state.active,0);
-  assert.equal(start._meta.state.splitAvoidPartner,true);
+  assert.equal(start._meta.state.freeClashes,true);
   assert.equal(start._meta.state.kingFirstLaunch,true);
   const batch=(revision,...list)=>({game,revision,actions:list.map(([command,...args])=>({command,args}))});
   const white=batch(0,["startAt",2,9],["moveTo",2,5,9],["launch",1,0],["endPawns"]);
@@ -100,11 +100,11 @@ test("chess_preview · три хода, запрет встречного зап
     }
     if (revision===3) {
       // The rook would land on H5, straight ahead of its northbound pawn on H7.
-      const blocked=[...line[4].slice(0,-1),{command:"resolve",args:[7,5,0]}];
-      const trial=await preview(3,line[3],[blocked]);
-      assert.equal(trial.structuredContent.rejected.step,1);
-      assert.deepEqual(trial.structuredContent.rejected.action,blocked.at(-1));
-      assert.deepEqual(trial.structuredContent.steps[1].info.clashes,[["H6","split",[2,9],[1,2,3]]]);
+      const allowed=[...line[4].slice(0,-1),{command:"resolve",args:[7,5,0]}];
+      const trial=await preview(3,line[3],[allowed]);
+      assert.equal(trial.structuredContent.rejected,null);
+      const pending=await preview(3,line[3],[allowed.slice(0,-1)]);
+      assert.deepEqual(pending.structuredContent.steps[1].info.clashes,[["H6","split",[2,9],Array.from({length:12},(_,i)=>i)]]);
       assert.ok(!(await preview(3,line[3],[line[4]])).structuredContent.rejected);
     }
     const result=await call(revision%2?"chess_black":"chess_white",
@@ -153,7 +153,7 @@ test("Туннель · отличает предыдущий запуск и с
   assert.match(tunnelError("ERR_NGROK_108",1),/лимит/);
 });
 
-test("Память · вариант партии 23 для 0.29, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
+test("Память · вариант партии 23 для 0.30, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
   const fs=await import("node:fs");
   const {tmpdir}=await import("node:os");
   const {join}=await import("node:path");

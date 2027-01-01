@@ -127,9 +127,11 @@ test("После Разлёта с H1 чужая ладья вылетает, п
   assert.equal(s.turn, 2);
 });
 
-test("Пешка не смотрит на уцелевшую фигуру своей пары при любом порядке объектов", () => {
+test("0.29 · Пешка не смотрит на уцелевшую фигуру своей пары при любом порядке объектов", () => {
   for (const kind of ["king", "rook"]) for (const reversed of [false, true]) {
     const s = position();
+    delete s.freeClashes;
+    s.splitAvoidPartner = true;
     const figure = R.piece(s, 1);
     figure.kind = kind;
     if (reversed) s.pieces.reverse();
@@ -153,13 +155,13 @@ test("Другие объекты, пропасть и вылет за край 
   s.pieces.push({ id: 7, owner: 1, kind: "rook", x: 2, y: 6 });
   assert.ok(options().includes(1));
   s.pieces[1].dir = 1;
-  assert.ok(!options().includes(1));
+  assert.ok(options().includes(1));
   s.pieces[1].dir = 0;
   s.board[7][3] = ".";
   s.pieces.push({ id: 6, owner: 0, kind: "rook", x: 3, y: 6 });
-  assert.deepEqual(options(), [0, 1, 2, 3]);
+  assert.equal(options().length, 12);
   for (const p of s.pieces.slice(0, 2)) Object.assign(p, { x: 1, y: 0 });
-  assert.deepEqual(options(), [0, 1, 2, 3]);
+  assert.equal(options().length, 12);
   assert.ok(R.resolve(s, 1, 0, 0));
   assert.equal(s.winner, 1);
 });
@@ -170,6 +172,17 @@ test("Варианты Разлёта двух пешек совпадают д�
   a.kind = "pawn";
   for (a.dir = 0; a.dir < 4; a.dir++) for (b.dir = 0; b.dir < 4; b.dir++) {
     const clash = R.clashes(s)[0];
-    assert.deepEqual(R.splitOptions({ ...s, splitAvoidPartner: false }, clash), R.splitOptions(s, clash));
+    const options = R.splitOptions(s, clash);
+    assert.equal(options.length, 12);
+    assert.equal(new Set(options.map(o => [o.a, o.b].join())).size, 12);
+    for (const option of options) {
+      assert.notDeepEqual(option.a, option.b);
+      const next = structuredClone(s);
+      assert.ok(R.resolve(next, 3, 8, option.dir));
+      for (const [p, cell] of [[a, option.a], [b, option.b]]) {
+        const moved = R.piece(next, p.id);
+        assert.deepEqual([moved.x, moved.y, moved.dir], [...cell, p.dir]);
+      }
+    }
   }
 });

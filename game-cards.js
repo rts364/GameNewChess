@@ -32,8 +32,8 @@ const ChessCards = (() => {
       ["turn", "Манёвр", "1 пешка за ход", "Раз за ход поверните свою свободную пешку на 90° влево или вправо. Можно даже навстречу другой пешке."]
     ]],
     ["Столкновения", [
-      ["split", "Разлёт", "Один цвет", "Раз за ход разведите пару одного цвета на противоположные соседние клетки. Можно разделить чужую пару или вытолкнуть за край. Пути пешек не должны пересекаться. Пешке нельзя смотреть на уцелевшую фигуру из пары."],
-      ["blast", "Взрыв", "От 3 объектов", "Раз за ход уничтожьте всех на клетке и по всей её горизонтали и вертикали. Свои короли тоже под ударом."],
+      ["split", "Разлёт", "Один цвет", "Раз за ход разведите пару одного цвета на любые две разные клетки из четырёх соседних по стороне. Можно разделить чужую пару или вытолкнуть за край. Направления пешек сохраняются."],
+      ["blast", "Взрыв", "От 3 объектов", "Раз за ход взорвите клетку. В центре гибнут все. На остальной горизонтали и вертикали фигуры гибнут, а пешки обоих цветов разворачиваются на 180°."],
       ["resonance", "Размен", "Разные цвета", "Раз за ход уберите с клетки обоих участников разных цветов. Подходят и фигуры, и пешки."]
     ]]
   ];
@@ -55,7 +55,12 @@ const ChessCards = (() => {
       for (const card of container.querySelectorAll(".rule-card")) card.setAttribute("aria-expanded", String(card === button));
       details.hidden = !button;
       if (!button) return;
-      const [, title, , rule] = cards.get(button.dataset.id);
+      const [, title, , current] = cards.get(button.dataset.id);
+      const classic = {
+        split: "Разведите пару на противоположные соседние клетки. Пути пешек не должны пересекаться. Пешке нельзя смотреть на уцелевшую фигуру из пары.",
+        blast: "В центре и на всей горизонтали и вертикали погибают и фигуры, и пешки."
+      };
+      const rule = s.freeClashes ? current : classic[button.dataset.id] || current;
       const heading = document.createElement("strong");
       heading.textContent = title;
       const lead = document.createElement("b");
@@ -92,7 +97,10 @@ const ChessCards = (() => {
   }
 
   function render(container, s) {
-    if (!container.firstElementChild) mount(container, s);
+    if (!container.firstElementChild || container.dataset.freeClashes !== String(!!s.freeClashes)) {
+      container.dataset.freeClashes = String(!!s.freeClashes);
+      mount(container, s);
+    }
     const available = availableCards(s);
     for (const button of container.querySelectorAll(".rule-card")) {
       const id = button.dataset.id;

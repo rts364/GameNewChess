@@ -17,7 +17,7 @@ const instructions = [
   "choose: startsMove(distance), затем move: moveTo(id,x,y) по порядку фигур. cataclysm(x).",
   "reinforce: clone(id,x,y) или endTurn(). launch(id,dir) каждой доступной фигурой.",
   "pawns: maneuver(id,rotation) с -1 или 1 по желанию, затем endPawns().",
-  "clashes: resolve(x,y,dir) для разлёта, resolve(x,y) для остальных или endClashes().",
+  "clashes: resolve(x,y,код) для разлёта (первый — код % 4, второй — напротив для 0–3, справа для 4–7, слева для 8–11), resolve(x,y) для остальных или endClashes().",
   "Пустые этапы пропускаются автоматически. Продолжай с текущего этапа."
 ].join("\n");
 const schema = {
