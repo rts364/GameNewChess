@@ -812,7 +812,7 @@
   });
   if (!opponent) {
     const key = new URLSearchParams(window.location.search).get("puzzle");
-    const index = ChessPuzzles.list.findIndex(item => item.key === key);
+    const index = ChessPuzzles.list.findIndex(item => item.key === (key === "blast" ? "split" : key));
     if (index >= 0) return startPuzzle(index);
   }
   clearSelection();

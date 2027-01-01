@@ -23,12 +23,9 @@ const lessons = {
   "block-line": [["launch", 1, 0]],
   march: [["startAt", 0, 4], ["launch", 1, 0], ["resolve", 2, 3]],
   turn: [["maneuver", [3], -1], ["endPawns"], ["startAt", 6, 4], ["launch", 1, 2], ["endPawns"], ["resolve", 1, 1]],
-  split: [["resolve", 2, 4, 2]],
-  blast: [["resolve", 2, 4]],
+  split: [["resolve", 2, 8, 2], ["resolve", 2, 4], ["resolve", 5, 8]],
   clone: [["startAt", 2, 0], ["clone", 1, 1, 0]],
-  bridge: [["build", 3]],
-  collapse: [["cataclysm", 7]],
-  finish: [["startAt", 2, 9], ["moveTo", 2, 5, 9], ["launch", 1, 0], ["launch", 2, 0], ["resolve", 5, 7]]
+  collapse: [["cataclysm", 7]]
 };
 for (const item of P.sections[0].items) {
   test("Обучение · " + item.title, () => {
@@ -44,6 +41,30 @@ for (const item of P.sections[0].items) {
 }
 
 const lessonIndex = key => P.list.findIndex(p => p.key === key);
+
+test("Три столкновения в любом порядке, пропуск и неверный взрыв", () => {
+  assert.deepEqual(P.sections[0].items.map(p => p.key), Object.keys(lessons));
+  const index = lessonIndex("split");
+  function play(s, remaining) {
+    assert.equal(P.result(index, s), remaining.length ? null : true);
+    if (!remaining.length) {
+      assert.deepEqual(R.at(s, 5, 4).map(p => p.dir), [0, 2, 1]);
+      return;
+    }
+    const skipped = structuredClone(s);
+    R.endClashes(skipped);
+    assert.equal(P.result(index, skipped), false);
+    for (const move of remaining) {
+      const next = structuredClone(s);
+      assert.ok(R.resolve(next, ...move.slice(1)));
+      play(next, remaining.filter(m => m !== move));
+    }
+  }
+  const s = P.start(index);
+  play(s, lessons.split);
+  assert.ok(R.resolve(s, 5, 4));
+  assert.equal(P.result(index, s), false);
+});
 
 test("Стандартный ход завершается после двух запусков при любом выборе", () => {
   const index = lessonIndex("standard-turn");
@@ -200,8 +221,8 @@ test("Первый запуск закрывает ответ ладьи на д
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
     "block-line": ["launch", 1, 1],
-    turn: ["endPawns"], split: ["resolve", 2, 4, 1],
-    blast: ["resolve", 5, 4], clone: ["startAt", 2, 4], bridge: ["endPawns"], collapse: ["cataclysm", 0]
+    turn: ["endPawns"], split: ["resolve", 2, 8, 1],
+    clone: ["startAt", 2, 4], collapse: ["cataclysm", 0]
   };
   for (const [key, [command, ...args]] of Object.entries(misses)) {
     const index = lessonIndex(key);
