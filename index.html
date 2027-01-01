@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#ece7da">
   <title>Royal Salvo · Атлас</title>
   <link rel="stylesheet" href="game.css?v=ux11">
-  <link rel="stylesheet" href="game-cards.css?v=ux09">
-  <link rel="stylesheet" href="game-atlas.css?v=ux12">
+  <link rel="stylesheet" href="game-cards.css?v=ux15">
+  <link rel="stylesheet" href="game-atlas.css?v=ux15">
   <script src="game-atlas.js?v=atlas2" defer></script>
   <script src="game-rules.js?v=clashes30" defer></script>
   <script src="game-board.js?v=ux11" defer></script>
-  <script src="game-cards.js?v=ux14" defer></script>
+  <script src="game-cards.js?v=ux15" defer></script>
   <script src="game-puzzles.js?v=ux11" defer></script>
   <script src="game-questions.js?v=copy1" defer></script>
-  <script src="game.js?v=ux10" defer></script>
+  <script src="game.js?v=ux15" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -174,6 +174,27 @@
         <p id="no-rules" role="status" hidden>Ничего не найдено. Попробуйте часть слова.</p>
       </div>
     </section>
+  </dialog>
+  <dialog id="turn-intro" aria-labelledby="intro-title">
+    <form method="dialog"><button class="quiet" aria-label="Пропустить вступление">×</button></form>
+    <div class="eyebrow">Урок 1 · Стандартный ход</div>
+    <h2 id="intro-title" tabindex="-1">Карты действий</h2>
+    <p id="intro-overview">Здесь все действия игры. Некоторые карты нужны редко, а за партию могут и вовсе не пригодиться. Их можно изучить по ходу игры.</p>
+    <p id="intro-basics" hidden>На эти три действия приходится примерно <b>80% игры</b>. С них и начнём.</p>
+    <div id="intro-cards"></div>
+    <div id="intro-colors">
+      <p><b>Красные</b> карты обязательны, когда доступны.</p>
+      <p><b>Синие</b> карты играйте по желанию.</p>
+    </div>
+    <ol id="intro-steps" hidden>
+      <li><b>Движение.</b> Передвиньте короля и ладью.</li>
+      <li><b>Марш.</b> Ваши пешки движутся автоматически. Пока их нет, пропускаем этот шаг.</li>
+      <li><b>Запуск.</b> Выстрелите пешкой из каждой фигуры.</li>
+    </ol>
+    <div class="intro-actions">
+      <button id="intro-back" class="outline" hidden>Назад</button>
+      <button id="intro-next" class="primary" autofocus>Основа хода →</button>
+    </div>
   </dialog>
   <dialog id="dialog">
     <form method="dialog"><button class="quiet dialog-close" aria-label="Закрыть">Закрыть</button></form>

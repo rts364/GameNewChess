@@ -43,10 +43,14 @@ const ChessCards = (() => {
   }
   const required = new Set(["march", "move", "launch", "cataclysm"]);
   const cards = new Map(rows.flatMap(([, group]) => group.map(card => [card[0], card])));
+  function cardArt(id) {
+    return `<span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%"></span>`;
+  }
+
   function mount(container, s) {
     container.innerHTML = rows.map(([name, group]) => !group.some(([id]) => R.enabled(s, id)) ? "" : `<section class="cards-phase"><h3>${name}</h3><div class="rule-cards">
         ${group.map(([id, title, caption]) => !R.enabled(s, id) ? "" : `<button type="button" class="rule-card${required.has(id) ? " mandatory" : ""}" data-id="${id}" aria-expanded="false" aria-controls="rule-detail">
-          <strong>${title}</strong><span class="card-art" style="--col:${artwork.indexOf(id) % 3 * 50}%;--row:${Math.floor(artwork.indexOf(id) / 3) * 50}%"></span>
+          <strong>${title}</strong>${cardArt(id)}
           <small>${caption}</small></button>`).join("")}</div></section>`).join("")
       + '<div class="card-details" id="rule-detail" role="tooltip" hidden></div>';
     const details = container.querySelector(".card-details");
@@ -136,5 +140,5 @@ const ChessCards = (() => {
       button.setAttribute("aria-label", [title, summary, resource, required.has(id) ? "Обязательно" : "По желанию", active ? "Доступно" : ""].filter(Boolean).join(". "));
     }
   }
-  return { render, rows, availableCards, required };
+  return { render, rows, availableCards, required, cardArt };
 })();
