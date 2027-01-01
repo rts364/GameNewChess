@@ -206,3 +206,7 @@
   .board-tools .camera button { height: 30px; width: 28px; }
   .turn { padding: 5px; font-size: 12px; }
 }
+
+.card-details { line-height: 1.4; }
+.card-details strong { display: block; color: var(--gold); margin-bottom: 4px; }
+.card-details b { color: var(--blue); }

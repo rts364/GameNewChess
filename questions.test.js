@@ -10,7 +10,7 @@ const { R, questions } = vm.runInNewContext(
 const topics = [...read("index.html").matchAll(/<details[^>]*>\s*<summary>(.*?)<\/summary>([\s\S]*?)<\/details>/g)]
   .map(([, title, body]) => ({
     title: title.replace("<small></small>", ""),
-    paragraphs: [...body.matchAll(/<(?:p|li)>(.*?)<\/(?:p|li)>/g)].map(match => match[1])
+    paragraphs: [...body.matchAll(/<(?:p|li)>(.*?)<\/(?:p|li)>/g)].map(match => match[1].replace(/<\/?strong>/g, ""))
   }));
 
 test("Вопросы · выдержки взяты из справочника, для неизвестной темы ответа нет", () => {

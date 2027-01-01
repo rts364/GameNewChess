@@ -24,6 +24,7 @@ def check(browser, url, width, height, touch):
 
     page.goto(url)
     expect(find("#turn")).to_contain_text("Ход 1")
+    expect(find(".instruction .cue")).to_have_text(["C12", "2 или 3 шага"])
     board = find("#board")
     expect(board).to_be_visible()
     if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
@@ -33,7 +34,8 @@ def check(browser, url, width, height, touch):
     page.wait_for_function("() => document.querySelector('#board').toDataURL() !== window.initialView")
     press("#rotate-left")
     press(".rule-card[data-id=split]")
-    expect(find("#rule-detail")).to_contain_text("Разлёт")
+    expect(find("#rule-detail strong")).to_have_text("Разлёт")
+    expect(find("#rule-detail b")).to_contain_text("пару одного цвета")
     press("#toggle-cards")
     expect(find("#action-cards")).to_be_hidden()
     press("#toggle-cards")
@@ -133,7 +135,7 @@ def check(browser, url, width, height, touch):
     if not rows.evaluate_all("rows => rows.every(b => b.scrollHeight <= b.clientHeight + 1)"):
         raise AssertionError(f"Puzzle text clipped at {width}px")
     press('[data-puzzle]:has-text("Стандартный ход")')
-    expect(find(".puzzle-note")).to_contain_text("два ключевых решения")
+    expect(find(".puzzle-note")).to_contain_text("Передвиньте короля и ладью")
     expect(find(".puzzle-note .puzzle-label")).to_have_text("Условие задачи")
     expect(find(".current-action")).to_have_text("Сейчас")
     for key in [*["ArrowLeft"] * 3, "Enter", *["ArrowRight"] * 7, *["ArrowDown"] * 4, "Enter"]:
