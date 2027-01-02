@@ -116,8 +116,15 @@ def check(browser, url, width, height, touch):
         expect(find("#undo")).to_be_disabled()
     # Normal game: C10–C8 blocks the black rook on C3, but not the king on F3.
     page.reload()
+
+    def card_top():
+        return find(".current-card").evaluate("card => card.getBoundingClientRect().top + scrollY")
+
+    start_top = card_top()
     for key in ["ArrowLeft", *["ArrowDown"] * 4, "Enter", *["ArrowRight"] * 3, "Enter"]:
         board.press(key)
+        if width >= 821 and key == "Enter":
+            assert card_top() == start_top
     expect(find("#controls h2")).to_have_text("Запуск")
     expect(find("#controls .actions button")).to_have_count(0)
     expect(find(".instruction")).to_contain_text("C10")
@@ -136,6 +143,8 @@ def check(browser, url, width, height, touch):
     expect(find("#board-skip button")).to_have_text("Передать ход чёрным")
     expect(find(".rule-card.available[data-id=turn]")).to_be_visible()
     expect(find(".current-card strong")).to_have_text("Манёвр")
+    if width >= 821:
+        assert card_top() == start_top
     expect(find(".current-card .card-rule")).to_be_visible()
     expect(find("#players .player")).to_have_count(0)
     press(".sidebar details:has(#players) summary")
