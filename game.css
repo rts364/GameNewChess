@@ -106,6 +106,8 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(19px, 2.45c
 .key-gap { border: 1px solid #809ba4; background: #15283c; }
 .key-clash { background: #ff795f; transform: rotate(45deg) scale(.8); }
 .coordinate { right: 10px; padding: 5px 8px; }
+.coordinate.has-hint { max-width: calc(100% - 20px); font-size: 14px; color: white; }
+.coordinate.has-hint + .board-key { display: none; }
 .coordinate:empty { display: none; }
 .players { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-top: 1px solid var(--edge); }
 .player { padding: 6px 8px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; border: 1px solid var(--edge); background: #16222e; }
