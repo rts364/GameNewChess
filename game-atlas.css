@@ -386,6 +386,14 @@ body {background:#f4f1e7}
 .card-options button {padding:8px}
 .card-options button[aria-pressed=true],#turn-actions #board-skip .primary,#controls .primary {background:#215842;color:white}
 #turn-actions #board-skip .primary:hover {background:#163e30}
+@media (prefers-reduced-motion: no-preference) {
+  #controls:not(:has(.puzzle-note)) #board-skip .primary:enabled {
+    animation:turn-pulse 1.6s ease-in-out .5s 2;
+  }
+  @keyframes turn-pulse {
+    50% {box-shadow:0 2px 3px #6c301929,0 0 0 4px #21584240}
+  }
+}
 #command #forecast-status {position:static;transform:none;width:auto;order:2;background:#215842;color:white;padding:12px}
 .previewing #command > :not(#forecast-status),.previewing #command #controls,
 .previewing .table-header,.previewing .sidebar {display:none!important}
