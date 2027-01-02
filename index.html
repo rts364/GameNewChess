@@ -7,14 +7,14 @@
   <title>Royal Salvo · Атлас</title>
   <link rel="stylesheet" href="game.css?v=ux11">
   <link rel="stylesheet" href="game-cards.css?v=ux21">
-  <link rel="stylesheet" href="game-atlas.css?v=ux21">
+  <link rel="stylesheet" href="game-atlas.css?v=ux23">
   <script src="game-atlas.js?v=ux21" defer></script>
   <script src="game-rules.js?v=clashes30" defer></script>
   <script src="game-board.js?v=ux11" defer></script>
   <script src="game-cards.js?v=ux21" defer></script>
   <script src="game-puzzles.js?v=ux19" defer></script>
   <script src="game-questions.js?v=copy1" defer></script>
-  <script src="game.js?v=ux19" defer></script>
+  <script src="game.js?v=ux23" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -174,6 +174,27 @@
         <p id="no-rules" role="status" hidden>Ничего не найдено. Попробуйте часть слова.</p>
       </div>
     </section>
+  </dialog>
+  <dialog id="recap" aria-labelledby="recap-title">
+    <form method="dialog"><button class="quiet" aria-label="Закрыть итоги">×</button></form>
+    <div class="eyebrow">Итоги обучения</div>
+    <h2 id="recap-title" tabindex="-1" autofocus>Royal Salvo и шахматы</h2>
+    <p>В обеих играх всё поле открыто, случайности нет. Защищайте короля, контролируйте линии и считайте ходы наперёд.</p>
+    <table aria-labelledby="recap-title">
+      <thead><tr><th scope="col">Шахматы</th><th scope="col">Royal Salvo</th></tr></thead>
+      <tbody>
+        <tr><td>Поставьте мат королю.</td><td>Уничтожьте последнего короля соперника.</td></tr>
+        <tr><td>Обычно ходит одна фигура.</td><td>Ходят все доступные фигуры, затем пешки.</td></tr>
+        <tr><td>Пешки идут вперёд и бьют по диагонали.</td><td>Короли и ладьи стреляют пешками. Те летят и в следующие ходы.</td></tr>
+        <tr><td>На дальнем краю пешка может стать ферзём.</td><td>На старте соперника можно клонировать короля или ладью. Запас общий.</td></tr>
+        <tr><td>Взятую фигуру сразу снимают с доски.</td><td>При столкновении все замирают. Вы решаете, когда сыграть размен, разлёт или взрыв.</td></tr>
+        <tr><td>Доска всегда одна и та же.</td><td>Пешки летят над пропастями. «Катаклизм» обрушает край поля.</td></tr>
+      </tbody>
+    </table>
+    <div class="intro-actions">
+      <button id="recap-game" class="outline">К партии</button>
+      <button id="recap-tactics" class="primary">К тактике →</button>
+    </div>
   </dialog>
   <dialog id="turn-intro" aria-labelledby="intro-title">
     <form method="dialog"><button class="quiet" aria-label="Закрыть интро">×</button></form>

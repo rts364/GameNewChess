@@ -103,6 +103,12 @@
             <span><b>Интро</b><small>Карты действий и основа хода</small></span>
           </button>`);
         $("open-intro").onclick = showTurnIntro;
+        rows.insertAdjacentHTML("beforeend", `
+          <button class="choice" id="open-recap">
+            <span class="puzzle-number" aria-hidden="true">♜</span>
+            <span><b>Итоги обучения</b><small>Royal Salvo и шахматы</small></span>
+          </button>`);
+        $("open-recap").onclick = showRecap;
       }
       const current = next === group.items[0] ? null : rows.querySelector("[aria-current]");
       rows.scrollTop = current ? current.offsetTop : 0;
@@ -129,6 +135,21 @@
     cards.replaceChildren();
     clearSelection();
     render();
+  }
+
+  function showRecap() {
+    const recap = $("recap");
+    $("recap-game").onclick = () => {
+      recap.close();
+      resumeGame();
+      window.scrollTo(0, 0);
+    };
+    $("recap-tactics").onclick = () => {
+      recap.close();
+      startPuzzle(ChessPuzzles.list.indexOf(ChessPuzzles.sections[1].items[0]));
+    };
+    recap.showModal();
+    recap.scrollTop = 0;
   }
 
   function showTurnIntro() {
@@ -196,7 +217,7 @@
     let next;
     if (!outcome) next = primary("Повторить", () => startPuzzle(puzzle));
     else if (following) next = primary("Следующая задача", () => startPuzzle(list.indexOf(following)));
-    else if (group === sections[0]) next = primary("Перейти к тактике", () => startPuzzle(0));
+    else if (group === sections[0]) next = primary("Итоги обучения", showRecap);
     else next = primary("Вернуться к партии", resumeGame);
     return {
       title: outcome ? "Задача решена" : "Попробуйте ещё раз",
@@ -814,6 +835,7 @@
     const index = ChessPuzzles.list.findIndex(item => item.key === (key === "blast" ? "split" : key));
     if (index >= 0) return startPuzzle(index);
     if (key === "intro") showTurnIntro();
+    if (key === "recap") showRecap();
   }
   clearSelection();
   render();
