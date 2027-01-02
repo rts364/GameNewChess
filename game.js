@@ -267,17 +267,10 @@
     const item = activeClash();
     if (item?.type !== "split") return null;
     const colors = ["#ffda88", "#9edbff", "#83f1bf", "#e0b3ff"];
-    const first = clash[2];
-    const picking = state.freeClashes && !first;
     const options = R.splitOptions(state, item)
-      .filter(o => picking ? o.dir < 4 : !first || (o.a[0] === first[0] && o.a[1] === first[1]))
       .map((o, i) => ({ ...o, number: i + 1, color: colors[i] }));
-    function play(dir) {
-      if (!picking) return commit(R.resolve, item.x, item.y, dir);
-      clash[2] = options.find(o => o.dir === dir).a;
-      render();
-    }
-    return { item, options, play, picking, first };
+    const play = dir => commit(R.resolve, item.x, item.y, dir);
+    return { item, options, play };
   }
 
   function targets(routes) {
@@ -422,7 +415,7 @@
         next: primary("Оставить столкновения", () => commit(R.endClashes))
       };
     }
-    const { item, options, play, picking, first } = split;
+    const { item, options, play } = split;
     const [a, b] = item.group;
     const label = (p, cell) => {
       const inside = R.inside(state, ...cell);
@@ -432,14 +425,10 @@
     };
     return {
       title: "Разлёт",
-      hint: picking ? "Выберите клетку для первого объекта."
-        : first ? "Выберите клетку для второго объекта." : "Выберите миниатюру на поле. Один номер — одна пара.",
-      // Only exits without a clickable miniature need a separate button.
-      actions: options.filter(o => opponent || (picking ? !R.inside(state, ...o.a)
-        : first ? !R.inside(state, ...o.b)
-        : !R.inside(state, ...o.a) && !R.inside(state, ...o.b))).map(o => choice(
-        `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${picking ? "" : label(b, o.b)}</span>`,
-        () => play(o.dir))).join("") + choice(first ? "Изменить первую клетку" : "Другие клетки", () => { clash = first ? clash.slice(0, 2) : null; message = ""; render(); })
+      hint: "Выберите миниатюру на поле. Один номер — одна пара.",
+      actions: options.filter(o => opponent || !R.inside(state, ...o.a) || !R.inside(state, ...o.b)).map(o => choice(
+        `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${label(b, o.b)}</span>`,
+        () => play(o.dir))).join("") + choice("Другие клетки", () => { clash = null; message = ""; render(); })
     };
   }
 
