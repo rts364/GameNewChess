@@ -461,7 +461,7 @@ def check(browser, url, width, height, touch):
     # Each whole square selects the destination of the rook.
     for square, offset in [("C8", -.25), ("B9", -.25), ("D9", .25)]:
         click_square(square, offset)
-        expect(find("#active-side")).to_have_text("Ещё раз")
+        expect(find(".instruction")).to_contain_text("Сыграно 1 из 3. Сыграйте «Взрыв», «Размен».")
         press("#undo")
         play_cell("C9")
     click_square("C10", .25)
@@ -501,10 +501,10 @@ def check(browser, url, width, height, touch):
         board.blur()
         assert frame() == before
         expect(find("#undo")).to_be_disabled()
-        play_cell("C5")
+        play_cell("F5")
         play_cell("F9")
         play_cell("C9")
-        click_square("C10", -.25)
+        click_square("C8", -.25)
         expect(find("#active-side")).to_have_text("Решено")
     page.goto(url + "?puzzle=collapse")
     play_cell("H3")

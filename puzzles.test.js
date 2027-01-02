@@ -42,15 +42,12 @@ for (const item of P.sections[0].items) {
 
 const lessonIndex = key => P.list.findIndex(p => p.key === key);
 
-test("Три столкновения в любом порядке, пропуск и неверный взрыв", () => {
+test("Три столкновения в любом порядке с любым разлётом и взрывом", () => {
   assert.deepEqual(P.sections[0].items.map(p => p.key), Object.keys(lessons));
   const index = lessonIndex("split");
   function play(s, remaining) {
     assert.equal(P.result(index, s), remaining.length ? null : true);
-    if (!remaining.length) {
-      assert.deepEqual(R.at(s, 5, 4).map(p => p.dir), [0, 2, 1]);
-      return;
-    }
+    if (!remaining.length) return;
     const skipped = structuredClone(s);
     R.endClashes(skipped);
     assert.equal(P.result(index, skipped), false);
@@ -60,10 +57,11 @@ test("Три столкновения в любом порядке, пропус
       play(next, remaining.filter(m => m !== move));
     }
   }
-  const s = P.start(index);
-  play(s, lessons.split);
-  assert.ok(R.resolve(s, 5, 4));
-  assert.equal(P.result(index, s), false);
+  for (const dir of [0, 1, 2, 3]) {
+    for (const x of [2, 5]) {
+      play(P.start(index), [["resolve", 2, 8, dir], ["resolve", x, 4], ["resolve", 5, 8]]);
+    }
+  }
 });
 
 test("Стандартный ход завершается после двух запусков при любом выборе", () => {
@@ -227,7 +225,7 @@ test("Первый запуск закрывает ответ ладьи на д
 test("Пропуск и ошибочное действие не засчитываются", () => {
   const misses = {
     "block-line": ["launch", 1, 1],
-    turn: ["endPawns"], split: ["resolve", 2, 8, 1],
+    turn: ["endPawns"], split: ["endClashes"],
     clone: ["startAt", 2, 4], collapse: ["cataclysm", 0]
   };
   for (const [key, [command, ...args]] of Object.entries(misses)) {

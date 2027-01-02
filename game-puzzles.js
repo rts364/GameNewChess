@@ -131,17 +131,15 @@ const ChessPuzzles = (() => {
     },
     {
       key: "split", progressKey: "clashes-v1", title: "Три вида столкновений",
-      goal: "За один ход сыграйте «Разлёт» на C9, «Взрыв» на C5 и «Размен» на F9 в любом порядке. Отправьте ладью на C10, пешку на C8.",
-      hint: "Нажмите на C9, затем на C10 для ладьи. Пешка попадёт на C8. Взорвите C5, чтобы развернуть три пешки на F5. На F9 снимите обе пешки.",
-      lesson: "«Разлёт» разделил союзников, «Взрыв» уничтожил тройку на C5 и развернул пешки на F5, а «Размен» убрал пару разных цветов. Каждую карту можно сыграть один раз за ход.",
-      miss: "Проверьте выходы с C9 и центр взрыва на C5. До конца хода сыграйте все три карты.",
+      goal: "За один ход разыграйте «Разлёт», «Взрыв» и «Размен» в любом порядке.",
+      hint: "Для «Разлёта» выберите пару одного цвета и любое направление. Для «Взрыва» подойдёт любая тройка, для «Размена» — пара разных цветов.",
+      lesson: "Вы сыграли все три карты столкновений за один ход. Каждую из них можно использовать только раз за ход.",
+      miss: "Ход завершён раньше времени. Сыграйте все три карты столкновений за один ход.",
       phase: "clashes", pieces: [white("F8"), white("C9", "rook"), black("C2"), pawn("C9", 0),
         pawn("C5", 0), pawn("C5", 2, 1), pawn("C5", 1), pawn("F5", 2), pawn("F5", 0, 1),
         pawn("F5", 3, 1), pawn("F9", 0), pawn("F9", 2, 1)],
       check(s) {
-        if (!at(s, 2, "C9") && (!at(s, 2, "C10") || !at(s, 4, "C8"))) return false;
-        if (R.at(s, 5, 4).length !== 3) return false;
-        return s.active === 1 ? at(s, 2, "C10") && !R.at(s, 2, 4).length && !R.at(s, 5, 8).length : null;
+        return s.active === 1 ? s.lastClashes.length === 3 : null;
       }
     },
     {
@@ -173,6 +171,7 @@ const ChessPuzzles = (() => {
     const puzzle = list[index];
     const disabled = ["bridge", "clone", "turn", "cataclysm"].filter(id => !puzzle.enable?.includes(id));
     const s = R.create(disabled, puzzle.field);
+    if (puzzle.key === "split") s.lastClashes = [];
     s.phase = puzzle.phase ?? "choose";
     if (s.phase === "cataclysm") s.cataclysm.launches = R.launchLimit;
     s.turn = puzzle.turn ?? 5;
@@ -297,11 +296,6 @@ const ChessPuzzles = (() => {
     if (s.winner === "draw") return "Ничья. Обе стороны потеряли короля. Сохраните своего.";
     if (item.key === "collapse") return "На вертикали A погиб ваш король. Обрушьте край с чёрным королём.";
     if (s.winner === 1) return "Ваш король погиб. Отмените последнее действие и сохраните его.";
-    if (item.key === "split") {
-      if (!at(s, 2, "C9") && (!at(s, 2, "C10") || !at(s, 4, "C8"))) return "Ладья должна выйти на C10, пешка на C8. Выберите C10 для ладьи.";
-      if (R.at(s, 5, 4).length !== 3) return "На F5 пешки должны развернуться и выжить. Выберите центр взрыва C5.";
-      return "Ход завершён раньше времени. Сыграйте все три столкновения.";
-    }
     if (item.key === "blast27")
       return "Король на C5 выжил. Взрыв уничтожает только центр. Соберите на C5 три объекта и взорвите их.";
     const king = R.figures(s, 1).find(p => p.kind === "king");
