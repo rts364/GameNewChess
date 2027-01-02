@@ -224,6 +224,11 @@ body dialog {color:#eef2f4}
 .table-header #undo:enabled:hover {background:var(--wash);border-color:var(--ink)}
 #board-skip {flex:1}
 #turn-actions:has(#board-skip:empty),.game-shell:has(#forecast-status:not([hidden])) #turn-actions {display:none}
+/* Keep the open card in place across hints and optional turn actions. */
+@media(min-width:821px) {
+  #command:has(#current-cards:not([hidden])) #controls .instruction {min-height:3lh}
+  #command:has(#current-cards:not([hidden])) #turn-actions:has(#board-skip:empty) {display:flex;min-height:44px;visibility:hidden}
+}
 #turn-actions #board-skip .primary {margin:0;height:100%;background:#a53e16;color:white;box-shadow:0 2px 3px #6c301929}
 #turn-actions #board-skip .primary:hover {background:#7b2c10}
 :is(#turn-actions button,.table-header #undo):focus-visible {outline:3px solid #125a71;outline-offset:2px}
