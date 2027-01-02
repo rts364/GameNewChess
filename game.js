@@ -671,7 +671,7 @@
       for (const button of forecastButtons) button.disabled = true;
       $("forecast-status").hidden = true;
       const marked = outcome ? ChessPuzzles.list[puzzle].highlight ?? [] : [];
-      const marchBefore = ChessPuzzles.list[puzzle]?.key === "march" ? undo.at(-1) : null;
+      const marchBefore = ChessPuzzles.showMarch(puzzle, outcome) ? undo.at(-1) : null;
       drawBoard(s, { targets: [], danger: [], marked, marchBefore });
       return;
     }

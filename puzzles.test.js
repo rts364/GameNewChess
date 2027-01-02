@@ -22,7 +22,7 @@ const lessons = {
   "block-line": [["launch", 1, 0]],
   "head-on": [["launch", 1, 1]],
   march: [["startAt", 0, 4]],
-  turn: [["maneuver", [3], -1], ["endPawns"], ["startAt", 6, 4], ["launch", 1, 2], ["endPawns"], ["resolve", 1, 1]],
+  turn: [["maneuver", [3], -1], ["endPawns"], ["startAt", 6, 4]],
   split: [["resolve", 2, 8, 2], ["resolve", 2, 4], ["resolve", 5, 8]],
   clone: [["startAt", 2, 0], ["clone", 1, 1, 0]],
   collapse: [["cataclysm", 7]]
@@ -131,7 +131,7 @@ test("Пропуск и поворот от короля оставляют ем
   }
 });
 
-test("Поворот к B3 даёт мат при любом ответе чёрных", () => {
+test("Урок 5 завершается при попадании на B2 или B3 до запуска", () => {
   const i = lessonIndex("turn");
   const s = P.start(i);
   assert.ok(R.maneuver(s, [3], -1));
@@ -149,11 +149,14 @@ test("Поворот к B3 даёт мат при любом ответе чёр
         const line = structuredClone(shot);
         if (rotation && R.maneuverTargets(line).length) assert.ok(R.maneuver(line, [4], rotation));
         if (line.phase === "pawns") assert.ok(R.endPawns(line));
+        assert.equal(P.result(i, line), null);
         assert.ok(R.startAt(line, 6, 4));
+        assert.equal(line.phase, "launch");
+        assert.equal(line.winner, null);
+        assert.equal(P.result(i, line), true);
         assert.ok(R.piece(line, 3).frozen);
         assert.ok(R.launch(line, 1, 2));
         assert.ok(R.endPawns(line));
-        assert.equal(P.result(i, line), null);
         assert.ok(R.resolve(line, 1, y));
         assert.equal(line.winner, 0);
         assert.equal(P.result(i, line), true);

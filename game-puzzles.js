@@ -108,14 +108,17 @@ const ChessPuzzles = (() => {
     },
     {
       key: "turn", progressKey: "turn-v2", title: "Поворот на 90°",
-      goal: "Поставьте мат на следующем ходу. Поворотом пешки B4 закройте оба выхода с A1.",
+      goal: "Поверните пешку B4 так, чтобы на следующем «Марше» она попала в короля при любом выходе с A1.",
       hint: "Король может уйти на B2 или B3. Поверните пешку влево, к B3.",
-      secondGoal: "Король ушёл на B2. Сделайте ход своим королём, чтобы начался «Марш», и завершите атаку.",
-      secondHint: "Перейдите на G5, запустите пешку вниз, пропустите второй манёвр и сыграйте «Размен» на B2.",
-      lesson: "Мат! После поворота пешка с B4 прошла через B3 и поймала короля на B2. На B3 она догнала бы его ещё на первом шаге.",
-      miss: "Чтобы поставить мат, завершите столкновение на B2 «Разменом».",
+      secondGoal: "Король ушёл на B2. Передвиньте своего короля, чтобы начался «Марш».",
+      secondHint: "Перейдите на G5. Пешка сама догонит короля на B2.",
+      lesson: "После поворота пешка с B4 прошла через B3 и поймала короля на B2. На B3 она догнала бы его ещё на первом шаге.",
       field: "chasm", phase: "pawns", enable: ["turn"],
       pieces: [white("E5"), black("A1"), pawn("B4", 1)],
+      check(s) {
+        const king = R.piece(s, 2);
+        return king && R.at(s, king.x, king.y).some(p => p.id === 3) ? true : null;
+      },
       reply(s) {
         if (s.turn !== 6) return;
         R.startAt(s, 1, 1);
@@ -310,6 +313,11 @@ const ChessPuzzles = (() => {
     return item.miss || "Ход завершён до выполнения цели. Отмените последнее действие.";
   }
 
-  return { list, sections, section, start, reply, result, failure };
+  function showMarch(index, outcome) {
+    const key = list[index]?.key;
+    return outcome !== null && (key === "march" || (key === "turn" && outcome));
+  }
+
+  return { list, sections, section, start, reply, result, failure, showMarch };
 })();
 if (typeof module !== "undefined") module.exports = ChessPuzzles;
