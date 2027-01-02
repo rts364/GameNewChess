@@ -21,7 +21,7 @@ const lessons = {
   "standard-turn": [["startAt", 0, 5], ["moveTo", 2, 7, 9], ["launch", 1, 0], ["launch", 2, 0]],
   "block-line": [["launch", 1, 0]],
   "head-on": [["launch", 1, 1]],
-  march: [["startAt", 0, 4], ["launch", 1, 0], ["resolve", 2, 3]],
+  march: [["startAt", 0, 4]],
   turn: [["maneuver", [3], -1], ["endPawns"], ["startAt", 6, 4], ["launch", 1, 2], ["endPawns"], ["resolve", 1, 1]],
   split: [["resolve", 2, 8, 2], ["resolve", 2, 4], ["resolve", 5, 8]],
   clone: [["startAt", 2, 0], ["clone", 1, 1, 0]],
@@ -108,15 +108,16 @@ test("На C6 король и пешка замирают, задача сраз
   assert.match(P.failure(i, s), /C6.*замирают/);
 });
 
-test("Марш до C4 сам по себе не даёт победы, гибель обоих королей тоже", () => {
+test("Марш завершает урок сразу после движения короля", () => {
   const i = lessonIndex("march");
-  const s = P.start(i);
-  assert.ok(R.startAt(s, 2, 3));
-  assert.equal(P.result(i, s), null);
-  assert.ok(R.resolve(s, 2, 3));
-  assert.equal(s.winner, "draw");
-  assert.equal(P.result(i, s), false);
-  assert.match(P.failure(i, s), /C4.*Ничья/);
+  for (const [x, y] of [[0, 3], [0, 4], [0, 5], [4, 4], [5, 4], [2, 3]]) {
+    const s = P.start(i);
+    assert.ok(R.startAt(s, x, y));
+    assert.deepEqual(s.pieces.filter(p => p.kind === "pawn").map(p => R.coordinate(p.x, p.y)),
+      ["C4", "F6", "D10"]);
+    assert.equal(P.result(i, s), x !== 2);
+    if (x === 2) assert.match(P.failure(i, s), /C4.*под удар/);
+  }
 });
 
 test("Пропуск и поворот от короля оставляют ему выход на B2", () => {

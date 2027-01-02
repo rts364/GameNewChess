@@ -414,6 +414,29 @@ function createChessBoard(canvas, onCell, onLaunch) {
       }
     }
     if (view.routes) drawRoutes(cursor);
+    if (view.marchBefore) {
+      for (const old of view.marchBefore.pieces) {
+        if (old.kind !== "pawn") continue;
+        const pawn = R.piece(state, old.id);
+        if (!pawn || (pawn.x === old.x && pawn.y === old.y)) continue;
+        const start = project(old.x + .5, old.y + .5);
+        const end = project(pawn.x + .5, pawn.y + .5);
+        ctx.save();
+        ctx.globalAlpha = .45;
+        flyingPawn(old, ...start, .86);
+        ctx.restore();
+        const point = t => start.map((v, i) => v + (end[i] - v) * t);
+        line(point(.18), point(.82), "#28362f", u * .085);
+        line(point(.18), point(.82), "#ffdc80", u * .044);
+        const [x, y] = point(.57);
+        const [dx, dy] = R.directions[old.dir];
+        for (const sign of [-1, 1]) {
+          const wing = [x + sign * dy * u * .11, y - sign * dx * u * .11];
+          line(wing, point(.68), "#28362f", u * .09);
+          line(wing, point(.68), "#ffdc80", u * .045);
+        }
+      }
+    }
     const pieces = [...state.pieces].sort((a, b) => project(a.x, a.y)[1] - project(b.x, b.y)[1] || Number(a.kind === "pawn") - Number(b.kind === "pawn"));
     const motion = view.motion;
     if (motion) {
@@ -432,7 +455,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
       let [px, py] = project(cx, cy);
       if (motion) {
         ctx.save();
-        const { before, launcher, t } = motion;
+        const { before, launcher } = motion;
+        const t = p.kind === "pawn" ? motion.pawnTime ?? motion.t : motion.t;
         const old = R.piece(before, p.id) || launcher;
         if (!R.piece(state, p.id)) ctx.globalAlpha *= 1-t;
         else if (!old) ctx.globalAlpha *= t;
@@ -667,6 +691,20 @@ function createChessBoard(canvas, onCell, onLaunch) {
   return (next, highlights) => {
     state = next;
     view = highlights;
+    if (view.marchBefore && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const start = performance.now();
+      function animateMarch() {
+        if (view !== highlights) return;
+        const elapsed = performance.now() - start;
+        view.motion = elapsed < 1000 ? {
+          before: view.marchBefore, t: Math.min(1, elapsed / 350),
+          pawnTime: Math.max(0, (elapsed - 350) / 650)
+        } : null;
+        if (view.motion) requestAnimationFrame(animateMarch);
+        draw();
+      }
+      animateMarch();
+    }
     if (boardWidth !== state.board[0].length || boardHeight !== state.board.length) {
       boardWidth = state.board[0].length;
       boardHeight = state.board.length;

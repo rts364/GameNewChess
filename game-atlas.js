@@ -69,17 +69,19 @@ function setupAtlas(controls, resumeGame, closeForecast) {
     const finished = outcome !== null || s.phase === "end";
     const phase = finished || s.phase === "draft" ? -1 : s.phase === "clashes" ? 2 :
       ["air","launch","pawns"].includes(s.phase) ? 1 : 0;
-    const ids = phase < 0 ? [] : selectedCard ? [selectedCard] : [...ChessCards.availableCards(s)];
+    const marchLesson = outcome !== null && ChessPuzzles.list[puzzle]?.key === "march";
+    const ids = marchLesson ? ["march"] : phase < 0 ? [] : selectedCard ? [selectedCard] : [...ChessCards.availableCards(s)];
     $("game-goal").hidden = puzzle !== null || finished;
-    toggle.hidden = !ids.length;
+    toggle.hidden = marchLesson || !ids.length;
     visibility();
+    if (marchLesson) currentCards.hidden = false;
     function showCard(id) {
       const { title, html } = ChessCards.description(id, s);
       const choices = ids.length > 1 ? ids.map(key =>
         `<button data-card="${key}" aria-pressed="${id === key}">${ChessCards.description(key, s).title}</button>`).join("") : "";
       currentCards.innerHTML = `<div class="card-options">${choices}</div>
         <article class="current-card${ChessCards.required.has(id) ? " mandatory" : ""}" data-id="${id}">
-        <strong>${title}</strong>${ChessCards.cardArt(id)}<div class="card-rule">${html}</div></article>`;
+        <strong>${marchLesson ? "Сыграла карта «Марш»" : title}</strong>${ChessCards.cardArt(id)}<div class="card-rule">${html}</div></article>`;
       currentCards.querySelectorAll("button").forEach(button => {
         button.onclick = () => showCard(button.dataset.card);
       });
