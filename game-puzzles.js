@@ -19,7 +19,7 @@ const ChessPuzzles = (() => {
         [1, "pawn", "F8", 2], [0, "pawn", "B7", 0], [1, "pawn", "C5", 3]]
     },
     {
-      key: "double-bottom", classic: true, title: "Двойное дно",
+      key: "double-bottom", title: "Двойное дно",
       goal: "Мат в два хода при любой защите. Пешка D2 направлена к C2. «Манёвр» отключён.",
       hint: "Что изменится, если за первый ход вернуть короля на исходную клетку?",
       secondGoal: "Чёрные ушли на A1 и выстрелили на A3. Ваш второй ход.",
@@ -39,23 +39,23 @@ const ChessPuzzles = (() => {
       reply: defendBank
     },
     {
-      key: "pendulum", classic: true, progressKey: "pendulum-v2", title: "Маятник",
-      goal: "Мат в два хода при любой защите. Чёрная пешка D3 летит к D2. «Манёвр» отключён.",
+      key: "pendulum", progressKey: "pendulum-v3", title: "Маятник",
+      goal: "Мат в два хода при любой защите. Пешка A2 летит вправо, D3 — вверх. «Манёвр» отключён.",
       hint: "Король может встать на свою пешку и уйти «Разлётом». Как закрыть D4, не ставя туда короля?",
       secondGoal: "После «Разлёта» чёрный король на C3. Ваш второй ход.",
       secondHint: "Куда можно вернуться, чтобы выстрелить в упор?",
       lesson: "С A4 вы отправили пешку на C4. На следующем «Марше» она накрыла бы D4. Чёрные выбрали C3, и вы вернулись на B3 для решающего запуска.",
-      field: "duel", pieces: [[0, "king", "B3"], [1, "king", "D2"], [1, "pawn", "D3", 0]],
+      field: "duel", pieces: [[0, "king", "B3"], [1, "king", "D2"], [1, "pawn", "D3", 0], [0, "pawn", "A2", 1]],
       reply: defendPendulum
     },
     {
-      key: "last-salvo", classic: true, progressKey: "last-salvo-v2", title: "Последний залп",
-      goal: "Мат в два хода при любой защите. Король стреляет первым. Чёрная пешка с B4 летит к B3. «Манёвр» отключён.",
-      hint: "У короля два выхода — C1 и B1. Одной пешкой закройте C1 на следующем «Марше», вторую — к месту встречи с чёрной пешкой.",
-      secondGoal: "Чёрные ушли на B1 и выстрелили на D1. Ваш второй ход. Сохраните своего короля.",
-      secondHint: "Король может создать тройку на B2, но сам окажется на линии взрыва. Как ладья поможет ему уйти в сторону?",
-      lesson: "Пешка с C3 закрыла C1, а пешка с D2 встретила чёрную на B2. Король создал тройку и попал под удар. После выстрела ладьи «Разлёт» спас его на C3, а «Взрыв» на B2 принёс победу.",
-      field: "passes", pieces: [[0, "king", "E5"], [0, "rook", "G1"], [1, "king", "A2"], [1, "pawn", "B4", 0]],
+      key: "last-salvo", progressKey: "last-salvo-v3", title: "Последний залп",
+      goal: "Фигуры уже передвинулись. Запустите две пешки и поставьте мат на следующем ходу при любой защите.",
+      hint: "У короля два выхода — C1 и B1. На каких клетках должны оказаться пешки за два шага до этих выходов?",
+      secondGoal: "Чёрные ушли на B1 и выстрелили на D1. Ваш второй ход.",
+      secondHint: "Уведите короля на E5 и ладью на D5. После запусков сыграйте «Размен» на B1.",
+      lesson: "Пешки с C3 и B3 перекрыли оба выхода. На «Марше» одна из них настигла короля на B1. Если бы он ушёл на C1, его поймала бы другая.",
+      field: "passes", phase: "launch", pieces: [[0, "king", "C5"], [0, "rook", "B5"], [1, "king", "A2"]],
       reply: defendSalvo
     }
   ];
@@ -73,7 +73,7 @@ const ChessPuzzles = (() => {
       key: "standard-turn", title: "Стандартный ход",
       goal: "Передвиньте короля и ладью, затем выстрелите каждой фигурой.",
       hint: "Король — с A8 на A6, ладья — с H12 на H10. В том же порядке стреляйте, например вверх.",
-      lesson: "Сначала ходят обе фигуры, затем каждая стреляет. Ход завершился автоматически.",
+      lesson: "Сначала ходят обе фигуры, затем каждая стреляет. В начале партии у белых только один выстрел.",
       pieces: [white("A8"), white("H12", "rook"), black("C1")],
       check: s => s.active === 1 ? true : null
     },
@@ -108,7 +108,7 @@ const ChessPuzzles = (() => {
     },
     {
       key: "turn", progressKey: "turn-v2", title: "Поворот на 90°",
-      goal: "Поставьте мат на следующем ходу. Поверните пешку B4 так, чтобы она перекрыла оба выхода короля с A1.",
+      goal: "Поставьте мат на следующем ходу. Поворотом пешки B4 закройте оба выхода с A1.",
       hint: "Король может уйти на B2 или B3. Поверните пешку влево, к B3.",
       secondGoal: "Король ушёл на B2. Сделайте ход своим королём, чтобы начался «Марш», и завершите атаку.",
       secondHint: "Перейдите на G5, запустите пешку вниз, пропустите второй манёвр и сыграйте «Размен» на B2.",
@@ -129,7 +129,7 @@ const ChessPuzzles = (() => {
     {
       key: "split", progressKey: "clashes-v1", title: "Три вида столкновений",
       goal: "За один ход сыграйте «Разлёт» на C9, «Взрыв» на C5 и «Размен» на F9 в любом порядке. Отправьте ладью на C10, пешку на C8.",
-      hint: "Нажмите на C9, затем на миниатюру ладьи на C10. Пешка попадёт на C8. Взорвите C5, чтобы развернуть три пешки на F5. На F9 снимите обе пешки.",
+      hint: "Нажмите на C9, затем на C10 для ладьи. Пешка попадёт на C8. Взорвите C5, чтобы развернуть три пешки на F5. На F9 снимите обе пешки.",
       lesson: "«Разлёт» разделил союзников, «Взрыв» уничтожил тройку на C5 и развернул пешки на F5, а «Размен» убрал пару разных цветов. Каждую карту можно сыграть один раз за ход.",
       miss: "Проверьте выходы с C9 и центр взрыва на C5. До конца хода сыграйте все три карты.",
       phase: "clashes", pieces: [white("F8"), white("C9", "rook"), black("C2"), pawn("C9", 0),
@@ -145,7 +145,7 @@ const ChessPuzzles = (() => {
       key: "clone", title: "Второй король",
       goal: "Вызовите второго короля на любую доступную клетку.",
       hint: "С C3 перейдите на B1 или C1 в стартовой зоне соперника. Затем выберите любую подсвеченную клетку рядом.",
-      lesson: "Клон действует со следующего хода белых. Резерв общий, поэтому чёрным клон короля уже недоступен.",
+      lesson: "Клон действует со следующего хода белых. Берегите обоих королей — потеря любого означает поражение. Резерв общий, поэтому чёрным клон короля уже недоступен.",
       miss: "Займите B1 или C1 и поставьте второго короля на свободную соседнюю клетку.",
       enable: ["clone"], pieces: [white("C3"), black("H8")],
       check: s => R.cloneOwner(s, "king") === 0 ? true : s.phase === "launch" ? false : null
@@ -170,11 +170,6 @@ const ChessPuzzles = (() => {
     const puzzle = list[index];
     const disabled = ["bridge", "clone", "turn", "cataclysm"].filter(id => !puzzle.enable?.includes(id));
     const s = R.create(disabled, puzzle.field);
-    // These composed mates rely on the 0.29 defenses and unique solutions.
-    if (puzzle.classic) {
-      delete s.freeClashes;
-      s.splitAvoidPartner = true;
-    }
     s.phase = puzzle.phase ?? "choose";
     if (s.phase === "cataclysm") s.cataclysm.launches = R.launchLimit;
     s.turn = puzzle.turn ?? 5;
@@ -198,7 +193,7 @@ const ChessPuzzles = (() => {
     if (!net) s.refutation = "Чёрные ушли на B2 и поставили пешку на B4. За один ход их уже не достать.";
   }
 
-  // With the pawn on D1, A1–A3 leaves just one winning continuation.
+  // With the pawn on D1, A1–A3 leaves two winning continuations.
   // For each other opening show an actual escape or counterattack.
   function defendCorner(s) {
     if (s.active !== 1 || s.turn !== 6 || s.phase !== "choose") return;
@@ -206,6 +201,10 @@ const ChessPuzzles = (() => {
       R.startAt(s, 0, 0);
       R.launch(s, 2, 1);
       s.refutation = "С A1 чёрные выстрелили на C1. Теперь у белых нет мата за один ход.";
+    } else if (at(s, 1, "B3") && at(s, 4, "A2")) {
+      R.startAt(s, 3, 2);
+      R.launch(s, 2, 0);
+      s.refutation = "Пешка A2 закрыла угол, но король ушёл на D3. За ход его уже не достать.";
     } else if (at(s, 4, "A1") || (at(s, 1, "B3") && R.piece(s, 1).frozen)) {
       R.startAt(s, 3, 2);
       R.launch(s, 2, 3);
@@ -253,26 +252,28 @@ const ChessPuzzles = (() => {
       s.refutation = "На D3 ваш король встретился с чёрной пешкой. Чёрные выиграли разменом.";
       return;
     }
-    const net = at(s, 1, "A4") && at(s, 4, "C4");
+    const net = at(s, 1, "A4") && at(s, 5, "C4");
     R.startAt(s, 3, 2);
-    R.resolve(s, 3, 2, net ? 3 : 2);
-    if (!net) s.refutation = "Чёрные сыграли «Разлёт» и ушли на D4. За один ход мат не поставить.";
+    const west = net || (at(s, 1, "A3") && at(s, 4, "A1"));
+    R.resolve(s, 3, 2, west ? 3 : 2);
+    if (!net) s.refutation = "Чёрные сыграли «Разлёт» и ушли на " + (west ? "C3" : "D4") + ". За один ход мат не поставить.";
   }
 
   function defendSalvo(s) {
     if (s.active !== 1 || s.turn !== 6 || s.phase !== "choose") return;
-    const guardsC1 = at(s, 5, "C3") && R.piece(s, 5).dir === 0;
-    const meetsPawn = at(s, 6, "D2") && R.piece(s, 6).dir === 3;
-    if (!R.piece(s, 4) || (meetsPawn && !guardsC1)) {
-      R.startAt(s, 2, 0);
-      R.launch(s, 3, 2);
-      s.refutation = "Чёрные ушли на C1 и закрыли линию пешкой на C3. За ход их уже не достать.";
-    } else {
-      R.startAt(s, 1, 0);
-      R.launch(s, 3, 1);
-      if (!meetsPawn) s.refutation = "Чёрный король ушёл на B1 и выстрелил на D1. За один ход поставить мат уже нельзя.";
+    const coversB = at(s, 5, "B3");
+    const coversC = at(s, 4, "C3");
+    const escape = coversB && !coversC ? "C1" : "B1";
+    R.startAt(s, escape === "B1" ? 1 : 2, 0);
+    // Fire down the open B file unless the rook can reach it in time.
+    const south = at(s, 5, "C4") || at(s, 5, "B7") || (!R.piece(s, 5) && R.piece(s, 4)?.dir !== 3);
+    R.launch(s, 3, south ? 2 : 1);
+    if (s.phase === "clashes") {
+      if (R.at(s, 2, 4).length === 2) R.resolve(s, 2, 4, 0);
+      else R.endClashes(s);
     }
-    if (s.phase === "clashes") R.endClashes(s);
+    if (s.winner === 1) s.refutation = "Чёрные сыграли «Разлёт» на C5. Ваш король упал в пропасть.";
+    else if (!coversB || !coversC) s.refutation = "Король ушёл на " + escape + ". Пешка не прикрывает этот выход. За один ход мат не поставить.";
   }
 
   function result(index, s) {
@@ -284,6 +285,33 @@ const ChessPuzzles = (() => {
     return null;
   }
 
-  return { list, sections, section, start, reply, result };
+  function failure(index, s) {
+    const item = list[index];
+    if (s.refutation) return s.refutation;
+    if (s.winner === "draw") return item.key === "march"
+      ? "На C4 погибли оба короля. Ничья. Отведите короля в сторону и освободите путь пешке."
+      : "Ничья. Обе стороны потеряли короля. Сохраните своего.";
+    if (item.key === "collapse") return "На вертикали A погиб ваш король. Обрушьте край с чёрным королём.";
+    if (s.winner === 1) return "Ваш король погиб. Отмените последнее действие и сохраните его.";
+    if (item.key === "march" && !(at(s, 1, "C6") && at(s, 3, "C6")))
+      return at(s, 3, "C4") ? "Пешка настигла короля на C4. Завершите столкновение разменом."
+        : "Пешка не добралась до C4. Освободите ей путь.";
+    if (item.key === "split") {
+      if (!at(s, 2, "C9") && (!at(s, 2, "C10") || !at(s, 4, "C8"))) return "Ладья должна выйти на C10, пешка на C8. Выберите C10 для ладьи.";
+      if (R.at(s, 5, 4).length !== 3) return "На F5 пешки должны развернуться и выжить. Выберите центр взрыва C5.";
+      return "Ход завершён раньше времени. Сыграйте все три столкновения.";
+    }
+    if (item.key === "blast27")
+      return "Король на C5 выжил. Взрыв уничтожает только центр. Соберите на C5 три объекта и взорвите их.";
+    const king = R.figures(s, 1).find(p => p.kind === "king");
+    if (king && !item.miss) {
+      const square = R.coordinate(king.x, king.y);
+      return "Ход завершён, а король на " + square + " выжил. " +
+        (king.frozen ? "Разыграйте столкновение на его клетке до передачи хода." : "Перекройте ему выход пешкой.");
+    }
+    return item.miss || "Ход завершён до выполнения цели. Отмените последнее действие.";
+  }
+
+  return { list, sections, section, start, reply, result, failure };
 })();
 if (typeof module !== "undefined") module.exports = ChessPuzzles;

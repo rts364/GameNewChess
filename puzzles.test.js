@@ -105,6 +105,7 @@ test("На C6 король и пешка замирают, задача сраз
   assert.ok(R.startAt(s, 2, 5));
   assert.deepEqual(R.at(s, 2, 5).map(p => [p.kind, p.frozen]), [["king", true], ["pawn", true]]);
   assert.equal(P.result(i, s), false);
+  assert.match(P.failure(i, s), /C6.*замирают/);
 });
 
 test("Марш до C4 сам по себе не даёт победы, гибель обоих королей тоже", () => {
@@ -115,6 +116,7 @@ test("Марш до C4 сам по себе не даёт победы, гибе
   assert.ok(R.resolve(s, 2, 3));
   assert.equal(s.winner, "draw");
   assert.equal(P.result(i, s), false);
+  assert.match(P.failure(i, s), /C4.*Ничья/);
 });
 
 test("Пропуск и поворот от короля оставляют ему выход на B2", () => {
@@ -314,7 +316,7 @@ test("Мат за два хода начинается с движения и в
 
 test("Двойное дно · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("double-bottom");
-  const key = proveMate("double-bottom", 23, 9);
+  const key = proveMate("double-bottom", 25, 9, { uniqueFinish: false });
   const s = P.start(index);
   assert.ok(R.startAt(s, 3, 1));
   assert.ok(R.resolve(s, 3, 1, 2));
@@ -343,7 +345,7 @@ test("Дальний берег · единственный ключ и мат �
 
 test("Маятник · единственный ключ и мат при любой защите", () => {
   const index = lessonIndex("pendulum");
-  const key = proveMate("pendulum", 18, 20);
+  const key = proveMate("pendulum", 15, 22);
   const s = P.start(index);
   assert.ok(R.startAt(s, 0, 3));
   assert.ok(R.launch(s, 1, 1));
@@ -355,29 +357,27 @@ test("Маятник · единственный ключ и мат при лю�
   assert.equal(P.result(index, s), true);
 });
 
-test("Последний залп · единственный мат с первым выстрелом короля и спасением через Разлёт", () => {
+test("Последний залп · только два запуска на север закрывают оба выхода", () => {
   const index = lessonIndex("last-salvo");
-  const key = proveMate("last-salvo", 183, 6);
+  const key = proveMate("last-salvo", 29, 6, { uniqueFinish: false });
   const s = P.start(index);
-  assert.ok(R.startAt(s, 2, 4)); // E5 → C5
-  assert.ok(R.moveTo(s, 2, 5, 1)); // G1 → F2
   assert.equal(R.launch(s, 2, 3), false);
   assert.ok(R.launch(s, 1, 0));
-  assert.ok(R.launch(s, 2, 3));
+  assert.ok(R.launch(s, 2, 0));
   assert.deepEqual(s.pieces, key.pieces);
   P.list[index].reply(s);
-  assert.equal(P.result(index, s), null);
-  assert.ok(R.startAt(s, 1, 2)); // C5 → B3
-  assert.ok(R.moveTo(s, 2, 3, 2)); // F2 → D3
-  assert.equal(R.launch(s, 2, 3), false);
+  assert.ok(R.startAt(s, 4, 4));
+  assert.ok(R.moveTo(s, 2, 3, 4));
   assert.ok(R.launch(s, 1, 0));
-  assert.ok(R.launch(s, 2, 3));
-  const premature = structuredClone(s);
-  assert.ok(R.resolve(premature, 1, 1));
-  assert.equal(premature.winner, "draw");
-  assert.equal(P.result(index, premature), false);
-  assert.ok(R.resolve(s, 1, 2, 1)); // Король уходит с B3 на C3.
-  assert.ok(R.resolve(s, 1, 1));
-  assert.equal(s.winner, 0);
+  assert.ok(R.launch(s, 2, 0));
+  assert.ok(R.resolve(s, 1, 0));
   assert.equal(P.result(index, s), true);
+});
+
+test("Все уроки и этюды используют правила 0.31", () => {
+  P.list.forEach(({ key }, i) => {
+    const s = P.start(i);
+    assert.ok(s.freeClashes && s.kingFirstLaunch && s.firstKingLoss, key);
+    assert.equal(s.splitAvoidPartner, undefined);
+  });
 });
