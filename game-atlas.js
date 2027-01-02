@@ -69,7 +69,7 @@ function setupAtlas(controls, resumeGame, closeForecast) {
     const finished = outcome !== null || s.phase === "end";
     const phase = finished || s.phase === "draft" ? -1 : s.phase === "clashes" ? 2 :
       ["air","launch","pawns"].includes(s.phase) ? 1 : 0;
-    const marchLesson = outcome !== null && ChessPuzzles.list[puzzle]?.key === "march";
+    const marchLesson = ChessPuzzles.showMarch(puzzle, outcome);
     const ids = marchLesson ? ["march"] : phase < 0 ? [] : selectedCard ? [selectedCard] : [...ChessCards.availableCards(s)];
     $("game-goal").hidden = puzzle !== null || finished;
     toggle.hidden = marchLesson || !ids.length;

@@ -655,6 +655,8 @@ const ChessRules = (() => {
   function nextSide(s) {
     s.active = other(s.active);
     s.turn++;
+    // The collision lesson checks the completed turn after the automatic handoff.
+    if (s.lastClashes) s.lastClashes = s.usedClashes;
     s.usedClashes = [];
     s.launchDone = [];
     s.clones = [];

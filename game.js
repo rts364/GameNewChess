@@ -216,9 +216,10 @@
       if (item.key === "standard-turn" && state.phase === "choose")
         current.hint = "Учебный ход 5. Выберите клетку с цифрой для короля. Ладья пройдёт столько же шагов.";
       if (item.key === "split" && state.phase === "clashes" && !activeClash()) {
-        const remaining = [["split","Разлёт на C9"],["blast","Взрыв на C5"],["resonance","Размен на F9"]]
+        const remaining = [["split","«Разлёт»"],["blast","«Взрыв»"],["resonance","«Размен»"]]
           .filter(([id]) => !state.usedClashes.includes(id));
-        current.hint = "Сыграно " + (3 - remaining.length) + " из 3. " + remaining.map(([,text]) => text).join(", ") + ". " + (state.usedClashes.includes("split") ? "" : "Ладью на C10, пешку на C8.");
+        current.hint = "Сыграно " + (3 - remaining.length) + " из 3. Сыграйте " +
+          remaining.map(([,text]) => text).join(", ") + ".";
       }
       if (item.key === "split" && activeClash())
         current.hint = "Нажмите C10 для ладьи. Пешка одновременно уйдёт на C8.";
@@ -671,7 +672,7 @@
       for (const button of forecastButtons) button.disabled = true;
       $("forecast-status").hidden = true;
       const marked = outcome ? ChessPuzzles.list[puzzle].highlight ?? [] : [];
-      const marchBefore = ChessPuzzles.list[puzzle]?.key === "march" ? undo.at(-1) : null;
+      const marchBefore = ChessPuzzles.showMarch(puzzle, outcome) ? undo.at(-1) : null;
       drawBoard(s, { targets: [], danger: [], marked, marchBefore });
       return;
     }
