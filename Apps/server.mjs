@@ -27,7 +27,7 @@ const html = read("index.html").replace(/<link rel="stylesheet"[\s\S]*?<\/head>/
 // Kept here because existing Windows updaters download a fixed set of files.
 const digest = value => createHash("sha256").update(value).digest("hex").slice(0,24);
 // Keep the existing player history when only the game title changes.
-const edition = digest(read("game-rules.js")+read("Rules.md").replace(/^# Royal Salvo — /,"# ChessGame — "));
+const edition = digest(read("game-rules.js")+read("Rules.md").replace(/^# Salvo — /,"# ChessGame — "));
 const defaultFile = join(process.env.LOCALAPPDATA || homedir(),"ChessGame","player",edition+".json");
 const keyOf = ({log,...position}) => digest(JSON.stringify(position));
 const episode = z.object({key:z.string(),turn:z.int(),black:z.string(),white:z.string(),loss:z.string()});
@@ -197,12 +197,12 @@ function play(data, side) {
 }
 
 function createMcp(memory) {
-  const mcp = new McpServer({name:"Royal Salvo",version:"2.0.0"});
+  const mcp = new McpServer({name:"Salvo",version:"2.0.0"});
   registerAppResource(mcp,"Развилки",uri,{},async()=>({contents:[{
     uri,mimeType:RESOURCE_MIME_TYPE,text:html,_meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}
   }]}));
   const annotations = {readOnlyHint:false,destructiveHint:false,openWorldHint:false};
-  registerAppTool(mcp,"chess_start",{description:"Начни партию Royal Salvo. Человек белыми на доске, ChatGPT чёрными. Жди хода белых.",
+  registerAppTool(mcp,"chess_start",{description:"Начни партию Salvo. Человек белыми на доске, ChatGPT чёрными. Жди хода белых.",
     inputSchema:{},annotations,_meta:view},async()=>{
     if (games.size>=100) return failure("Слишком много партий.");
     const g={memory,episodes:[],game:randomUUID(),revision:0,time:Date.now(),s:R.start(R.demo),plan:""};
@@ -268,5 +268,5 @@ export function server(endpoint,file=defaultFile) {
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const endpoint="/"+randomUUID()+"/mcp";
-  server(endpoint).listen(3182,"127.0.0.1",()=>console.log("Royal Salvo · http://127.0.0.1:3182"+endpoint));
+  server(endpoint).listen(3182,"127.0.0.1",()=>console.log("Salvo · http://127.0.0.1:3182"+endpoint));
 }

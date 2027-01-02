@@ -121,7 +121,7 @@ export async function selectVersion({base=root, cache=directory, request=fetch, 
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
-  console.log("Проверяю обновления Royal Salvo на GitHub…");
+  console.log("Проверяю обновления Salvo на GitHub…");
   const dir=await selectVersion();
   await import(pathToFileURL(join(dir,"Apps/tunnel.mjs")).href);
 }

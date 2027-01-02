@@ -62,7 +62,7 @@ const ChessQuestions = (() => {
   const maxLength = 2000;
   function prompt(question, topics, state) {
     const first = question.trim().replace(/\s+/g, " ");
-    const instruction = "Ответь по этим правилам Royal Salvo. Приведи короткий пример. Если данных мало, уточни, чего не хватает.";
+    const instruction = "Ответь по этим правилам Salvo. Приведи короткий пример. Если данных мало, уточни, чего не хватает.";
     const matches = ranked(question, topics);
     const passages = matches.length ? matches.filter(item => item.title === matches[0].title || item.heading)
       : topics.flatMap(({title, paragraphs}) => paragraphs.map(paragraph => ({title, paragraph})));

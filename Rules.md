@@ -1,4 +1,4 @@
-# Royal Salvo — правила 0.31
+# Salvo — правила 0.31
 
 Сначала ходят фигуры, затем пешки. Завершают ход столкновения. Фото показывает исходный набор. «Рассказ правил» — последний отредактированный автором текст. Другие документы дополняют детали, которых нет на фото. [Фото](https://drive.google.com/file/d/1XBoqu_2ilN-M8Axw4wmWXcKCUKb10gBV/view) · [Рассказ правил](https://docs.google.com/document/d/1hOlb4rC5-0pd-k6tIxo7Km39N3lx4pj6eGKQ0UzAr4E/edit)
 

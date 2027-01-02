@@ -109,7 +109,7 @@
         rows.insertAdjacentHTML("beforeend", `
           <button class="choice" id="open-recap">
             <span class="puzzle-number" aria-hidden="true">♜</span>
-            <span><b>Итоги обучения</b><small>Royal Salvo и шахматы</small></span>
+            <span><b>Итоги обучения</b><small>Salvo и шахматы</small></span>
           </button>`);
         $("open-recap").onclick = showRecap;
       }
