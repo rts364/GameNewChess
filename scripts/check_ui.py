@@ -48,7 +48,7 @@ def check(browser, url, width, height, touch):
     if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         raise AssertionError(f"Horizontal overflow at {width}px")
     expect(find("#rotate-left, #rotate-right")).to_have_count(0)
-    def click_square(square):
+    def click_square(square, offset=0):
         # Centre of a square on the full board with the current legend layout.
         box = board.bounding_box()
         margin = 32 if find(".arena.side-key").count() else 62
@@ -56,7 +56,7 @@ def check(browser, url, width, height, touch):
         unit = min((box["width"] - 44) / 8, space / (12 * .58 + .43 + .15))
         row = min(unit * .86, (space - unit * .58) / 12)
         center_y = 6 + space / 2 + unit * (.43 - .15) / 2
-        x = box["width"] / 2 + (ord(square[0]) - ord("A") - 3.5) * unit
+        x = box["width"] / 2 + (ord(square[0]) - ord("A") - 3.5 + offset) * unit
         y = center_y + (int(square[1:]) - 6.5) * row
         (board.tap if touch else board.click)(position={"x": x, "y": y})
 
@@ -294,7 +294,7 @@ def check(browser, url, width, height, touch):
         board.press("Enter")
 
     def play_cell(square, start="D6"):
-        expect(find("#controls .action, #controls .split-pair")).to_have_count(0)
+        expect(find("#controls .action")).to_have_count(0)
         if start == "D6":
             click_square(square)
             return
@@ -312,6 +312,7 @@ def check(browser, url, width, height, touch):
     for key in ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp", "Enter"]:
         board.press(key)
     play_cell("D2", "B4")
+    expect(find(".split-pair")).to_have_count(2)
     play_cell("D1", "B4")
     expect(find("#active-side")).to_have_text("Ещё раз")
     press("#undo")
@@ -369,7 +370,7 @@ def check(browser, url, width, height, touch):
     expect(find(".instruction")).to_contain_text("Ничья")
     press("#undo")
     play_cell("B3")
-    play_cell("C3")
+    click_square("C3", -.25)
     play_cell("B2")
     expect(find("#active-side")).to_have_text("Решено")
     press("#puzzles")
@@ -407,15 +408,13 @@ def check(browser, url, width, height, touch):
     page.goto(url + "?puzzle=split")
     play_cell("C9")
     expect(find(".split-pair")).to_have_count(0)
-    play_cell("C10")
-    press('.choice:has-text("Изменить первую клетку")')
-    play_cell("C10")
-    play_cell("B9")
-    expect(find("#active-side")).to_have_text("Ещё раз")
-    press("#undo")
-    play_cell("C9")
-    play_cell("C10")
-    play_cell("C8")
+    # Each cell holds two numbered miniatures. Both halves select a complete pair.
+    for square, offset in [("C10", -.25), ("B9", -.25), ("B9", .25)]:
+        click_square(square, offset)
+        expect(find("#active-side")).to_have_text("Ещё раз")
+        press("#undo")
+        play_cell("C9")
+    click_square("C10", .25)
     play_cell("C5")
     play_cell("F9")
     expect(find("#active-side")).to_have_text("Решено")
@@ -439,8 +438,7 @@ def check(browser, url, width, height, touch):
         play_cell("C5")
         play_cell("F9")
         play_cell("C9")
-        play_cell("C10")
-        play_cell("C8")
+        click_square("C8", .25)
         expect(find("#active-side")).to_have_text("Решено")
     page.goto(url + "?puzzle=double-bottom")
     expect(find("#goal")).to_have_text("Двойное дно")

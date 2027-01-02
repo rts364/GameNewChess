@@ -74,5 +74,7 @@ test("Вопросы · передаются только разрешённые
   const text = questions.prompt("Куда можно?", topics, s);
   assert.match(text, /ладья H7, пешка H5/);
   assert.match(text, /ладья H5, пешка H7/);
-  assert.match(text, /ладья H5, пешка G6/);
+  assert.match(text, /ладья G6, пешка за край/);
+  assert.match(text, /ладья за край, пешка G6/);
+  assert.doesNotMatch(text, /ладья H5, пешка G6/);
 });

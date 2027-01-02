@@ -286,14 +286,9 @@ const ChessRules = (() => {
     if (!clash || clash.type !== "split" || !clashAvailable(s, "split")) return [];
     if (s.splitRequiresFigure && !hasFigureOnTile(s, clash)) return []; // Партии до версии 0.25
     const { x, y, group } = clash;
-    // Codes 0–3 retain the original opposite exits for saved moves.
-    const options = [];
-    for (const offset of s.freeClashes ? [2, 1, 3] : [2]) {
-      for (let dir = 0; dir < 4; dir++) {
-        const option = { dir: options.length, a: step(x, y, dir), b: step(x, y, (dir + offset) % 4) };
-        options.push(option);
-      }
-    }
+    const options = directions.map((_, dir) => ({
+      dir, a: step(x, y, dir), b: step(x, y, (dir + 2) % 4)
+    }));
     return s.freeClashes ? options : options.filter(option => !splitConflict(s, group, option));
   }
 

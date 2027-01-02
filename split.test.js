@@ -159,9 +159,9 @@ test("Другие объекты, пропасть и вылет за край 
   s.pieces[1].dir = 0;
   s.board[7][3] = ".";
   s.pieces.push({ id: 6, owner: 0, kind: "rook", x: 3, y: 6 });
-  assert.equal(options().length, 12);
+  assert.equal(options().length, 4);
   for (const p of s.pieces.slice(0, 2)) Object.assign(p, { x: 1, y: 0 });
-  assert.equal(options().length, 12);
+  assert.equal(options().length, 4);
   assert.ok(R.resolve(s, 1, 0, 0));
   assert.equal(s.winner, 1);
 });
@@ -173,10 +173,11 @@ test("Варианты Разлёта двух пешек совпадают д�
   for (a.dir = 0; a.dir < 4; a.dir++) for (b.dir = 0; b.dir < 4; b.dir++) {
     const clash = R.clashes(s)[0];
     const options = R.splitOptions(s, clash);
-    assert.equal(options.length, 12);
-    assert.equal(new Set(options.map(o => [o.a, o.b].join())).size, 12);
+    assert.deepEqual(options.map(o => o.dir), [0, 1, 2, 3]);
+    assert.deepEqual(options.map(o => o.a), [[3, 7], [4, 8], [3, 9], [2, 8]]);
+    assert.equal(R.resolve(s, 3, 8, 4), false);
     for (const option of options) {
-      assert.notDeepEqual(option.a, option.b);
+      assert.deepEqual(option.b, options[(option.dir + 2) % 4].a);
       const next = structuredClone(s);
       assert.ok(R.resolve(next, 3, 8, option.dir));
       for (const [p, cell] of [[a, option.a], [b, option.b]]) {

@@ -104,7 +104,7 @@ test("chess_preview · три хода, запрет встречного зап
       const trial=await preview(3,line[3],[allowed]);
       assert.equal(trial.structuredContent.rejected,null);
       const pending=await preview(3,line[3],[allowed.slice(0,-1)]);
-      assert.deepEqual(pending.structuredContent.steps[1].info.clashes,[["H6","split",[2,9],Array.from({length:12},(_,i)=>i)]]);
+      assert.deepEqual(pending.structuredContent.steps[1].info.clashes,[["H6","split",[2,9],[0,1,2,3]]]);
       assert.ok(!(await preview(3,line[3],[line[4]])).structuredContent.rejected);
     }
     const result=await call(revision%2?"chess_black":"chess_white",
@@ -153,7 +153,7 @@ test("Туннель · отличает предыдущий запуск и с
   assert.match(tunnelError("ERR_NGROK_108",1),/лимит/);
 });
 
-test("Память · вариант партии 23 для 0.30, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
+test("Память · вариант партии 23 для 0.31, повтор дебюта после рестарта и защита повреждённого файла",async t=>{
   const fs=await import("node:fs");
   const {tmpdir}=await import("node:os");
   const {join}=await import("node:path");
