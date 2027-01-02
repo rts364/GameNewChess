@@ -19,8 +19,8 @@ test("Победа через разлёт и взрыв, размен прои�
 
 const lessons = {
   "standard-turn": [["startAt", 0, 5], ["moveTo", 2, 7, 9], ["launch", 1, 0], ["launch", 2, 0]],
-  "head-on": [["launch", 1, 1]],
   "block-line": [["launch", 1, 0]],
+  "head-on": [["launch", 1, 1]],
   march: [["startAt", 0, 4], ["launch", 1, 0], ["resolve", 2, 3]],
   turn: [["maneuver", [3], -1], ["endPawns"], ["startAt", 6, 4], ["launch", 1, 2], ["endPawns"], ["resolve", 1, 1]],
   split: [["resolve", 2, 8, 2], ["resolve", 2, 4], ["resolve", 5, 8]],
@@ -179,7 +179,7 @@ test("Подкрепление засчитывается на любой сос
   }
 });
 
-test("Урок 2 засчитывает любой разрешённый запуск", () => {
+test("Урок 3 засчитывает любой разрешённый запуск", () => {
   const index = lessonIndex("head-on");
   for (const dir of [0, 1, 2, 3]) {
     const s = P.start(index);
