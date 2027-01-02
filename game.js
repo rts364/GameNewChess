@@ -96,7 +96,15 @@
           <span class="puzzle-number">${i + 1}</span>
           <span><b>${item.title}${complete(item) ? " ✓" : ""}</b><small>${item.goal}</small></span>
         </button>`).join("");
-      const current = rows.querySelector("[aria-current]");
+      if (group === sections[0]) {
+        rows.insertAdjacentHTML("afterbegin", `
+          <button class="choice" id="open-intro">
+            <span class="puzzle-number" aria-hidden="true">i</span>
+            <span><b>Интро</b><small>Карты действий и основа хода</small></span>
+          </button>`);
+        $("open-intro").onclick = showTurnIntro;
+      }
+      const current = next === group.items[0] ? null : rows.querySelector("[aria-current]");
       rows.scrollTop = current ? current.offsetTop : 0;
     }
     tabs.forEach((tab, i) => tab.onclick = () => show(sections[i]));
@@ -126,7 +134,6 @@
   function showTurnIntro() {
     const intro = $("turn-intro");
     const deck = $("intro-cards");
-    // The lesson itself enables fewer actions than the demo deck.
     ChessCards.mount(deck, R.create(R.demo), "intro-detail");
     ["move", "march", "launch"].forEach((id, i) => {
       const button = deck.querySelector(`[data-id="${id}"]`);
@@ -141,17 +148,21 @@
       $("intro-title").textContent = active ? "Основа хода" : "Карты действий";
       $("intro-overview").hidden = $("intro-colors").hidden = active;
       $("intro-basics").hidden = $("intro-steps").hidden = $("intro-back").hidden = !active;
-      $("intro-next").textContent = active ? "Начать урок" : "Основа хода →";
+      $("intro-next").textContent = active ? "К уроку 1 →" : "Основа хода →";
       intro.scrollTop = 0;
       if (intro.open) $("intro-title").focus({ preventScroll: true });
     }
-    $("intro-next").onclick = () => intro.classList.contains("basics") ? intro.close() : showBasics(true);
+    $("intro-next").onclick = () => {
+      if (!intro.classList.contains("basics")) return showBasics(true);
+      intro.close();
+      startPuzzle(ChessPuzzles.list.indexOf(ChessPuzzles.sections[0].items[0]));
+    };
     $("intro-back").onclick = () => showBasics(false);
     showBasics(false);
     intro.showModal();
   }
 
-  function startPuzzle(index, introduce = true) {
+  function startPuzzle(index) {
     if (dialog.open) dialog.close();
     savedGame ??= { state, undo };
     puzzle = index;
@@ -160,7 +171,6 @@
     undo = [];
     refreshMode();
     window.scrollTo(0, 0);
-    if (introduce && ChessPuzzles.list[index].key === "standard-turn") showTurnIntro();
   }
 
   // Static game copy only. Keep puzzle data and accessible text free of markup.
@@ -178,13 +188,13 @@
       const goal = second || item.goal;
       current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${item.classic ? "Правила 0.29 · Разлёт только в противоположные стороны. " : ""}${emphasize(goal)}</p>
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${emphasize(second ? item.secondHint : item.hint)}</details>
-        ${choice("Начать заново", () => startPuzzle(puzzle, false))}</div><span class="puzzle-label current-action">Сейчас</span>`;
+        ${choice("Начать заново", () => startPuzzle(puzzle))}</div><span class="puzzle-label current-action">Сейчас</span>`;
       return current;
     }
     const group = section(puzzle);
     const following = group.items[group.items.indexOf(item) + 1];
     let next;
-    if (!outcome) next = primary("Повторить", () => startPuzzle(puzzle, false));
+    if (!outcome) next = primary("Повторить", () => startPuzzle(puzzle));
     else if (following) next = primary("Следующая задача", () => startPuzzle(list.indexOf(following)));
     else if (group === sections[0]) next = primary("Перейти к тактике", () => startPuzzle(0));
     else next = primary("Вернуться к партии", resumeGame);
@@ -803,6 +813,7 @@
     const key = new URLSearchParams(window.location.search).get("puzzle");
     const index = ChessPuzzles.list.findIndex(item => item.key === (key === "blast" ? "split" : key));
     if (index >= 0) return startPuzzle(index);
+    if (key === "intro") showTurnIntro();
   }
   clearSelection();
   render();
