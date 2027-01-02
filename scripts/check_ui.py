@@ -238,6 +238,7 @@ def check(browser, url, width, height, touch):
     press("#open-intro")
     expect(intro).to_be_visible()
     expect(find("#intro-colors")).to_be_visible()
+    expect(find("#intro-overview")).to_have_text("Некоторые карты играют раз за партию.")
     deck = find("#intro-cards")
     expect(deck.locator(".rule-card")).to_have_count(9)
     expect(deck.locator('[data-id="bridge"]')).to_have_count(0)
