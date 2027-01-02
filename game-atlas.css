@@ -277,7 +277,7 @@ dialog button:focus-visible {outline-color:#ffcf80}
 #controls .cue, .current-card b {color:var(--accent)}
 
 /* First lesson */
-#turn-intro {
+:is(#turn-intro,#recap) {
   width:870px;max-width:96vw;max-height:96dvh;padding:24px;
   background:var(--sheet);color:var(--ink);border-color:var(--stroke)
 }
@@ -285,10 +285,10 @@ dialog button:focus-visible {outline-color:#ffcf80}
   display:grid;grid-template-columns: minmax(0, 1fr) 55%;
   grid-template-rows:1fr auto;gap:20px 28px
 }
-#turn-intro form {position:absolute;top:6px;right:6px;z-index:1}
-#turn-intro .quiet {font-size:26px;line-height:1;color:var(--sub);padding:4px 9px}
+:is(#turn-intro,#recap) form {position:absolute;top:6px;right:6px;z-index:1}
+:is(#turn-intro,#recap) .quiet {font-size:26px;line-height:1;color:var(--sub);padding:4px 9px}
 .intro-copy {align-self:center}
-#turn-intro .eyebrow {color:var(--accent);letter-spacing:.07em}
+:is(#turn-intro,#recap) .eyebrow {color:var(--accent);letter-spacing:.07em}
 #intro-title {outline:none;font-size:32px}
 #turn-intro p,#intro-steps {color:var(--ink);line-height:1.4;font-size:16px}
 #intro-colors,#intro-steps {margin:20px 0 0}
@@ -315,9 +315,9 @@ dialog button:focus-visible {outline-color:#ffcf80}
 }
 .intro-actions {display:flex;gap:10px}
 .intro-actions button {min-height:44px;margin:0}
-#turn-intro .primary {background:var(--accent);color:white;border:none}
-#turn-intro :is(.quiet,.primary,.outline):hover {background:var(--ink);color:white}
-#turn-intro button:focus-visible {outline-color:var(--accent)}
+:is(#turn-intro,#recap) .primary {background:var(--accent);color:white;border:none}
+:is(#turn-intro,#recap) :is(.quiet,.primary,.outline):hover {background:var(--ink);color:white}
+:is(#turn-intro,#recap) button:focus-visible {outline-color:var(--accent)}
 @media(max-height:600px) and (min-width:740px) {
   #turn-intro {padding:14px 22px}
   #turn-intro p,#intro-steps {font-size:14px}
@@ -363,4 +363,22 @@ dialog button:focus-visible {outline-color:#ffcf80}
 }
 @media(min-width:1050px) and (max-width:1180px) {
   .forecast span {display:none}
+}
+
+/* Итоги обучения */
+#recap {width:700px;padding:clamp(12px,3vw,26px);color-scheme:light}
+#recap-title {margin:4px 0;outline:none;font-size:clamp(22px,4vw,32px)}
+#recap p {color:var(--sub);margin:6px 0 16px}
+#recap table {width:100%;border-spacing:0;table-layout:fixed;text-align:left;line-height:1.35;font-size:15px}
+#recap th,#recap td {padding:9px 13px;vertical-align:top}
+#recap th {background:var(--ink);color:white;border-radius:6px 0 0 0}
+#recap th:first-child {width:40%}
+#recap th:last-child {background:var(--accent);border-radius:0 6px 0 0}
+#recap td {background:#e8ede3;border-bottom:1px solid var(--stroke)}
+#recap td:last-child {background:#f7eadd}
+#recap .intro-actions {margin-top:16px}
+#recap .outline {border-color:var(--stroke);padding-inline:20px}
+@media (max-width:520px) {
+  #recap table,#recap p {font-size:14px;line-height:1.3}
+  #recap th,#recap td {padding:7px}
 }
