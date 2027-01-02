@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ece7da">
   <title>Royal Salvo · Атлас</title>
-  <link rel="stylesheet" href="game.css?v=ux11">
-  <link rel="stylesheet" href="game-cards.css?v=ux21">
-  <link rel="stylesheet" href="game-atlas.css?v=ux23">
-  <script src="game-atlas.js?v=ux21" defer></script>
-  <script src="game-rules.js?v=clashes30" defer></script>
-  <script src="game-board.js?v=ux11" defer></script>
-  <script src="game-cards.js?v=ux21" defer></script>
-  <script src="game-puzzles.js?v=ux19" defer></script>
-  <script src="game-questions.js?v=copy1" defer></script>
-  <script src="game.js?v=ux23" defer></script>
+  <link rel="stylesheet" href="game.css?v=compact31">
+  <link rel="stylesheet" href="game-cards.css?v=compact31">
+  <link rel="stylesheet" href="game-atlas.css?v=compact31">
+  <script src="game-atlas.js?v=compact31" defer></script>
+  <script src="game-rules.js?v=compact31" defer></script>
+  <script src="game-board.js?v=compact31" defer></script>
+  <script src="game-cards.js?v=compact31" defer></script>
+  <script src="game-puzzles.js?v=compact31" defer></script>
+  <script src="game-questions.js?v=compact31" defer></script>
+  <script src="game.js?v=compact31" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -72,7 +72,7 @@
       <form method="dialog"><button class="quiet" aria-label="Закрыть правила">×</button></form>
     </header>
     <section id="quick" aria-label="Для старта">
-      <h2>Уничтожьте последнего короля соперника</h2>
+      <h2>Уничтожьте вражеского короля</h2>
       <ol>
         <li><strong>Двигайте фигуры.</strong> Выберите общую дистанцию — 2 или 3 шага. Все свободные фигуры ходят обязательно. Можно поворачивать, но не идти по диагонали. В пропасти фигура погибает.</li>
         <li data-card="launch"><strong>Стреляйте.</strong> Выберите полупрозрачную пешку сначала для короля, затем для ладьи. В первый ход у белых один выстрел. Пешка летит до 2 клеток даже над пропастью и продолжает полёт каждый ваш ход.</li>
@@ -86,7 +86,7 @@
       <div id="topics">
         <details>
           <summary>Победа и ничья</summary>
-          <p>Вы <strong>побеждаете сразу</strong>, если у соперника не осталось королей, а у вас есть хотя бы один, включая клона. Если последние короли погибли одновременно, это ничья.</p>
+          <p>Вы <strong>побеждаете сразу</strong>, когда погибает любой вражеский король, даже клон. Второй король не спасает. Если обе стороны теряют короля за одно действие, это ничья.</p>
         </details>
         <details>
           <summary>Поле и расстановка</summary>
@@ -159,11 +159,11 @@
         </details>
         <details data-card="resonance">
           <summary>Размен · двое разных цветов<small></small></summary>
-          <p><strong>Уберите обоих участников.</strong> Размен своей пешки на последнего короля соперника приносит победу. Размен последних королей даёт ничью.</p>
+          <p><strong>Уберите обоих участников.</strong> Размен своей пешки на вражеского короля приносит победу. Размен двух королей даёт ничью.</p>
         </details>
         <details data-card="split">
           <summary>Разлёт · двое одного цвета<small></small></summary>
-          <p>Разведите свою или чужую пару на <strong>противоположные соседние клетки</strong>. Всегда есть четыре варианта. Выберите, кто пойдёт вверх, вниз, влево или вправо. Второй участник пойдёт в обратную сторону. На занятой клетке возникнет новое столкновение.</p>
+          <p>Разведите свою или чужую пару на <strong>противоположные соседние клетки</strong>. Всегда есть четыре варианта. Нажмите клетку для указанного участника. Для выхода за край используйте кнопку. Второй участник пойдёт в обратную сторону. На занятой клетке возникнет новое столкновение.</p>
           <p><strong>За край</strong> можно вытолкнуть любого. Пешка покинет поле, фигура погибнет. В пропасти фигура тоже погибнет, а пешка останется.</p>
           <p>Пешки <strong>сохраняют направление</strong>. После Разлёта пешка может смотреть на ладью или короля из своей пары. Пути пешек могут пересекаться.</p>
         </details>
@@ -183,10 +183,10 @@
     <table aria-labelledby="recap-title">
       <thead><tr><th scope="col">Шахматы</th><th scope="col">Royal Salvo</th></tr></thead>
       <tbody>
-        <tr><td>Поставьте мат королю.</td><td>Уничтожьте последнего короля соперника.</td></tr>
+        <tr><td>Поставьте мат королю.</td><td>Уничтожьте вражеского короля.</td></tr>
         <tr><td>Обычно ходит одна фигура.</td><td>Ходят все доступные фигуры, затем пешки.</td></tr>
         <tr><td>Пешки идут вперёд и бьют по диагонали.</td><td>Короли и ладьи стреляют пешками. Те летят и в следующие ходы.</td></tr>
-        <tr><td>На дальнем краю пешка может стать ферзём.</td><td>На старте соперника можно клонировать короля или ладью. Запас общий.</td></tr>
+        <tr><td>На дальнем краю пешка может стать ферзём.</td><td>На старте соперника можно клонировать короля или ладью. Берегите обоих королей.</td></tr>
         <tr><td>Взятую фигуру сразу снимают с доски.</td><td>При столкновении все замирают. Вы решаете, когда сыграть размен, разлёт или взрыв.</td></tr>
         <tr><td>Доска всегда одна и та же.</td><td>Пешки летят над пропастями. «Катаклизм» обрушает край поля.</td></tr>
       </tbody>
@@ -202,7 +202,7 @@
       <div class="eyebrow">Интро</div>
       <h2 id="intro-title" tabindex="-1" autofocus>Карты действий</h2>
       <p id="intro-overview">Некоторые карты могут ни разу не пригодиться. Изучайте их по ходу игры.</p>
-      <p id="intro-basics" hidden>Эти три действия — примерно <b>80% игры</b>. С них и начнём.</p>
+      <p id="intro-basics" hidden>Начните с трёх основных действий.</p>
       <div id="intro-colors">
         <p><b>Красные</b> обязательны, если доступны.</p>
         <p><b>Синие</b> играйте по желанию.</p>

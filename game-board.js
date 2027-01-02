@@ -127,7 +127,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (type === "A" || type === "B") {
       const row = type === "A" ? y + .14 : y + .86;
       const start = project(x + .13, row), end = project(x + .87, row);
-      const thickness = Math.max(3, layout.rowHeight * .11);
+      const thickness = atlas && state.phase !== "draft" ? 2 : Math.max(3, layout.rowHeight * .11);
       line(start, end, type === "A" ? "#b4d2cb" : "#345450", thickness + 2);
       line(start, end, type === "A" ? "#10151e" : "#fffef3", thickness);
     }
@@ -284,21 +284,10 @@ function createChessBoard(canvas, onCell, onLaunch) {
   // Each destination can belong to two opposite assignments. Use the same
   // screen-space slots for drawing and clicks.
   function splitSlots({ item, options }) {
-    const cells = new Map();
-    for (const option of options) {
-      [option.a, option.b].forEach((cell, i) => {
-        if (!R.inside(state, ...cell)) return;
-        const key = R.key(...cell);
-        if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push({ cell, piece: item.group[i], option });
-      });
-    }
-    return [...cells.values()].flatMap(entries => entries.map((entry, i) => {
-      const [x, y] = entry.cell;
-      const [cx, cy] = project(x + .5, y + .5);
-      const width = layout.unit / entries.length;
-      return { ...entry, x: cx + (i - (entries.length - 1) / 2) * width, y: cy, width };
-    }));
+    return options.filter(o => R.inside(state, ...o.a)).map(option => {
+      const [x, y] = project(option.a[0] + .5, option.a[1] + .5);
+      return { cell: option.a, piece: item.group[0], option, x, y, width: layout.unit };
+    });
   }
 
   let hoveredPair = null;
@@ -318,7 +307,8 @@ function createChessBoard(canvas, onCell, onLaunch) {
     for (const { piece, option, cell, x, y, width } of splitSlots(split)) {
       const size = Math.min(width, layout.rowHeight) * .9;
       const active = option === hoveredPair;
-      const falls = piece.kind !== "pawn" && !R.land(state, ...cell);
+      const falls = split.item.group.some((p,i) =>
+        p.kind !== "pawn" && !R.land(state, ...(i ? option.b : option.a)));
       const color = option.color;
       ctx.beginPath();
       ctx.roundRect(x - size / 2, y - size / 2, size, size, size * .2);
@@ -330,7 +320,12 @@ function createChessBoard(canvas, onCell, onLaunch) {
       const scale = size / layout.unit;
       if (piece.kind === "pawn") flyingPawn(piece, x, y, scale * 1.42);
       else body(piece, x, y + size * .31, scale);
-      const r = size * .21;
+      if (falls) {
+        const d = size * .34, r = Math.max(5, size * .2);
+        circle(x+d, y-d, r, r, "#9d321a", "#ffe4c9");
+        for (const sign of [-1,1]) line([x+d-r*.42,y-d+sign*r*.42],[x+d+r*.42,y-d-sign*r*.42],"white",1.5);
+      }
+      const r = Math.max(5,size * .21);
       const nx = x - size * .34, ny = y - size * .34;
       circle(nx, ny, r, r, color, "#102336");
       ctx.fillStyle = "#102336";
@@ -357,12 +352,14 @@ function createChessBoard(canvas, onCell, onLaunch) {
     }
 
     const drawBoundary = (a, b) => {
+      if (atlas && state.phase !== "draft") return line(a,b,"#18363e55",1.3);
       line(a, b, "#182f3bd9", 3.2);
       line(a, b, "#c2d5e0bb", 1.2, true);
     };
     for (let x = 0; x <= boardWidth; x += 4) drawBoundary(project(x, 0), project(x, boardHeight));
     for (let y = 0; y <= boardHeight; y += 4) drawBoundary(project(0, y), project(boardWidth, y));
     for (const [x, y] of view.targets || []) {
+      if (atlas && (view.opening || view.split)) continue;
       if (!view.routes || R.land(state, x, y)) {
         tint(x, y, "#ffd16640", "#392b18", 3.6);
         tint(x, y, null, "#ffd166", 2);
@@ -377,7 +374,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
         if (p.kind === "pawn" && !p.frozen) tint(p.x, p.y, "#ffd16640", "#ffd166", 2);
       }
     }
-    const collisions = state.phase === "clashes" && !view.forecast ? R.playableClashes(state) : [];
+    const collisions = !view.split && state.phase === "clashes" && !view.forecast ? R.playableClashes(state) : [];
     for (const item of collisions) tint(item.x, item.y, "#ff795f85", "#ff957d", 2.5);
     const cursor = hover || keyboard;
     if (!view.split && collisions.length && view.targets?.length) {
@@ -470,7 +467,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
     if (view.routes) drawMarkers();
     const danger = [...collisions.map(p => [p.x, p.y]), ...(view.danger || [])];
     for (const [x, y] of danger) {
-      if (!R.land(state, x, y)) continue;
+      if (view.split) continue;
       const [cx, cy] = toCameraCell(x, y);
       const [px, py] = projectView(cx + .82, cy + .25);
       const r = Math.max(3, layout.rowHeight * .14);

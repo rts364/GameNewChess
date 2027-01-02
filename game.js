@@ -37,7 +37,10 @@
   const cards = $("action-cards");
   const toggleCards = $("toggle-cards");
   if (opponent?.compactCards) cards.hidden = true;
-  else try { cards.hidden = localStorage.getItem("chess.cardsHidden") === "true"; } catch {}
+  else if (!opponent) {
+    cards.hidden = true;
+    try { cards.hidden = localStorage.getItem("chess.cardsHidden") !== "false"; } catch {}
+  }
 
   let opening = null;
   let forecastTurns = 0;
@@ -129,6 +132,8 @@
     ({ state, undo } = savedGame);
     savedGame = puzzle = null;
     refreshMode();
+    $("board").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
   function refreshMode() {
@@ -207,7 +212,17 @@
       const current = panel();
       const second = state.turn === 7 && item.secondGoal;
       const goal = second || item.goal;
-      current.note = `<div class="puzzle-note"><p><strong class="puzzle-label">Условие задачи</strong>${item.classic ? "Правила 0.29 · Разлёт только в противоположные стороны. " : ""}${emphasize(goal)}</p>
+      if (item.key === "head-on") current.hint = "Выстрелите с C5 по одной из трёх целей. Пешка A5 летит навстречу, влево стрелять нельзя.";
+      if (item.key === "standard-turn" && state.phase === "choose")
+        current.hint = "Учебный ход 5. Выберите клетку с цифрой для короля. Ладья пройдёт столько же шагов.";
+      if (item.key === "split" && state.phase === "clashes" && !activeClash()) {
+        const remaining = [["split","Разлёт на C9"],["blast","Взрыв на C5"],["resonance","Размен на F9"]]
+          .filter(([id]) => !state.usedClashes.includes(id));
+        current.hint = "Сыграно " + (3 - remaining.length) + " из 3. " + remaining.map(([,text]) => text).join(", ") + ". " + (state.usedClashes.includes("split") ? "" : "Ладью на C10, пешку на C8.");
+      }
+      if (item.key === "split" && activeClash())
+        current.hint = "Нажмите C10 для ладьи. Пешка одновременно уйдёт на C8.";
+      current.note = `<div class="puzzle-note"><p class="${["head-on","split"].includes(item.key) ? "short-goal" : ""}"><strong class="puzzle-label">Условие задачи</strong>${emphasize(goal)}</p>
         <details ${hintOpen ? "open" : ""}><summary>Подсказка</summary>${emphasize(second ? item.secondHint : item.hint)}</details>
         ${choice("Начать заново", () => startPuzzle(puzzle))}</div><span class="puzzle-label current-action">Сейчас</span>`;
       return current;
@@ -221,16 +236,14 @@
     else next = primary("Вернуться к партии", resumeGame);
     return {
       title: outcome ? "Задача решена" : "Попробуйте ещё раз",
-      hint: outcome ? item.lesson : state.refutation || item.miss ||
-        (state.winner === "draw" ? "Ничья. Оба короля погибли. Сохраните своего."
-        : state.winner === 1 ? "Ваш король погиб при столкновении."
-        : "Цель не достигнута. Отмените последнее действие."),
+      hint: outcome ? item.lesson : ChessPuzzles.failure(puzzle, state),
       actions: choice("К списку задач", puzzleMenu),
       next
     };
   }
 
   function commit(action, ...args) {
+    if (forecastTurns) return closeForecast();
     if (opponent && (state.active || opponent.locked)) return;
     const snapshot = structuredClone(state);
     if (!action(state, ...args)) return fail("Действие недоступно.");
@@ -264,8 +277,10 @@
   }
 
   function stepBack() {
+    if (forecastTurns) return closeForecast();
     if (!undo.length) return;
     state = undo.pop();
+    cards.replaceChildren();
     clearSelection();
     $("announce").textContent = "Предыдущее действие отменено.";
     render();
@@ -357,6 +372,7 @@
         return render();
       }
       case "clashes": {
+        if (activeClash()) return fail("Нажмите на один из выходов или выберите «Другие клетки».");
         const item = R.playableClashes(s).find(c => c.x === x && c.y === y);
         if (!item) return fail("Выберите подсвеченное столкновение.");
         if (item.type !== "split") return commit(R.resolve, x, y);
@@ -419,7 +435,11 @@
     const hints = [];
     if (maneuver.length) hints.push("Нажмите стрелку, чтобы повернуть пешку на 90°.");
     if (build.length) hints.push("Для моста нажмите пешку над пропастью.");
-    const label = maneuver.length && build.length ? "Без манёвра и моста"
+    const next = structuredClone(state);
+    R.endPawns(next);
+    const label = !opponent && puzzle === null
+      ? next.phase === "clashes" ? "К столкновениям" : next.active ? "Передать ход чёрным" : "Передать ход белым"
+      : maneuver.length && build.length ? "Без манёвра и моста"
       : build.length ? "Пропустить мост" : "Пропустить манёвр";
     const options = !opponent || maneuverId == null ? "" : R.maneuverDirections(state).map(dir =>
       choice(dir < 0 ? "Влево" : "Вправо", () => commit(R.maneuver, [maneuverId], dir))).join("");
@@ -443,7 +463,7 @@
           return action(`${cardNames[c.type]} · ${R.coordinate(c.x, c.y)}`, detail, "✦", () => onCell(c.x, c.y),
             { blast: c.type === "blast" ? R.coordinate(c.x, c.y) : null });
         }).join(""),
-        next: primary("Оставить столкновения", () => commit(R.endClashes))
+        next: primary(puzzle === null ? "Оставить столкновения" : "Завершить без решения", () => commit(R.endClashes))
       };
     }
     const { item, options, play } = split;
@@ -456,8 +476,8 @@
     };
     return {
       title: "Разлёт",
-      hint: "Выберите миниатюру на поле. Один номер — одна пара.",
-      actions: options.filter(o => opponent || !R.inside(state, ...o.a) || !R.inside(state, ...o.b)).map(o => choice(
+      hint: `Выберите клетку для ${a.kind === "rook" ? "ладьи" : a.kind === "king" ? "короля" : "пешки " + ["↑","→","↓","←"][a.dir]}. ${b.kind === "pawn" ? "Пешка" : b.kind === "king" ? "Король" : "Ладья"} уйдёт в противоположную сторону. Одно нажатие перемещает обоих.`,
+      actions: options.filter(o => opponent || !R.inside(state, ...o.a)).map(o => choice(
         `<span class="split-pair" style="--pair:${o.color}"><b>${o.number}</b>${label(a, o.a)}${label(b, o.b)}</span>`,
         () => play(o.dir))).join("") + choice("Другие клетки", () => { clash = null; message = ""; render(); })
     };
@@ -471,7 +491,7 @@
         next: primary("Продолжить", () => commit(R.startsMove, R.distances[0])) };
       const fall = [...opening.values()].some(options => !R.land(state, ...options.values().next().value.at(-1)));
       return { title,
-        hint: `От ${R.coordinate(p.x, p.y)} — 2 или 3 шага. Выберите клетку. ${[...opening.values()].some(o => o.size > 1) ? "При «2/3» дистанцию задаст следующая фигура." : "Дистанция общая для ваших фигур."}`
+        hint: `От ${R.coordinate(p.x, p.y)} — 2 или 3 шага. Нажмите клетку с цифрой. ${[...opening.values()].some(o => o.size > 1) ? "При «2/3» дистанцию задаст следующая фигура." : R.figures(state, state.active).filter(q => !q.frozen).length > 1 ? "Все свободные фигуры идут на одну дистанцию." : ""}`
           + (fall ? " В пропасти фигура погибнет." : ""),
         actions: ""
       };
@@ -483,7 +503,7 @@
       return {
         title: p.kind === "rook" ? "Ход ладьи" : "Ход короля",
         hint: `От ${R.coordinate(p.x, p.y)} · ${left} ${left === 1 ? "шаг" : "шага"}. `
-          + (forced ? "Нет хода по земле. Выберите пропасть — фигура погибнет." : "Выберите конечную клетку. Ромб — столкновение."),
+          + (forced ? "Нет хода по земле. Выберите пропасть — фигура погибнет." : "Выберите подсвеченную клетку."),
         actions: ""
       };
     }
@@ -495,7 +515,7 @@
         title: "Подкрепление",
         hint: `Поставьте клона на подсвеченную клетку у ${R.coordinate(p.x, p.y)}.`
           + (sources.length > 1 ? " Для смены фигуры нажмите на неё." : ""),
-        actions: "", next: primary("Без подкрепления", () => commit(R.endTurn))
+        actions: "", next: primary(puzzle === null ? "Без подкрепления" : "Завершить без решения", () => commit(R.endTurn))
       };
     }
   }
@@ -528,7 +548,7 @@
       case "launch": return launchControls();
       case "air": case "pawns": return pawnControls();
       case "clashes": return clashControls();
-      case "end": return { title: state.winner === "draw" ? "Ничья" : `${R.sides[state.winner]} победили`, hint: state.winner === "draw" ? "Последние короли обеих сторон погибли." : "Последний король соперника погиб.", actions: "", next: primary("Новая партия", setup) };
+      case "end": return { title: state.winner === "draw" ? "Ничья" : `${R.sides[state.winner]} победили`, hint: state.winner === "draw" ? "Обе стороны потеряли короля." : "Вражеский король погиб.", actions: "", next: primary("Новая партия", setup) };
       default: return figureControls();
     }
   }
@@ -553,7 +573,7 @@
       selected = R.figures(s, s.active).find(p => R.launchOptions(s, p.id).length)?.id ?? null;
     }
     $("goal").hidden = !opponent && puzzle === null;
-    if (opponent) $("goal").textContent = R.enabled(s, "clone") ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
+    if (opponent) $("goal").textContent = "Уничтожьте вражеского короля";
     const turn = s.phase === "draft" ? "Расстановка" : s.phase === "end" ? "Партия завершена" : `Ход ${s.turn}`;
     $("turn").textContent = R.fields[s.field].name + "  ·  " + turn;
     const badge = $("active-side");
@@ -579,6 +599,10 @@
       }
     }
     const current = puzzle === null ? panel() : puzzlePanel(outcome);
+    if (!opponent && puzzle === null && s.turn === 1 && s.phase === "pawns" && !R.buildTargets(s).length) {
+      const pawn = R.maneuverTargets(s)[0];
+      if (pawn) current.hint = `Пешка на ${R.coordinate(pawn.x, pawn.y)}. Поверните её стрелкой или передайте ход. Пешка продолжит полёт в следующий ход белых.`;
+    }
     controls.dataset.phase = s.phase;
     controls.innerHTML = `${current.note || ""}<h2>${current.title}</h2><p class="instruction">${emphasize(current.hint)}</p><div class="actions">${current.actions}</div>${current.next || ""}`;
     const hint = controls.querySelector("details");
@@ -640,6 +664,9 @@
     $("launch-explanation").hidden = true;
     const s = state;
     const outcome = puzzle === null ? null : ChessPuzzles.result(puzzle, s);
+    undoButton.disabled = !!forecastTurns || !undo.length;
+    const available = outcome === null && s.phase !== "end" && s.pieces.some(p => p.kind === "pawn");
+    if (!opponent) atlas.preview(forecastTurns, available);
     if ((opponent && s.active) || outcome !== null) {
       for (const button of forecastButtons) button.disabled = true;
       $("forecast-status").hidden = true;
@@ -648,7 +675,6 @@
       return;
     }
     const status = $("forecast-status");
-    const available = s.phase !== "end" && s.pieces.some(p => p.kind === "pawn");
     for (const button of forecastButtons) {
       button.disabled = !available;
       button.setAttribute("aria-pressed", Number(button.dataset.turns) === forecastTurns);
@@ -656,7 +682,7 @@
     status.hidden = !forecastTurns;
     if (forecastTurns) {
       const future = R.forecastPawns(s, forecastTurns);
-      status.textContent = `Ход ${future.turn} · ${R.sides[future.active]} · Без новых запусков и поворотов`;
+      status.textContent = `Прогноз +${forecastTurns} · Ход ${future.turn} · ${R.sides[future.active]} · Без новых запусков и поворотов`;
       drawBoard(future, { forecast: true });
       return;
     }
@@ -666,12 +692,10 @@
     const danger = (opening || s.phase === "move") && selected != null
       ? cells.filter(([x, y]) => !R.land(s, x, y) || R.at(s, x, y).length) : [];
     const launchOptions = R.launchOptions(s, selected);
-    const launchNote = ChessPuzzles.list[puzzle]?.launchNote;
-    if (launchOptions.length && launchNote) {
-      const note = $("launch-explanation");
-      note.textContent = launchNote;
-      note.hidden = false;
-    }
+
+    $("board").setAttribute("aria-label", launchOptions.length
+      ? "Поле. Стрелка сразу запускает пешку в выбранном направлении."
+      : "Поле. Стрелки выбирают клетку, Enter выполняет действие.");
     const currentPiece = R.piece(s, selected);
     const markedPawn = R.piece(s, maneuverId);
     const turns = R.maneuverTargets(s);
@@ -725,8 +749,7 @@
       const duel = box.querySelector("input[name=field]:checked").value === "duel";
       $("duel-note").hidden = !duel;
       byId.clone.disabled = duel;
-      $("setup-goal").textContent = !duel && byId.clone.checked
-        ? "Уничтожьте последнего короля соперника" : "Уничтожьте короля соперника";
+      $("setup-goal").textContent = "Уничтожьте вражеского короля";
       byId.clone.closest("label").hidden = duel;
       const pawns = byId.launch.checked;
       byId.turn.disabled = byId.bridge.disabled = !pawns;
