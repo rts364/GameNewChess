@@ -7,7 +7,6 @@ body {
     linear-gradient(#64644909 1px, transparent 1px) 0 0/24px 24px,var(--bg);
 }
 body dialog {color:#eef2f4}
-.board-tools,.forecast,#steps:not([hidden]) {display:flex;align-items:center}
 .topbar {height:64px;background:transparent;padding:0 3vw;border-color:var(--stroke)}
 .brand {font-size:21px;gap:9px}
 .brand-icon {color:var(--accent);border:0;background:none}
@@ -18,7 +17,7 @@ body dialog {color:#eef2f4}
 }
 #puzzles {color:var(--accent)}
 #restart,#backGame,#leavePreview {border-color:var(--stroke);color:var(--ink)}
-#backGame {width:calc(100% - 28px);margin:8px 14px 14px}
+#backGame {width:auto;margin:0}
 .toolbar button:enabled:hover,#backGame:hover,#leavePreview:hover {background:var(--wash);color:var(--accent)}
 .game-shell {
   display:grid;max-width:1460px;margin:auto;padding:20px 3vw 32px;
@@ -42,15 +41,10 @@ body dialog {color:#eef2f4}
 .board-tools button {border-color:var(--stroke);background:var(--sheet);color:var(--ink);width:44px;height:40px;font-size:14px;padding:0}
 .board-tools button[aria-pressed=true] {background:var(--accent);color:var(--accent-ink)}
 #leavePreview {display:none;width:auto;color:var(--accent)}
-.table:has(#forecast-status:not([hidden])) #leavePreview {display:block}
-.table:has(#forecast-status:not([hidden])) .forecast span {display:none}
+.previewing #leavePreview {display:block}
+.previewing .forecast span {display:none}
 #command,.sidebar {border:1px solid var(--stroke);background:var(--sheet);border-radius:var(--radius);min-width:0}
 #command {grid-area:act;overflow:hidden}
-#steps {gap:14px;padding:14px 18px;font-size:13px;font-weight:600;color:var(--sub)}
-#steps span {display:flex;align-items:center;gap:6px}
-#steps span::before {content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
-#steps [aria-current] {color:var(--accent)}
-#steps [aria-current]::before {background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)}
 #controls {padding:17px 20px 19px}
 #controls h2 {font:normal 29px/1.14 Georgia,serif;letter-spacing:-.02em}
 #controls .instruction {font-size:16px;line-height:1.45;margin:9px 0 13px;color:var(--sub)}
@@ -110,7 +104,6 @@ body dialog {color:#eef2f4}
 }
 .rule-card strong {font-size:clamp(11px,1vw,13px)}
 .rule-card.muted:not(:hover,:focus-visible) .card-art::before {filter:grayscale(.8) brightness(.7)}
-#steps {border-bottom:1px solid var(--stroke)}
 .card-art {aspect-ratio:2}
 .rule-card {border-radius:4px}
 .action-cards .rule-card strong {background:#335566;border:0}
@@ -127,7 +120,6 @@ body dialog {color:#eef2f4}
 .brand strong {font:700 24px Georgia,serif}
 @media(max-width:1020px) {
   .game-shell {padding-inline:14px;--gap:12px}
-  #steps {gap:10px;padding-inline:12px}
   .table-header .turn {font-size:13px;padding:7px 9px}
 }
 @media(max-width:820px) {
@@ -136,7 +128,7 @@ body dialog {color:#eef2f4}
     padding:10px;gap:10px
   }
   .table {display:contents}
-  .game-shell :is(.sidebar,#command,.table-header,.arena,.board-tools) {grid-area:auto;min-width:0}
+  .game-shell #command,.game-shell :is(.sidebar,.table-header,.arena,.board-tools) {grid-area:auto;min-width:0}
   .table-header {order:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
   #command {order:2}
   .arena {order:3}
@@ -148,7 +140,6 @@ body dialog {color:#eef2f4}
   .toolbar button {padding:0 4px;font-size:13px}
   .table-header #goal {font-size:16px;line-height:1.15}
   #turn {font-size:10px;margin-bottom:2px}
-  #steps:not([hidden]) {padding:7px 12px;gap:14px;font-size:12px;justify-content:flex-start}
   #controls {padding:4px 12px 10px}
   #controls h2 {font-size:19px}
   #controls .instruction {font-size:14px;line-height:1.35;margin:5px 0 8px}
@@ -165,7 +156,6 @@ body dialog {color:#eef2f4}
   .toolbar button {font-size:11px;padding:0 2px}
   .forecast span {font-size:12px}
   body .game-shell {padding:7px;gap:6px}
-  #steps:not([hidden]) {gap:10px;font-size:11px}
   #controls .instruction {font-size:13px}
   .table-header #goal {font-size:15px}
   .table-header .turn {font-size:11px;padding:6px}
@@ -207,8 +197,6 @@ body dialog {color:#eef2f4}
   #command:has(.puzzle-note,[data-phase="clashes"],[data-phase="pawns"]),
   #command #controls:is(:has(.puzzle-note),[data-phase="clashes"],[data-phase="pawns"]),
   #controls .puzzle-note {display:contents}
-  #command:has(.puzzle-note,[data-phase="clashes"],[data-phase="pawns"]) #steps {order:2;background:var(--wash);border-radius:8px}
-  #command:has(.puzzle-note) #steps {display:none}
   #controls .puzzle-note p {order:2;padding:6px 9px;margin:0;font-size:14px}
   #controls h2 {order:2}
   #controls .current-action {margin:3px 0 0}
@@ -255,7 +243,6 @@ body dialog {color:#eef2f4}
   .table-header {min-height:44px}
   #goal {font-size:20px}
   .arena {height:clamp(315px,calc(100dvh - 174px),510px);min-height:0}
-  #steps {padding-block:8px}
   #controls {padding:8px 14px 12px}
   #controls h2 {font-size:23px}
   #controls .instruction {font-size:15px;margin-top:4px}
@@ -268,7 +255,6 @@ body dialog {color:#eef2f4}
 #controls .actions:not(:empty) {margin-top:8px}
 #controls .message {color:var(--accent)}
 #controls > .primary {margin-top:8px}
-#steps span[aria-current]::before {border-radius:1px;transform:rotate(45deg)}
 #controls .choice:not(.chosen):hover {background:#dcdaca}
 #controls .action small {color:var(--sub)}
 button:focus-visible {outline-color:var(--accent)}
@@ -353,7 +339,7 @@ dialog button:focus-visible {outline-color:#ffcf80}
 .current-card .card-rule {margin:0;padding:12px;font-size:15px;line-height:1.45;color:var(--ink)}
 @media(max-width:820px) {
   .game-shell #command {display:contents}
-  #command #steps,#command #controls {order:2}
+  #command #controls {order:2}
   #current-cards:not([hidden]) {padding:0;width:min(100%,380px);justify-self:center}
 }
 
@@ -381,4 +367,69 @@ dialog button:focus-visible {outline-color:#ffcf80}
 @media (max-width:520px) {
   #recap table,#recap p {font-size:14px;line-height:1.3}
   #recap th,#recap td {padding:7px}
+}
+
+/* Compact board. The command stays next to the board even with both decks closed. */
+body {background:#f4f1e7}
+.board-tools:not([hidden]),.forecast,.card-options {display:flex;align-items:center}
+.board-tools[hidden],.sidebar details:has(.players:empty),.history h2,.card-options:empty {display:none}
+#command,.sidebar {border:0;background:transparent}
+#command {border-top:3px solid var(--accent)}
+#game-goal {order:2;font-weight:600;color:var(--accent);padding:14px 20px 0}
+#toggle-current,.sidebar summary,.card-options button {
+  background:none;color:var(--ink);border:0;padding:10px 16px;font-size:14px;
+  min-height:40px;cursor:pointer
+}
+#toggle-current {order:4;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.sidebar details {border-top:1px solid var(--stroke)}
+.card-options {flex-wrap:wrap}
+.card-options button {padding:8px}
+.card-options button[aria-pressed=true],#turn-actions #board-skip .primary,#controls .primary {background:#215842;color:white}
+#turn-actions #board-skip .primary:hover {background:#163e30}
+#command #forecast-status {position:static;transform:none;width:auto;order:2;background:#215842;color:white;padding:12px}
+.previewing #command > :not(#forecast-status),.previewing #command #controls,
+.previewing .table-header,.previewing .sidebar {display:none!important}
+.previewing .board-tools {grid-column:1/-1;order:2}
+@media(min-width:1050px) {
+  .table-header:has(#goal:not([hidden])) {gap:6px}
+  .table-header #goal {font-size:18px}
+}
+@media(max-width:820px) {
+  #game-goal {padding:0 12px;font-size:14px}
+  #command:has(.puzzle-note) #controls .instruction {order:2}
+  #command:has(.puzzle-note) #controls h2,#controls .current-action,#controls .puzzle-label {display:none}
+  #controls .puzzle-note p {background:none;border:none;padding:0}
+  #controls .puzzle-note details {order:2;margin:0}
+  #controls .puzzle-note p.short-goal {display:none}
+  #controls .puzzle-note summary {min-height:30px;padding:4px 0}
+  #command:has(.puzzle-note) #turn-actions {order:4}
+  .toolbar:has(#backGame:not([hidden])) button span {display:none}
+  .toolbar #backGame {padding:3px;font-size:12px}
+  .game-shell .board-tools {order:4}
+  #command:has(.puzzle-note) #controls .message {order:2}
+}
+@media(min-width:540px) and (max-width:1049px) and (max-height:475px) {
+  body .game-shell {
+    grid-template-columns:minmax(0,1fr) min(51vw,110dvh);grid-template-areas:none;
+    grid-template-rows:auto auto 1fr auto;align-items:start;gap:6px;padding:4px 8px
+  }
+  .game-shell .table {display:contents}
+  .game-shell .table-header {grid-area:1/1;gap:4px;min-height:0}
+  .table-header #goal {font-size:14px}
+  .table-header #turn {font-size:10px}
+  .table-header #undo {width:40px;font-size:0;gap:0}
+  .table-header .turn {font-size:12px;padding:5px}
+  body .game-shell .arena {grid-area:1/2/5/3;min-height:0;height:calc(100dvh - 56px)}
+  .game-shell #command {grid-area:2/1;display:block;border:0}
+  .game-shell #command #controls {display:block;padding:0}
+  #command #controls .puzzle-note {display:contents}
+  #command #controls .puzzle-note p {padding:0;background:none;border:0;font-size:13px}
+  #command #controls :is(.puzzle-label,.puzzle-note p.short-goal) {display:none}
+  #command #controls .instruction {font-size:13px;line-height:1.3}
+  #command #controls:has(.puzzle-note) h2 {display:none}
+  #controls .puzzle-note details {display:inline-block;font-size:13px}
+  #controls .puzzle-note .choice {min-height:30px;font-size:12px;padding:4px;margin:0}
+  #game-goal {padding:0;font-size:14px}
+  .game-shell .board-tools {grid-area:3/1}
+  .game-shell .sidebar {grid-area:5/1/6/3}
 }
