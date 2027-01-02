@@ -151,6 +151,7 @@ test("Разлёт после 30-го запуска доступен тольк
   assert.ok(R.resolve(s, 3, 8, 1));
   assert.equal(R.piece(s, 3), undefined);
   assert.equal(s.cataclysm.launches, 0);
-  assert.equal(s.turn, 2);
+  assert.equal(s.winner, 1);
+  assert.equal(s.phase, "end");
   assert.equal(R.cataclysmDue(s), false);
 });

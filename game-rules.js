@@ -47,7 +47,7 @@ const ChessRules = (() => {
     if (!Object.hasOwn(fields, field)) field = "forks";
     return { figuresFirst: true, singleOpeningLaunch: true, ownDraft: true, sharedClones: true, disabled: [...off], field, board: fields[field].rows.map(r => [...r]), pieces: [], nextId: 1, active: 0, turn: 1,
       cataclysm: { launches: 0, left: 0, right: fields[field].rows[0].length - 1 },
-      freeClashes: true, kingFirstLaunch: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
+      firstKingLoss: true, freeClashes: true, kingFirstLaunch: true, usedClashes: [], phase: "draft", draft: 0, stock: [2, 2], launchDone: [], usedClones: [[], []], clones: [], move: null,
       maneuverDirection: null, turnedPawns: [], winner: null, log: [field === "duel" ? "Расстановка королей 1×1." : "Началась расстановка 2–2."] };
   }
 
@@ -119,6 +119,10 @@ const ChessRules = (() => {
         log(s, `Гибель фигур · счётчик «Катаклизма»: ${before} → ${s.cataclysm.launches}.`);
       }
     }
+    // Resolve both losses together, including the two exits of a split.
+    if (s.firstKingLoss) for (const p of s.pieces) {
+      if (p.kind === "king" && removed.has(p.id)) (s.lostKings ??= [false, false])[p.owner] = true;
+    }
     s.pieces = s.pieces.filter(p => !removed.has(p.id));
     for (const p of s.pieces) {
       if (removed.has(p.carrier)) delete p.carrier;
@@ -127,11 +131,11 @@ const ChessRules = (() => {
   }
 
   function checkEnd(s) {
-    const kings = [0, 1].map(side => figures(s, side).some(p => p.kind === "king"));
+    const kings = [0, 1].map(side => !s.lostKings?.[side] && figures(s, side).some(p => p.kind === "king"));
     if (kings.every(Boolean)) return;
     s.winner = kings[0] ? 0 : kings[1] ? 1 : "draw";
     s.phase = "end";
-    log(s, s.winner === "draw" ? "Ничья. Последние короли обеих сторон погибли." : `${sides[s.winner]} побеждают.`);
+    log(s, s.winner === "draw" ? "Ничья. Обе стороны потеряли короля." : `${sides[s.winner]} побеждают.`);
   }
 
   function enter(s, p, x, y) {

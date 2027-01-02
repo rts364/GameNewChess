@@ -82,3 +82,21 @@ test("Гибель исходной ладьи до клонирования н�
   assert.ok(R.clone(s, 4, 2, 10));
   assert.equal(R.cloneOwner(s, "rook"), 1);
 });
+
+test("Гибель любого короля решает партию, одновременная потеря даёт ничью", () => {
+  for (const [victims, winner] of [[[1], 1], [[3], 1], [[2], 0], [[1, 2], "draw"]]) {
+    const s = R.create();
+    s.phase = "clashes";
+    s.pieces = [0, 1, 0, 1].map((owner, i) => ({
+      id: i + 1, owner, kind: "king", x: victims.includes(i + 1) ? 2 : 5, y: victims.includes(i + 1) ? 4 : i + 5,
+      frozen: victims.includes(i + 1), original: i < 2
+    }));
+    if (victims.length === 1) s.pieces.push({ id: 5, owner: winner, kind: "pawn", x: 2, y: 4, frozen: true, dir: 0 });
+    const archive = structuredClone(s);
+    delete archive.firstKingLoss;
+    assert.ok(R.resolve(s, 2, 4));
+    assert.equal(s.winner, winner);
+    assert.ok(R.resolve(archive, 2, 4));
+    assert.notEqual(archive.phase, "end");
+  }
+});
