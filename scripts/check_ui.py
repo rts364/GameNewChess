@@ -233,8 +233,10 @@ def check(browser, url, width, height, touch):
         launch.hover()
     expect(find("#intro-detail li:last-child")).to_contain_text("Встречный запуск запрещён.")
     expect(find("#intro-detail")).to_be_in_viewport(ratio=0.99)
-    deck.locator('[data-id="split"]').focus()
-    expect(find("#intro-detail")).to_contain_text("пару одного цвета")
+    for card, action in [("split", "Разведите пару одного цвета"), ("blast", "Взорвите клетку"), ("resonance", "Уберите с клетки")]:
+        deck.locator(f'.rule-card[data-id="{card}"]').focus()
+        expect(find("#intro-detail b")).to_contain_text(action)
+        expect(find("#intro-detail li:first-child")).to_have_text("Раз за ход.")
     page.keyboard.press("Escape")
     expect(find("#intro-detail")).to_be_hidden()
     expect(intro).to_be_visible()
