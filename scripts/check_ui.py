@@ -143,6 +143,11 @@ def check(browser, url, width, height, touch):
     page.evaluate("window.scrollTo(0, 0)")
     undo = find("#undo")
     skip = find("#board-skip button")
+    expect(skip).to_have_css("animation-name", "turn-pulse")
+    expect(skip).to_have_css("animation-iteration-count", "2")
+    page.emulate_media(reduced_motion="reduce")
+    expect(skip).to_have_css("animation-name", "none")
+    page.emulate_media(reduced_motion="no-preference")
     for button in (undo, skip):
         expect(button).to_be_in_viewport(ratio=1)
         assert button.bounding_box()["height"] >= 44
@@ -425,6 +430,8 @@ def check(browser, url, width, height, touch):
     play_cell("B2")
     expect(find("#active-side")).to_have_text("Решено")
     page.goto(url + "?puzzle=split")
+    expect(skip).to_have_text("Завершить без решения")
+    expect(skip).to_have_css("animation-name", "none")
     play_cell("C9")
     expect(find(".split-pair")).to_have_count(0)
     # Each whole square selects the destination of the rook.
