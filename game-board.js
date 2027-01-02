@@ -609,7 +609,12 @@ function createChessBoard(canvas, onCell, onLaunch) {
 
   function showCoordinate() {
     const current = hover || keyboard;
-    document.getElementById("coordinate").textContent = current ? R.coordinate(...current) : "";
+    const label = document.getElementById("coordinate");
+    const spent = current && !view.forecast && !view.split && state.phase === "clashes" &&
+      state.usedClashes?.includes("resonance") && R.clashes(state).some(c =>
+        c.type === "resonance" && c.x === current[0] && c.y === current[1]);
+    label.className = spent ? "coordinate has-hint" : "coordinate";
+    label.textContent = current ? R.coordinate(...current) + (spent ? " · «Размен» уже сыгран в этом ходу." : "") : "";
   }
 
   canvas.addEventListener("pointermove", event => {
@@ -669,6 +674,7 @@ function createChessBoard(canvas, onCell, onLaunch) {
       showCoordinate();
       return resize();
     }
+    showCoordinate();
     draw();
     renderBoardArrows();
   };

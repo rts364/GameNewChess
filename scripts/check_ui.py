@@ -48,7 +48,7 @@ def check(browser, url, width, height, touch):
     if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         raise AssertionError(f"Horizontal overflow at {width}px")
     expect(find("#rotate-left, #rotate-right")).to_have_count(0)
-    def click_square(square, offset=0):
+    def square_position(square, offset=0):
         # Centre of a square on the full board with the current legend layout.
         box = board.bounding_box()
         margin = 32 if find(".arena.side-key").count() else 62
@@ -58,7 +58,10 @@ def check(browser, url, width, height, touch):
         center_y = 6 + space / 2 + unit * (.43 - .15) / 2
         x = box["width"] / 2 + (ord(square[0]) - ord("A") - 3.5 + offset) * unit
         y = center_y + (int(square[1:]) - 6.5) * row
-        (board.tap if touch else board.click)(position={"x": x, "y": y})
+        return {"x": x, "y": y}
+
+    def click_square(square, offset=0):
+        (board.tap if touch else board.click)(position=square_position(square, offset))
 
     click_square("C10")
     expect(find("#undo")).to_be_enabled()
@@ -445,6 +448,22 @@ def check(browser, url, width, height, touch):
     play_cell("F9")
     expect(find("#active-side")).to_have_text("Решено")
     if not touch:
+        # Give the white king a black rook on F8 as a second exchange.
+        page.evaluate("""ChessPuzzles.list.find(p => p.key === 'split').pieces.push([1, 'rook', 'F8'])""")
+        press("#undo")
+        press('button:has-text("Начать заново")')
+        coord = find("#coordinate")
+        board.hover(position=square_position("F8"))
+        expect(coord).to_have_text("F8")
+        click_square("F9")
+        board.hover(position=square_position("F8"))
+        expect(coord).to_be_visible()
+        expect(coord).to_have_text("F8 · «Размен» уже сыгран в этом ходу.")
+        board.hover(position=square_position("C9"))
+        expect(coord).to_have_text("C9")
+        press("#undo")
+        board.hover(position=square_position("F8"))
+        expect(coord).to_have_text("F8")
         page.goto(url + "?puzzle=blast")
         expect(find("#controls .action")).to_have_count(0)
         def frame():
